@@ -168,6 +168,16 @@ def solve(pdir, n_cores, step):
     timings = dsurf_main.run(pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say))
     step.number("iterations", len(timings))
     step.number("travel times rejected in the last iteration", timings[-1]["rejected"])
+    step.number(
+        "time per iteration, median (s)",
+        {
+            name: round(float(np.median([t[k] for t in timings])), 1)
+            for name, k in (("depth kernels", "senk"), ("travel times", "traveltime"), ("solve", "lsmr"))
+        },
+    )
+    step.number(
+        "LSMR iterations", [min(t["lsmr_iterations"] for t in timings), max(t["lsmr_iterations"] for t in timings)]
+    )
 
 
 class Progress:
