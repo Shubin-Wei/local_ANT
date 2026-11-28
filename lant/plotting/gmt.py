@@ -6,6 +6,8 @@ When the relief cannot be had the map is drawn without it and the log says so.  
 scripts.
 """
 
+import functools
+import math
 import os
 import shlex
 import shutil
@@ -26,6 +28,7 @@ class GMTError(RuntimeError):
     pass
 
 
+@functools.lru_cache(maxsize=None)
 def available():
     exe = shutil.which("gmt")
     if not exe:
@@ -34,6 +37,18 @@ def available():
         return subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
     except Exception:
         return None
+
+
+def colorbar_fonts(length_cm, annot=9, label=10):
+    """Options of gmt colorbar for annotations and label of these sizes (points).  In modern mode GMT 6.5 and 6.6
+    scale a colour bar's fonts by sqrt(length / 15 cm); the remedy the GMT developers give is to set the sizes
+    divided by that factor, and GMT 6.7 adds -H, which turns the scaling off (GMT forum, "Multiple colorbars changes
+    the annotation fontsize", 2024-2026)."""
+    v = tuple(int(x) for x in ((available() or "0.0").split(".") + ["0"])[:2] if x.isdigit())
+    if v >= (6, 7):
+        return "-H --FONT_ANNOT_PRIMARY=%gp --FONT_LABEL=%gp" % (annot, label)
+    k = math.sqrt(length_cm / 15.0) if v >= (6, 5) else 1.0
+    return "--FONT_ANNOT_PRIMARY=%.3gp --FONT_LABEL=%.3gp" % (annot / k, label / k)
 
 
 def run(tmp, pre, cmd, out, dpi=300):
@@ -98,10 +113,9 @@ def draw(cfg, make, out, log=print):
         except GMTError as exc:
             if attempt is None:
                 raise
-            log(
-                "  relief %s not available (%s): %s drawn without relief"
-                % (attempt, str(exc).splitlines()[1:2], os.path.basename(out))
-            )
+            lines = str(exc).splitlines()[1:-1] or [""]
+            why = next((ln for ln in lines if "ERROR" in ln), lines[-1]).strip()
+            log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))
 
 
 def region(lon, lat, pad=0.1, min_pad=0.005, min_aspect=0.4):

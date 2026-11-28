@@ -42,7 +42,10 @@ def station_map(cfg, stations, out, log=print):
         _write(tmp + "/legend.txt", "S 0.16c t %.2fc white 0.6p,black 0.42c Stations (%d)\n" % (sym, len(stations)))
         cmd.append("gmt legend %s/legend.txt %s -DjTR+o0.15c -F+p0.3p,gray60+gwhite@10" % (tmp, P))
         if relief:
-            cmd.append("gmt colorbar -C%s/relief.cpt %s -DJBC+w6c/0.25c+h+o0c/1.0c -Bxaf+l'Elevation (m)'" % (tmp, P))
+            cmd.append(
+                "gmt colorbar -C%s/relief.cpt %s -DJBC+w6c/0.25c+h+o0c/1.0c -Bxaf+l'Elevation (m)' %s"
+                % (tmp, P, G.colorbar_fonts(6.0))
+            )
         return pre, cmd
 
     return G.draw(cfg, make, out, log)
@@ -81,7 +84,7 @@ def panels(
     ncol = min(ncol, n)
     nrow = (n + ncol - 1) // ncol
     own = isinstance(rng, (list, tuple))  # a colour bar under every panel
-    gx, gy, x0 = 0.45, 2.1 if own else 1.0, 1.8
+    gx, gy, x0 = 0.45, 2.6 if own else 1.0, 1.8
     y0 = 2.6 if cpt else 1.2
     R = "-R%.5f/%.5f/%.5f/%.5f" % (W, E, S, N)
     dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
@@ -137,8 +140,8 @@ def panels(
             if own and layers[k] is not None:
                 cx, cy = x0 + col * (pw + gx) + pw / 2, y0 + (nrow - 1 - row) * (PH + gy) - 0.75
                 cmd.append(
-                    "gmt colorbar -C%s/v%d.cpt -Dx%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e -Bx%s+l'%s' "
-                    "--FONT_ANNOT_PRIMARY=9p --FONT_LABEL=10p" % (tmp, k, cx, cy, 0.8 * pw, annot[k], label)
+                    "gmt colorbar -C%s/v%d.cpt -Dx%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e -Bx%s+l'%s' %s"
+                    % (tmp, k, cx, cy, 0.8 * pw, annot[k], label, G.colorbar_fonts(0.8 * pw))
                 )
             _write("%s/label%d.txt" % (tmp, k), labels[k] + "\n")
             cmd.append("gmt text %s/label%d.txt %s -F+cTC+f11p,Helvetica+jBC -D0/0.15c -N" % (tmp, k, P))
@@ -149,9 +152,16 @@ def panels(
         cmd.append("gmt basemap %s -LjTR+c%.4f+w%gk+l'%g km' --MAP_SCALE_HEIGHT=0.12c" % (Ps, 0.5 * (S + N), km, km))
         if cpt and not own:
             cmd.append(
-                "gmt colorbar -C%s/v.cpt -Dx%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e -Bx%s+l'%s' "
-                "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p"
-                % (tmp, x0 + total / 2, y0 - 1.0, min(10.0, 0.6 * total), annot, label)
+                "gmt colorbar -C%s/v.cpt -Dx%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e -Bx%s+l'%s' %s"
+                % (
+                    tmp,
+                    x0 + total / 2,
+                    y0 - 1.0,
+                    min(10.0, 0.6 * total),
+                    annot,
+                    label,
+                    G.colorbar_fonts(min(10.0, 0.6 * total), 10, 11),
+                )
             )
         return pre, cmd
 
@@ -284,8 +294,7 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
             y = top + gap
         yb, hb, wb = heights[-1]
         cmd.append(
-            "gmt colorbar -C%s/vs.cpt -Dx%.3fc/%.3fc+w%.2fc/0.35c+jBL+e -Bxa%gf%g -By+l'%s' "
-            "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p"
+            "gmt colorbar -C%s/vs.cpt -Dx%.3fc/%.3fc+w%.2fc/0.35c+jBL+e -Bxa%gf%g+l'%s' %s"
             % (
                 tmp,
                 2.0 + max(w for _, _, w in heights) + 0.5,
@@ -294,6 +303,7 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
                 2 * cstep,
                 cstep,
                 label,
+                G.colorbar_fonts(min(6.0, sum(h for _, h, _ in heights) + 1.0), 10, 11),
             )
         )
         if ve > 1:
@@ -310,5 +320,5 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
 def colorbar_ticks(lo, hi):
     from ..geo import nice_number
 
-    a = nice_number((hi - lo) / 5, "nearest")
+    a = nice_number((hi - lo) / 4, "nearest")
     return "a%gf%g" % (a, a / 5)
