@@ -12,6 +12,7 @@ FAST, SLOW = "#e8201a", "#00a0d8"  # lines of the fastest and slowest velocity o
 ENERGY = LinearSegmentedColormap.from_list(
     "energy", ["#ffffff", "#cfe6fa", "#8cc8f0", "#ffe94a", "#ff9a1f", "#e8201a", "#8c0a0a"]
 )
+POLAR = "RdBu_r"  # signed amplitudes (waveform images): blue negative, white zero, red positive
 # GMT "seis" (red = slow, blue = fast), continuous
 _SEIS = [
     (193.91, 0, 0),

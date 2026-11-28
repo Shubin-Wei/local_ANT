@@ -89,7 +89,7 @@ Every setting of the configuration file, its default and its basis. The template
 | Key | Default | Meaning |
 |---|---|---|
 | `plots.relief` | `auto` | relief under the maps: `auto` GMT's `@earth_relief_03s` (needs internet; maps without relief when not available), a grid file, or `null` |
-| `plots.vs_range_kms` | `null` | colour range of Vs (`null`: 2–98 % of the model under the stations) |
+| `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
 | `plots.slice_depths_km` | `null` | depths of the map slices (`null`: up to 8 depth nodes) |
 | `plots.dpi` | 300 | resolution of the PNG figures |
 | `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a number |

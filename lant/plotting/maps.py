@@ -57,7 +57,8 @@ def hull_ring(lon, lat):
 def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, label=None, ncol=4,
            show_stations=False, overlay=None, log=print):  # fmt: skip
     """Map panels with the label above each; layers [(lon, lat, value) on a regular grid, or None for no image],
-    images clipped to the station hull, one colour bar.  overlay(k, tmp, P) -> GMT commands drawn on panel k."""
+    images clipped to the station hull, one colour bar; or, with rng and annot lists, one colour range and colour
+    bar per panel.  overlay(k, tmp, P) -> GMT commands drawn on panel k."""
     slon = np.array([s["lon"] for s in stations.values()])
     slat = np.array([s["lat"] for s in stations.values()])
     W, E, S, N = G.region(slon, slat)
@@ -66,13 +67,17 @@ def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, l
     n = len(labels)
     ncol = min(ncol, n)
     nrow = (n + ncol - 1) // ncol
-    gx, gy, x0 = 0.45, 1.0, 1.8
+    own = isinstance(rng, (list, tuple))  # a colour bar under every panel
+    gx, gy, x0 = 0.45, 2.1 if own else 1.0, 1.8
     y0 = 2.6 if cpt else 1.2
     R = "-R%.5f/%.5f/%.5f/%.5f" % (W, E, S, N)
     dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
 
     def make(tmp, relief):
-        pre = ["gmt makecpt -C%s -T%s -Z -D > %s/v.cpt" % (cpt, rng, tmp)] if cpt else []
+        if own:
+            pre = ["gmt makecpt -C%s -T%s -Z -D > %s/v%d.cpt" % (cpt, r, tmp, k) for k, r in enumerate(rng)]
+        else:
+            pre = ["gmt makecpt -C%s -T%s -Z -D > %s/v.cpt" % (cpt, rng, tmp)] if cpt else []
         pre += G.relief_cmds(relief, tmp, (W, E, S, N)) if relief else []
         np.savetxt(tmp + "/sta.xy", np.c_[slon, slat], fmt="%.6f")
         np.savetxt(tmp + "/hull.xy", hull_ring(slon, slat), fmt="%.6f")
@@ -94,7 +99,8 @@ def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, l
                     "gmt grdsample %s/a%d.nc -I%.7f -nl -G%s/s%d.nc" % (tmp, k, min(ddx, ddy) / 5, tmp, k),
                 ]
                 cmd += ["gmt clip %s/hull.xy %s" % (tmp, P),
-                        "gmt grdimage %s/s%d.nc -C%s/v.cpt -Q %s %s" % (tmp, k, tmp, "-t25" if relief else "", P),
+                        "gmt grdimage %s/s%d.nc -C%s/%s.cpt -Q %s %s" % (tmp, k, tmp, "v%d" % k if own else "v",
+                                                                          "-t25" if relief else "", P),
                         "gmt clip -C %s" % P]  # fmt: skip
             if overlay is not None:
                 cmd += overlay(k, tmp, P)
@@ -103,13 +109,20 @@ def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, l
             cmd.append("gmt basemap %s -B%s%sne -Bxa%gf%g -Bya%gf%g %s" % (
                 P, "W" if col == 0 else "w", "S" if row == nrow - 1 else "s", dx, dx / 4, dy, dy / 4,
                 G.geo_format(dx, dy)))  # fmt: skip
+            if own and layers[k] is not None:
+                cx, cy = x0 + col * (pw + gx) + pw / 2, y0 + (nrow - 1 - row) * (PH + gy) - 0.75
+                cmd.append(
+                    "gmt colorbar -C%s/v%d.cpt -Dx%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e -Bx%s+l'%s' "
+                    "--FONT_ANNOT_PRIMARY=9p --FONT_LABEL=10p" % (tmp, k, cx, cy, 0.8 * pw, annot[k], label)
+                )
             _write("%s/label%d.txt" % (tmp, k), labels[k] + "\n")
             cmd.append("gmt text %s/label%d.txt %s -F+cTC+f11p,Helvetica+jBC -D0/0.15c -N" % (tmp, k, P))
         total = ncol * (pw + gx) - gx
         km = G.scale_km(W, E, S, N)  # scale bar below the panels, at the right
-        Ps = "%s -JM%gc -Xa%.3fc -Ya%.3fc" % (R, pw, x0 + total - pw, y0 - PH - (1.0 if cpt else 0.6))
+        below = 2.0 if own else 1.0 if cpt else 0.6
+        Ps = "%s -JM%gc -Xa%.3fc -Ya%.3fc" % (R, pw, x0 + total - pw, y0 - PH - below)
         cmd.append("gmt basemap %s -LjTR+c%.4f+w%gk+l'%g km' --MAP_SCALE_HEIGHT=0.12c" % (Ps, 0.5 * (S + N), km, km))
-        if cpt:
+        if cpt and not own:
             cmd.append("gmt colorbar -C%s/v.cpt -Dx%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e -Bx%s+l'%s' "
                        "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p" % (tmp, x0 + total / 2, y0 - 1.0, min(10.0, 0.6 * total),
                                                                       annot, label))  # fmt: skip

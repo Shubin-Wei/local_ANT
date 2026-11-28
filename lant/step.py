@@ -42,7 +42,11 @@ class Step:
         self.numbers = {}
 
     def __enter__(self):
-        os.makedirs(os.path.join(self.dir, "figures"), exist_ok=True)
+        figures = os.path.join(self.dir, "figures")
+        os.makedirs(figures, exist_ok=True)
+        for name in os.listdir(figures):  # the figures of an earlier run of this step
+            if name.endswith((".png", ".pdf")):
+                os.remove(os.path.join(figures, name))
         self._log = open(os.path.join(self.dir, "log.txt"), "a")
         self._out = sys.stdout
         sys.stdout = _Tee(sys.stdout, self._log)
@@ -56,8 +60,7 @@ class Step:
         if kind is None:
             self.numbers["run time (s)"] = round(dt, 1)
             with open(os.path.join(self.dir, "summary.txt"), "w") as fh:
-                for k, v in self.numbers.items():
-                    fh.write("%s: %s\n" % (k, v))
+                fh.write(summary_text(self.numbers))
             self.say("done in %.0f s; results in %s" % (dt, self.dir))
         else:
             self.say("STOPPED after %.0f s: %s" % (dt, value))
@@ -91,6 +94,25 @@ class Step:
         out["lant_version"] = __version__
         with open(os.path.join(self.dir, "params.yaml"), "w") as fh:
             yaml.safe_dump(_plain(out), fh, sort_keys=False, allow_unicode=True)
+
+
+def summary_text(numbers):
+    """The step's numbers, one per line with the values aligned; a dict as indented lines below its key."""
+    width = max([len(k) for k in numbers] + [len(k) + 2 for v in numbers.values() if isinstance(v, dict) for k in v])
+    lines = []
+    for key, value in numbers.items():
+        if isinstance(value, dict):
+            lines.append(key + ":")
+            lines += ["  %-*s  %s" % (width - 1, k.replace("_", " ") + ":", _text(v)) for k, v in value.items()]
+        else:
+            lines.append("%-*s  %s" % (width + 1, key + ":", _text(value)))
+    return "\n".join(lines) + "\n"
+
+
+def _text(value):
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return "%s-%s" % tuple(_text(v) for v in value)
+    return str(_plain(value))
 
 
 def _plain(x):

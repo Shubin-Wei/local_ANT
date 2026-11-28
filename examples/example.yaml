@@ -88,7 +88,7 @@ checker:                      # resolution test (lant checker --size KM)
 plots:
   relief: auto                # auto: GMT remote relief (@earth_relief, needs internet; skipped if unavailable)
                               #   | a grid file | null: no relief
-  vs_range_kms: null          # colour range of Vs [lo, hi] (null: 2-98 % of the model under the stations)
+  vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % of the model under the stations)
   slice_depths_km: null       # depths of the map slices (null: up to 8 depth nodes)
   dpi: 300
 

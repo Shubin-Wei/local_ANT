@@ -89,7 +89,7 @@
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `plots.relief` | `auto` | 地图底下的地形：`auto` 用 GMT 的 `@earth_relief_03s`（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
-| `plots.vs_range_kms` | `null` | Vs 色标范围（`null`：台站下方模型的 2–98 % 分位） |
+| `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张切片有各自的色标 |
 | `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：最多 8 个深度节点） |
 | `plots.dpi` | 300 | PNG 图的分辨率 |
 | `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或给数字 |

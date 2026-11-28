@@ -136,3 +136,12 @@ def test_example_configuration_is_complete_and_valid():
     assert set(cfg) - {"_file"} == set(config.defaults())
     for check in (config.check_clean, config.check_cc, config.check_disp, config.check_inv):
         check(cfg)
+
+
+def test_summary_lines_align_their_values():
+    from lant.step import summary_text
+
+    text = summary_text({"pairs": 12, "reasons": {"path_short": 3}, "Vs range (km/s)": [0.5, 2.9]})
+    lines = text.splitlines()
+    assert lines[1] == "reasons:" and "path short:" in lines[2] and lines[3].endswith("0.5-2.9")
+    assert len({line.index(v) for line, v in ((lines[0], "12"), (lines[2], "3"), (lines[3], "0.5"))}) == 1

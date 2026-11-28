@@ -3,7 +3,8 @@
 start_model.png  the average curve with the fit of the starting model, and the starting model
 residuals.png    travel-time residuals of the starting and the final model (kept travel times)
 paths.png        the paths of the shortest, a middle and the longest period (GMT)
-slices.png       Vs at the slice depths (plots.slice_depths_km) with the two section lines (GMT)
+slices.png       Vs at the slice depths (plots.slice_depths_km), each with its own colour range, with the two
+                 section lines (GMT)
 sections.png     Vs along the two principal directions of the station distribution through its centre, with
                  contours, the relief along the line and the stations near it (GMT)
 checker.png      the input checkerboard and the recovered one at the slice depths (GMT)
@@ -57,11 +58,7 @@ def make(cfg, step, pdir):
     vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
     lines = maps.section_lines(sta)
     try:
-        LO, LA = np.meshgrid(lon, lat, indexing="ij")
-        zs = slice_depths(cfg, dep)
-        layers = [(LO.ravel(), LA.ravel(), V[:, :, int(np.argmin(np.abs(dep - z)))].ravel()) for z in zs]
-        maps.panels(cfg, layers, ["%g km" % z for z in zs], sta, step.fig("slices"), "seis", "%g/%g" % tuple(vr),
-                    maps.colorbar_ticks(*vr), "Vs (km/s)", overlay=maps.line_overlay(lines), log=step.say)  # fmt: skip
+        slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
     except Exception as exc:
         step.say("  slices not drawn: %s" % exc)
     try:
@@ -69,6 +66,23 @@ def make(cfg, step, pdir):
                       else dep[-1], log=step.say)  # fmt: skip
     except Exception as exc:
         step.say("  sections not drawn: %s" % exc)
+
+
+def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
+    """Vs at the slice depths, each with its own colour range (2-98 % of the nodes under the stations), as depth
+    slices are usually drawn when Vs changes much more with depth than laterally (e.g. Fang et al. 2015)."""
+    LO, LA = np.meshgrid(lon, lat, indexing="ij")
+    layers, ranges, annots = [], [], []
+    for z in slice_depths(cfg, dep):
+        vz = V[:, :, int(np.argmin(np.abs(dep - z)))]
+        lo, hi = (float("%.3g" % np.nanpercentile(vz[inside], q)) for q in (2, 98))
+        hi = max(hi, lo * 1.001 + 1e-3)
+        layers.append((LO.ravel(), LA.ravel(), vz.ravel()))
+        ranges.append("%g/%g" % (lo, hi))
+        annots.append(maps.colorbar_ticks(lo, hi))
+    labels = ["%g km" % z for z in slice_depths(cfg, dep)]
+    maps.panels(cfg, layers, labels, sta, step.fig("slices"), "seis", ranges, annots, "Vs (km/s)",
+                overlay=maps.line_overlay(lines), log=step.say)  # fmt: skip
 
 
 def _inside(sta, lon, lat, nz):
@@ -102,7 +116,8 @@ def start_model(step, dpi):
     bx.invert_yaxis()
     bx.set_xlabel("Vs (km/s)")
     bx.set_ylabel("Depth (km)")
-    bx.text(0.96, 0.04, "last node: fixed half-space", transform=bx.transAxes, ha="right", va="bottom", fontsize=12)
+    bx.plot(vs[-1:], z[-1:], "s", color=style.RED, ms=6, label="Fixed half-space")
+    bx.legend(loc="lower left")
     style.save(fig, step.fig("start_model"), dpi)
 
 
