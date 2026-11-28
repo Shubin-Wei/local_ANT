@@ -164,7 +164,8 @@ def residuals(pdir, out, dpi):
     ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms" % np.sqrt(np.mean(r1**2)))
     ax.set_xlabel("Travel-time residual, observed - predicted (ms)")
     ax.set_ylabel("Travel times")
-    ax.legend()
+    ax.set_ylim(0, 1.3 * ax.get_ylim()[1])  # room for the legend above the histograms
+    ax.legend(loc="upper left")
     style.save(fig, out, dpi)
 
 

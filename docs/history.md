@@ -22,6 +22,7 @@ Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their d
 - `disp.fj_points`: guide points on the fundamental ridge; the reference then follows the ridge through them, as EGFAnalysisTimeFreq picks a curve through clicked points (Yao et al. 2006). For a band where a higher mode is the strongest ridge.
 - Dispersion of a column (inversion): where the root search finds no root at some period with DSurfTomo's step, it is repeated with steps ten and a hundred times smaller (a steep increase of Vs with depth made the search step over the fundamental mode and stop the inversion).
 - `examples/example.yaml` (was `example.yaml`).
+- `lant inv`: a period with fewer pairs than the average curve needs (max(5, min(50, pairs / 4))) is left out of the 3-D inversion too; `summary.txt` gives the median time per iteration and the LSMR iterations.
 - Dispersion of a model column in which Vs decreases with depth: root search in steps of 0.0005 km/s instead of 0.005 km/s. With the coarser step the search could jump to a higher mode or find no root (the 3-D inversion then stopped).
 - `lant disp` no longer stops on a pair whose data all come from one sub-stack.
 

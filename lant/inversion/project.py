@@ -36,16 +36,19 @@ def on_grid(periods, per_octave):
     return np.abs(n - np.round(n)) < 1e-4
 
 
-def records(table, per_octave, data="phase"):
+def records(table, per_octave, data="phase", only=None):
     """Rows of 3_disp/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
-    index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data."""
+    index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data; only: {kind: periods
+    kept} (None: all on the grid)."""
     by = defaultdict(dict)
     keep = on_grid(table["period_s"], per_octave)
     for kind in kinds(data):
         col = table[KINDS[kind][0]]
         for i in np.where(keep & np.isfinite(col))[0]:
             key = (table["lat1"][i], table["lon1"][i], table["lat2"][i], table["lon2"][i])
-            by[key][(kind, round(float(table["period_s"][i]), 6))] = float(col[i])
+            t = round(float(table["period_s"][i]), 6)
+            if only is None or t in only[kind]:
+                by[key][(kind, t)] = float(col[i])
     periods = {kind: sorted({t for v in by.values() for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
         raise RuntimeError(

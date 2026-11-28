@@ -2,7 +2,8 @@
 
   0. data: inv.data = phase (the phase travel times), group (the group travel times) or both;
   1. average curves: the median velocity of each inversion period over the pairs (periods on the
-     1/inv.per_octave-octave grid through 1 Hz; a period needs max(5, min(50, a quarter of the pairs)) pairs);
+     1/inv.per_octave-octave grid through 1 Hz; a period needs max(5, min(50, a quarter of the pairs)) pairs, in the
+     average curves and in the 3-D inversion);
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
      start_model_file, or the 1-D inversion of the average curves, start_model.invert1d); wavelengths are taken
      from the phase velocities, or from the group velocities when only these are used (velocity x period);
@@ -59,10 +60,25 @@ def run(cfg):
         if tab.size == 0:
             raise RuntimeError("%s has no accepted measurement" % disp)
         recs, periods = P.records(tab, int(inv["per_octave"]), inv["data"])
+        sel = P.on_grid(tab["period_s"], int(inv["per_octave"]))
+        need_pairs = min_pairs(len(recs))
+        avgs = {
+            kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
+            for kind in periods
+        }
+        used = {kind: {round(float(t), 6) for t in avgs[kind][:, 0]} for kind in periods}
+        for kind, ps in periods.items():
+            if len(used[kind]) < len(ps):
+                step.say(
+                    "%s velocity: periods with fewer than %d pairs not used: %s s"
+                    % (kind, need_pairs, ", ".join("%.4g" % t for t in ps if t not in used[kind]))
+                )
+        recs, periods = P.records(tab, int(inv["per_octave"]), inv["data"], used)
         for kind, ps in periods.items():
             if len(ps) < 2:
                 raise RuntimeError(
-                    "fewer than 2 measured %s-velocity periods lie on the 1/%d-octave grid" % (kind, inv["per_octave"])
+                    "fewer than 2 %s-velocity periods on the 1/%d-octave grid have %d pairs"
+                    % (kind, inv["per_octave"], need_pairs)
                 )
             step.say(
                 "%s velocity: %d periods %.4g-%.4g s (the measured periods on the 1/%d-octave grid through 1 Hz: "
@@ -71,12 +87,6 @@ def run(cfg):
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
         )
-        sel = P.on_grid(tab["period_s"], int(inv["per_octave"]))
-        need_pairs = min_pairs(len(recs))
-        avgs = {
-            kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
-            for kind in periods
-        }
         if sum(len(a) for a in avgs.values()) < 3:
             raise RuntimeError(
                 "only %d periods have %d pairs: too few for a 1-D model"

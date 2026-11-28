@@ -160,3 +160,18 @@ def test_summary_lines_align_their_values():
     lines = text.splitlines()
     assert lines[1] == "reasons:" and "path short:" in lines[2] and lines[3].endswith("0.5-2.9")
     assert len({line.index(v) for line, v in ((lines[0], "12"), (lines[2], "3"), (lines[3], "0.5"))}) == 1
+
+
+def test_inversion_records_keep_only_the_given_periods():
+    from lant.inversion import project as P
+
+    rows = [(0.5, 1.0, 1.0, 2.0, 2.0, 2.1), (0.5, 1.0, 1.0, 3.0, 3.0, 2.2), (0.25, 1.0, 1.0, 2.0, 2.0, 1.5)]
+    tab = np.array(
+        rows,
+        dtype=[(n, float) for n in ("period_s", "lat1", "lon1", "lat2", "lon2", "c_kms")],
+    )
+    recs, periods = P.records(tab, 4)
+    assert periods == {"phase": [0.25, 0.5]}
+    recs, periods = P.records(tab, 4, only={"phase": {0.5}})
+    assert periods == {"phase": [0.5]} and len(recs) == 2
+    assert all(set(r["values"]) == {("phase", 0.5)} for r in recs)
