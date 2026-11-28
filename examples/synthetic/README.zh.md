@@ -66,8 +66,8 @@ disp:
 
 | 模型 | 相速度 | 群速度 |
 |---|---|---|
-| `layered` | 1.6–12 Hz：中位偏差 −0.3 %，全部在 1.7 % 以内 | 3–10.7 Hz：中位 +1.4 %，群速度极小值附近（8–9 Hz）最多 +6.9 % |
-| `lvl` | 1.0–12 Hz：中位 −0.1 %，全部在 1.6 % 以内 | 4.5–6.5 Hz 在 2.5 % 以内，极小值附近（8–9 Hz）最多 +6 %；1.3–4 Hz 最多 13 %：这一段理论群速度变化太快，高斯滤波器（α = 5）分辨不了 |
+| `layered` | 1.3–14 Hz：中位偏差 −0.1 %，全部在 1.9 % 以内 | 3–12 Hz：中位 +1.3 %，群速度极小值附近（8–9 Hz）最多 +6.9 % |
+| `lvl` | 1.0–14 Hz：中位 −0.3 %，全部在 1.6 % 以内 | 4.8–7.1 Hz 在 2.9 % 以内，极小值附近（8–9 Hz）最多 +6.6 %；1.3–4.5 Hz 最多 13 %：这一段理论群速度变化太快，高斯滤波器（α = 5）分辨不了 |
 
 ## B. 反演
 
@@ -83,7 +83,7 @@ disp:
 
 ```bash
 python make_3d_data.py DATA/layered/config.yaml DATA/structures            # 1 分钟
-lant inv -c DATA/structures/config.yaml                                     # 16 核 6 分钟
+lant inv -c DATA/structures/config.yaml                                     # 14 核 9 分钟
 python compare.py model figures/structures DATA/structures
 python make_3d_data.py DATA/layered/config.yaml DATA/spikes --model spikes
 lant inv -c DATA/spikes/config.yaml
@@ -101,13 +101,13 @@ lant inv 的起始模型、深度节点、网格都由它自己从数据推出�
 |---|---|
 | ![](figures/structures_sections_true.png) | ![](figures/structures_sections_lant.png) |
 
-反演节点上恢复扰动与真实扰动的相关系数：0.08 km 以浅为 0.90–0.96，0.1–0.3 km 为 0.65–0.81，0.47 km 为 0.49；恢复幅度从近地表的 80–92 % 降到 0.3 km 的 35 % 和 0.47 km 的 25 %（`figures/structures_recovery.csv`）。盆地和断裂带都恢复在原来的位置；盆地底部向下拖尾约 0.1 km，隐伏体只恢复了约一半的幅度，而且比实际延伸得更深。
+反演节点上恢复扰动与真实扰动的相关系数：0.08 km 以浅为 0.90–0.98，0.1–0.3 km 为 0.67–0.83，0.47 km 为 0.49；恢复幅度从近地表的 75–97 % 降到 0.3 km 的 34 % 和 0.47 km 的 21 %（`figures/structures_recovery.csv`）。盆地和断裂带都恢复在原来的位置；盆地底部向下拖尾约 0.1 km，隐伏体恢复得偏弱，而且比实际延伸得更深。
 
 ![尖峰检验](figures/spikes_slices.png)
 
 ![棋盘检验，0.5 km 格子](figures/checker_0.5km.png)
 
-*`lant checker --size 0.5`：0.15 km 以浅相关系数 0.88–0.93，0.47 km 为 0.53；1 km 格子在 0.59 km 处为 0.83。*
+*`lant checker --size 0.5`：0.15 km 以浅相关系数 0.88–0.93，0.47 km 为 0.54；1 km 格子在 0.59 km 处为 0.82。*
 
 ## 这个示例说明了什么、没说明什么
 

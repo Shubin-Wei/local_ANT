@@ -30,6 +30,7 @@ def dispersion(out, configs):
         squeeze=False,
         gridspec_kw=dict(height_ratios=[3, 1.3], hspace=0.08, wspace=0.22),
     )
+    worst = 0.0
     for col, path in enumerate(configs):
         cfg = C.load(path)
         name = open(os.path.join(os.path.dirname(cfg["output_dir"]), "info.txt")).read().split()[1].rstrip(";")
@@ -62,6 +63,7 @@ def dispersion(out, configs):
                 freqs, np.array(dev) - np.array(sd), np.array(dev) + np.array(sd), color=colour, alpha=0.18, lw=0
             )
             bx.plot(freqs, dev, "o-", ms=3, lw=1, color=colour)
+            worst = max(worst, np.nanmax(np.abs(dev)))
         for m_, (fm, cm, um, _) in modes.items():  # the first higher mode, for orientation
             if m_ == 1:
                 ax.plot(fm, cm, ":", color="0.5", lw=1.2, label="theory, first higher mode (phase)")
@@ -76,7 +78,8 @@ def dispersion(out, configs):
         bx.axhline(0, color="0.3", lw=0.8)
         bx.set_ylabel("lant / theory - 1 (%)")
         bx.set_xlabel("Frequency (Hz)")
-        bx.set_ylim(-6, 6)
+    for bx in axs[1]:  # one scale for all models, wide enough for every median
+        bx.set_ylim(-2.5 * np.ceil(worst / 2.5 + 0.2), 2.5 * np.ceil(worst / 2.5 + 0.2))
     style.save(fig, os.path.splitext(out)[0])
 
 

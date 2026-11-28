@@ -66,8 +66,8 @@ then ran `lant disp` again: lant follows the ridge from this point to both ends 
 
 | Model | Phase velocity | Group velocity |
 |---|---|---|
-| `layered` | 1.6–12 Hz: median deviation −0.3 %, all within 1.7 % | 3–10.7 Hz: median +1.4 %, up to +6.9 % near the minimum of the group velocity (8–9 Hz) |
-| `lvl` | 1.0–12 Hz: median −0.1 %, all within 1.6 % | 4.5–6.5 Hz within 2.5 %, up to +6 % near the minimum (8–9 Hz); 1.3–4 Hz up to 13 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
+| `layered` | 1.3–14 Hz: median deviation −0.1 %, all within 1.9 % | 3–12 Hz: median +1.3 %, up to +6.9 % near the minimum of the group velocity (8–9 Hz) |
+| `lvl` | 1.0–14 Hz: median −0.3 %, all within 1.6 % | 4.8–7.1 Hz within 2.9 %, up to +6.6 % near the minimum (8–9 Hz); 1.3–4.5 Hz up to 13 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
 
 ## B. Inversion
 
@@ -83,7 +83,7 @@ The spike test (`--model spikes`) has five isolated anomalies of ±10 % at 0.05,
 
 ```bash
 python make_3d_data.py DATA/layered/config.yaml DATA/structures            # 1 min
-lant inv -c DATA/structures/config.yaml                                     # 6 min on 16 cores
+lant inv -c DATA/structures/config.yaml                                     # 9 min on 14 cores
 python compare.py model figures/structures DATA/structures
 python make_3d_data.py DATA/layered/config.yaml DATA/spikes --model spikes
 lant inv -c DATA/spikes/config.yaml
@@ -101,13 +101,13 @@ lant inv derives everything itself (starting model from the average curve, depth
 |---|---|
 | ![](figures/structures_sections_true.png) | ![](figures/structures_sections_lant.png) |
 
-Correlation of the recovered with the true perturbation at the inversion nodes: 0.90–0.96 down to 0.08 km, 0.65–0.81 at 0.1–0.3 km, 0.49 at 0.47 km; the recovered amplitude falls from 80–92 % near the surface to 35 % at 0.3 km and 25 % at 0.47 km (`figures/structures_recovery.csv`). The basin and the fault zone are recovered where they are; the bottom of the basin is smeared down by about 0.1 km, and the buried body appears with about half its amplitude and extends deeper than it is.
+Correlation of the recovered with the true perturbation at the inversion nodes: 0.90–0.98 down to 0.08 km, 0.67–0.83 at 0.1–0.3 km, 0.49 at 0.47 km; the recovered amplitude falls from 75–97 % near the surface to 34 % at 0.3 km and 21 % at 0.47 km (`figures/structures_recovery.csv`). The basin and the fault zone are recovered where they are; the bottom of the basin is smeared down by about 0.1 km, and the buried body appears weaker and extends deeper than it is.
 
 ![Spike test](figures/spikes_slices.png)
 
 ![Checkerboard, 0.5 km cells](figures/checker_0.5km.png)
 
-*`lant checker --size 0.5`: correlation 0.88–0.93 down to 0.15 km, 0.53 at 0.47 km; with 1 km cells 0.83 at 0.59 km.*
+*`lant checker --size 0.5`: correlation 0.88–0.93 down to 0.15 km, 0.54 at 0.47 km; with 1 km cells 0.82 at 0.59 km.*
 
 ## What this example does and does not show
 

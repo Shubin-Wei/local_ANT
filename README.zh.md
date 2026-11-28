@@ -69,7 +69,7 @@ OUT/5_checker_*/   recovery.csv
 
 ## 合成数据示例
 
-[examples/synthetic](examples/synthetic/README.zh.md)：在已知一维模型上合成噪声记录、在已知三维模型中计算走时，经 lant 处理后与真实模型对比。1–12 Hz 实测相速度与理论值相差在 1.7 % 以内；盆地、倾斜断裂带和隐伏体都恢复在原来的位置。
+[examples/synthetic](examples/synthetic/README.zh.md)：在已知一维模型上合成噪声记录、在已知三维模型中计算走时，经 lant 处理后与真实模型对比。1–14 Hz 实测相速度与理论值相差在 1.9 % 以内；盆地、倾斜断裂带和隐伏体都恢复在原来的位置。
 
 ![实测与理论频散](examples/synthetic/figures/dispersion.png)
 
