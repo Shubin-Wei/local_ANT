@@ -1,8 +1,9 @@
 """The reference phase-velocity curve of the measurement (disp.reference).
 
 It does three things in lant.dispersion: it sets where the group arrival is looked for, it fixes the cycle count
-of the phase, and the frequencies where it is defined are the frequencies measured.  It does not enter the measured
-values.  Three sources, the common ones in the literature:
+of the phase, and the frequencies where it is defined are the frequencies measured.  It is not a term of the measured
+values, but a wrong group velocity of the reference puts the search window off the arrival and changes them.  Three
+sources, the common ones in the literature:
   fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019): the largest value at each frequency of
          disp.fj_band_hz or, with guide points disp.fj_points read from the figure, the ridge through them as
          EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rloess as GSpecDisp does

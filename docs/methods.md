@@ -47,7 +47,7 @@ Tf-PWS (Schimmel et al. 2011) is not used: phase weighting changes the waveform 
 
 ## 4. Reference curve (`lant disp`, part 1)
 
-The reference curve does three things: it sets where the group arrival is looked for, it fixes the 2π ambiguity (cycle count) of the phase, and the frequencies where it is defined are the frequencies measured. Its values do not enter the measurements. Three sources, as in the literature (`disp.reference`):
+The reference curve does three things: it sets where the group arrival is looked for, it fixes the 2π ambiguity (cycle count) of the phase, and the frequencies where it is defined are the frequencies measured. Its values are not a term of the measurements, but a wrong reference group velocity puts the search window off the arrival and changes them (lant warns where the reference rises with frequency, the usual sign of this). Three sources, as in the literature (`disp.reference`):
 
 | Source | What it is | Used by |
 |---|---|---|
