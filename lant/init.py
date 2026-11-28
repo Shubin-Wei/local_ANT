@@ -18,6 +18,7 @@ gives; each one is written into the file with the rule that gave it, and every o
 """
 
 import math
+import textwrap
 
 import numpy as np
 
@@ -98,7 +99,9 @@ def write(path, values, notes):
             continue
         indent = ln[: len(ln) - len(ln.lstrip())]
         if full in notes:
-            out.append("%s# lant init: %s" % (indent, notes[full]))
+            lines = textwrap.wrap(notes[full], 116 - len(indent) - len("# lant init: "))
+            out.append("%s# lant init: %s" % (indent, lines[0]))
+            out += ["%s#   %s" % (indent, more) for more in lines[1:]]
         body = "%s%s: %s" % (indent, key, _yaml(values[full]))
         comment = rest.split("#", 1)[1] if "#" in rest else None
         out.append("%-29s #%s" % (body, comment) if comment is not None else body)  # YAML needs a space before #

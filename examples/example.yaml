@@ -21,16 +21,18 @@ data:
   end_date: null              # YYYY-MM-DD: last UTC day used (null: to the last record)
   exclude_stations: []        # NET.STA names left out
   velocity_range_kms: [0.5, 3.0] # REQUIRED: [slowest, fastest] Rayleigh phase velocity expected in the area (km/s).
-                              #   Used for the suggested lag window and as the velocity axis of the measurement.
+                              #   Used for the suggested lag window, the F-J velocity axis and the figures.
 
 clean:                        # step 1: station-days cut, cleaned and decimated (lant clean)
-  # lant init: highest whole-number rate reachable from the raw rates [250.0] by an integer factor; the cleaned days take stations x days x 86400 x fs x 4 bytes
+  # lant init: highest whole-number rate reachable from the raw rates [250.0] by an integer factor; the cleaned days
+  #   take stations x days x 86400 x fs x 4 bytes
   fs_hz: 250.0                # REQUIRED: sampling rate after decimation (Hz); a whole fraction of every raw rate
 
 cc:                           # step 2: cross-correlation (lant cc)
   # lant init: 2 x v_fast 3 km/s / longest pair 8.553 km = 0.7015 Hz, x (1 - 0.372)
   fmin_hz: 0.44               # REQUIRED: lower edge of the correlation band (Hz)
-  # lant init: Nyquist: 0.4 x clean.fs_hz 250 Hz (anti-alias low-pass at 0.8 x Nyquist); a lower value with a lower clean.fs_hz saves disk and time
+  # lant init: Nyquist: 0.4 x clean.fs_hz 250 Hz (anti-alias low-pass at 0.8 x Nyquist); a lower value with a lower
+  #   clean.fs_hz saves disk and time
   fmax_hz: 100.0              # REQUIRED: upper edge (Hz); at most 0.4 x clean.fs_hz (anti-alias filter)
   # lant init: longest pair 8.553 km / (0.6 x 0.5 km/s) + 4 / fmin
   maxlag_s: 38.0              # REQUIRED: lags kept, -maxlag..+maxlag (s)
@@ -43,7 +45,7 @@ cc:                           # step 2: cross-correlation (lant cc)
   substack_hours: 24          # length of the sub-stacks kept for the error estimate (24: one per day)
   max_distance_km: null       # correlate only pairs up to this distance (null: all pairs)
 
-disp:                         # step 3: phase velocities (lant disp)
+disp:                         # step 3: phase and group velocities (lant disp)
   fmin_hz: null               # measurement band (null: the correlation band)
   fmax_hz: null
   per_octave: 12              # measurement frequencies per octave
@@ -54,11 +56,11 @@ disp:                         # step 3: phase velocities (lant disp)
   fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
                               #   3_disp/figures/fj_reference.png; the ridge through them is picked
                               #   (EGFAnalysisTimeFreq) instead of the largest value at each frequency
-  alpha: 5.0                  # Gaussian filter width: exp(-alpha ((f - fc) / fc)^2); 5: EGFAnalysisTimeFreq for paths
-                              #   up to a few tens of km
+  alpha: 5.0                  # Gaussian filter width, exp(-alpha ((f - fc) / fc)^2); 5 as EGFAnalysisTimeFreq takes
+                              #   it for paths up to a few tens of km
   group_window: 0.3           # the group arrival is searched within +-30 % of the reference group velocity
-  snr_min: 5.0                # signal-to-noise ratio of the arrival at least this
-  min_wavelengths: 2.0        # path at least this many wavelengths (Bensen et al. 2007: 3; Luo et al. 2015: 1-2)
+  snr_min: 5.0                # signal-to-noise ratio of the arrival at least this (EGFAnalysisTimeFreq: 5)
+  min_wavelengths: 2.0        # path at least this many wavelengths (EGFAnalysisTimeFreq: 2; Bensen et al. 2007: 3)
   max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c (null: not used); a pair
                               #   with fewer than 3 sub-stacks has no error estimate and is then rejected
   reference_error: 0.1        # largest relative error of the reference assumed where the cycle count is set: the
@@ -88,7 +90,7 @@ checker:                      # resolution test (lant checker --size KM)
 plots:
   relief: auto                # auto: GMT remote relief (@earth_relief, needs internet; skipped if unavailable)
                               #   | a grid file | null: no relief
-  vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % of the model under the stations)
+  vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % under the stations)
   slice_depths_km: null       # depths of the map slices (null: up to 8 depth nodes)
   dpi: 300
 
