@@ -268,3 +268,13 @@ def test_rising_reference_is_reported():
     c[5:8] = c[4] * np.array([1.01, 1.02, 1.01])  # a bump: c rises with frequency
     bands = reference.rising(f, c, reference.group_velocity(f, c))
     assert len(bands) == 1 and f[4] <= bands[0][0] <= bands[0][1] <= f[8]
+
+
+def test_rise_below_the_resolution_is_not_reported():
+    from lant import reference
+
+    f = np.geomspace(1, 8, 13)
+    c = 2.0 * f**-0.3
+    c[5:8] = c[4] + np.array([0.003, 0.005, 0.003])  # a rise of half a velocity step of 0.01 km/s
+    u = reference.group_velocity(f, c)
+    assert reference.rising(f, c, u) and not reference.rising(f, c, u, resolved=0.01)

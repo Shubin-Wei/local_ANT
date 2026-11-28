@@ -34,13 +34,19 @@ def group_velocity(freqs, c):
     return u
 
 
-def rising(freqs, c, u):
+def rising(freqs, c, u, resolved=0.0):
     """Frequency bands [(f0, f1)] where the reference has U > c, i.e. c rises with frequency (anomalous
-    dispersion)."""
+    dispersion), by more than `resolved` (km/s; for an F-J reference the velocity step of the image: a smaller rise
+    is below what the picks resolve)."""
     from .signal import runs_of
 
     up = np.isfinite(c) & np.isfinite(u) & (u > c)
-    return [(float(freqs[k0]), float(freqs[k1 - 1])) for k0, k1 in runs_of(up)]
+    out = []
+    for k0, k1 in runs_of(up):
+        start = max(k0 - 1, 0)  # c before the rise
+        if np.nanmax(c[start : min(k1 + 1, len(c))]) - c[start] > resolved * (1 + 1e-6):
+            out.append((float(freqs[k0]), float(freqs[k1 - 1])))
+    return out
 
 
 def from_model(path, freqs):

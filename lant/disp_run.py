@@ -95,7 +95,8 @@ def run(cfg):
             "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
             % (ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max())
         )
-        for band in reference.rising(ref["freqs"], ref["c"], ref["u"]):
+        rises = reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0]))
+        for band in rises if cfg["disp"]["reference"] == "fj" else []:
             step.say(
                 "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity is "
                 "above the phase velocity there, and the group arrival is searched around it). Real curves rarely "
