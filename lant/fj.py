@@ -58,14 +58,87 @@ def pick(img, c, freqs, band=None):
     return out
 
 
-def smooth_curve(freqs, picks, degree=3):
-    """Cubic polynomial of ln c in ln f through the picks (fewer points: lower degree); defined over the range of
-    the picks only (NaN outside: no extrapolation)."""
+def _climb(column, j, step=3):
+    """EGFAnalysisTimeFreq's search at one period: walk from sample j in steps of `step` samples while the image
+    increases, on each side, and take the largest value of the walked range."""
+    lo = hi = j
+    while True:
+        new = max(0, lo - step)
+        moved = column[lo] < column[new]
+        lo = new
+        if not moved:
+            break
+    while True:
+        new = min(hi + step, column.size - 1)
+        moved = column[hi] < column[new]
+        hi = new
+        if not moved:
+            break
+    return lo + int(np.argmax(column[lo : hi + 1]))
+
+
+def trace(img, c, freqs, points, band=None):
+    """The ridge through guide points [(f, c), ...] read from the F-J figure, as EGFAnalysisTimeFreq
+    (Yao et al. 2006) picks a curve through clicked points (AutoSearchMultiplePoints): from the point of the
+    longest period the ridge is followed to longer periods, then to shorter periods, each period starting from
+    the pick of the previous one or, at a guide point, from that point.  Outside `band` and on the edge of the
+    velocity scan: NaN."""
+    order = np.argsort(-freqs)  # by increasing period, as in EGFAnalysisTimeFreq
+    col = {int(np.argmin(np.abs(np.log(freqs[order] / f)))): int(np.argmin(np.abs(c - v))) for f, v in points}
+    xs = sorted(col)
+    picked = np.zeros(len(freqs), int)
+    j = col[xs[-1]]
+    for x in range(xs[-1], len(freqs)):
+        j = picked[x] = _climb(img[order[x]], j)
+    j = picked[xs[-1]]
+    for x in range(xs[-1], -1, -1):
+        j = picked[x] = _climb(img[order[x]], col.get(x, j) if x != xs[-1] else j)
+    out = np.full(len(freqs), np.nan)
+    for x, j in enumerate(picked):
+        f = freqs[order[x]]
+        if 0 < j < len(c) - 1 and (band is None or band[0] * (1 - 1e-9) <= f <= band[1] * (1 + 1e-9)):
+            out[order[x]] = c[j]
+    return out
+
+
+def rloess(x, y, span=0.3, robust=5):
+    """Robust local quadratic regression (Cleveland 1979), as MATLAB's smooth(x, y, span, 'rloess'): each value is
+    a quadratic fitted by weighted least squares to its nearest ceil(span n) points with tricube weights of the
+    distance; then `robust` refits with bisquare weights of the residuals (zero beyond 6 median absolute
+    residuals), which takes isolated outliers out."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    n = len(x)
+    k = min(n, max(3, int(np.ceil(span * n))))
+    near = np.argsort(np.abs(x[:, None] - x[None, :]), axis=1, kind="stable")[:, :k]
+    rw = np.ones(n)
+    out = np.empty(n)
+    for it in range(robust + 1):
+        for i in range(n):
+            j = near[i]
+            d = np.abs(x[j] - x[i])
+            w = (1 - (d / d.max()) ** 3) ** 3 * rw[j] if d.max() > 0 else rw[j]
+            sw = np.sqrt(w)
+            A = np.vander(x[j] - x[i], 3) * sw[:, None]
+            out[i] = np.linalg.lstsq(A, y[j] * sw, rcond=None)[0][-1]
+        r = y - out
+        mad = np.median(np.abs(r))
+        if mad == 0:
+            break
+        u = r / (6 * mad)
+        rw = np.where(np.abs(u) < 1, (1 - u**2) ** 2, 0.0)
+    return out
+
+
+def smooth_curve(freqs, picks, span=0.3):
+    """The reference from the picks, as GSpecDisp makes its average dispersion curve (Sadeghisorkhani et al. 2018):
+    the picks smoothed against period with rloess, span 0.3; frequencies between picks interpolated (ln f); NaN
+    outside the range of the picks (no extrapolation)."""
     ok = np.isfinite(picks)
     if ok.sum() < 3:
         raise RuntimeError("the F-J spectrum gave %d picks; at least 3 are needed for a reference curve" % ok.sum())
-    x = np.log(freqs)
-    p = np.polyfit(x[ok], np.log(picks[ok]), min(degree, ok.sum() - 2))
-    out = np.exp(np.polyval(p, x))
-    out[(freqs < freqs[ok].min() * (1 - 1e-9)) | (freqs > freqs[ok].max() * (1 + 1e-9))] = np.nan
+    f = freqs[ok]
+    s = rloess(1 / f, picks[ok], span)
+    o = np.argsort(f)
+    out = np.interp(np.log(freqs), np.log(f[o]), s[o])
+    out[(freqs < f.min() * (1 - 1e-9)) | (freqs > f.max() * (1 + 1e-9))] = np.nan
     return out

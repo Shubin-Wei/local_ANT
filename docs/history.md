@@ -17,7 +17,11 @@ Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their d
 - Suggested sampling rate and upper frequency (`lant init`): `clean.fs_hz` is the highest whole-number rate reachable from every raw rate, `cc.fmax_hz` = 0.4 × `clean.fs_hz` (Nyquist theorem). The rule of 3.0.0 (mean interval of the pair distances) gave hundreds of hertz for arrays with many pairs.
 - `lant cc` applies `data.exclude_stations` and `data.start_date` / `end_date` to the cleaned days; it stops if the days were cleaned at another rate or with a response pre-filter narrower than the correlation band.
 - Figures redrawn in the style of journal figures: correlations per sub-band with a lag axis fitted to the array (`ccf_<band>Hz.png`); per pair the stack, sub-stacks and signal-to-noise ratio against stacking (`ccf_time_*.png`); dispersion curves with median and standard deviation (`phase_curves.png`, `group_curves.png`); one `rejections.png` for phase and group velocities; example pairs with the correlation, phase- and group-velocity images; paths, slices, sections (`sections.png`, replacing `profiles.png`) and checkerboards with GMT. `average_curve.csv`, `start_fit.csv` and `residuals.csv` of `lant inv` have a column `velocity` (phase or group).
-- `example.yaml`: a complete configuration written by `lant init`.
+- `examples/example.yaml`: a complete configuration written by `lant init`.
+- Reference curve from the F-J picks: smoothed with rloess against period (span 0.3), as GSpecDisp does for its average curve (Sadeghisorkhani et al. 2018), instead of one cubic in ln f over the whole band, which missed real curves by 10–20 % where the picks were right.
+- `disp.fj_points`: guide points on the fundamental ridge; the reference then follows the ridge through them, as EGFAnalysisTimeFreq picks a curve through clicked points (Yao et al. 2006). For a band where a higher mode is the strongest ridge.
+- Dispersion of a column (inversion): where the root search finds no root at some period with DSurfTomo's step, it is repeated with steps ten and a hundred times smaller (a steep increase of Vs with depth made the search step over the fundamental mode and stop the inversion).
+- `examples/example.yaml` (was `example.yaml`).
 - Dispersion of a model column in which Vs decreases with depth: root search in steps of 0.0005 km/s instead of 0.005 km/s. With the coarser step the search could jump to a higher mode or find no root (the 3-D inversion then stopped).
 - `lant disp` no longer stops on a pair whose data all come from one sub-stack.
 

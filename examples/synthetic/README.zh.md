@@ -16,7 +16,6 @@
 | `models.txt` | 两个一维模型（`layered`、`lvl`） |
 | `modes.py`、`modes_<模型>.csv` | 模型的 Rayleigh 波各阶模式（相速度、群速度、激发振幅），用 Computer Programs in Seismology（Herrmann 2013）计算；装有 CPS 时 `modes.py` 可重算这些表 |
 | `make_waveforms.py` | A：噪声记录 |
-| `pick_reference.py`、`reference_<模型>.txt` | 沿 F-J 谱拾取的参考曲线（见下文） |
 | `make_3d_data.py` | B：三维模型及其走时 |
 | `compare.py` | 下面的对比图 |
 
@@ -42,19 +41,18 @@ lant cc    -c DATA/layered/config.yaml
 lant disp  -c DATA/layered/config.yaml
 ```
 
-**参考曲线**：`3_disp/figures/fj_reference.png` 上，2–3 Hz（`lvl` 为 2.7–4 Hz）最强的脊是第一高阶模式，在基阶上方；F-J 拾取跳到了它上面，参考曲线在这一段偏快最多 19 %。按教程的要求，参考曲线必须沿基阶，也就是最慢的那条脊。我们用 `pick_reference.py` 沿最慢的脊拾取，所用的点是从图上目测的：
+**参考曲线**：`3_disp/figures/fj_reference.png` 上，2–3 Hz（`lvl` 为 2.7–4 Hz）最强的脊是第一高阶模式，在基阶上方。自动拾取（每个频率取最大值）跳到了它上面，自动参考曲线在这一段偏快最多 51 %（`lvl` 为 72 %）；稳健平滑去不掉连续一段这样的拾取值。按教程的要求，参考曲线必须沿基阶，也就是最慢的那条脊。我们从图上读出基阶上的一个点（7 Hz 处 1.1 km/s），写进配置：
 
-```bash
-python pick_reference.py DATA/layered/output/3_disp/fj.h5 reference_layered.txt \
-       0.9,2.55 1.2,2.38 1.5,2.27 1.8,2.12 2.0,2.02 2.5,1.85 3.0,1.69 4.0,1.45 5.0,1.29 7.0,1.09 10.0,0.93 13.0,0.88
-# lvl: 0.9,2.4 1.0,2.3 1.3,2.12 1.6,1.9 2.0,1.72 2.5,1.65 3.0,1.6 4.0,1.52 5.0,1.32 7.0,1.1 10.0,0.93 13.0,0.88
+```yaml
+disp:
+  fj_points: [[7.0, 1.1]]
 ```
 
-然后设 `disp.reference: file`、`disp.reference_file: reference_layered.txt`（相对配置文件的路径），再运行一次 `lant disp`。
+再运行一次 `lant disp`：lant 从这个点出发沿脊拾取到频带两端，与 EGFAnalysisTimeFreq 点击后的做法相同。这样得到的参考曲线在 0.9–14 Hz 与理论相差不超过 3 %（`layered`）和 3.8 %（`lvl`）。
 
 ![layered 模型的 F-J 谱](figures/fj_layered.png)
 
-*`layered` 的 F-J 谱，黑线为沿基阶拾取的参考曲线，菱形为实测相速度的中位数。2–3 Hz 上方的那条脊是第一高阶模式。*
+*`layered` 的 F-J 谱：从引导点（红色十字）出发拾取的脊（圆圈）、参考曲线（黑线）和实测相速度的中位数（菱形）。2–3 Hz 上方的那条脊是第一高阶模式。*
 
 ![layered 模型的互相关，1.83–6.05 Hz](figures/ccf_layered.png)
 

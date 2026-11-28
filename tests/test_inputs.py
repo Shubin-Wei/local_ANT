@@ -131,7 +131,7 @@ def test_init_suggestions_and_written_file(tmp_path):
 def test_example_configuration_is_complete_and_valid():
     import os
 
-    path = os.path.join(os.path.dirname(__file__), "..", "example.yaml")
+    path = os.path.join(os.path.dirname(__file__), "..", "examples", "example.yaml")
     cfg = config.load(path)
     assert set(cfg) - {"_file"} == set(config.defaults())
     for check in (config.check_clean, config.check_cc, config.check_disp, config.check_inv):

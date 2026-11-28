@@ -52,10 +52,11 @@ Every setting of the configuration file, its default and its basis. The template
 | `reference` | `fj` | `fj` (F-J spectrum of the array), `model` (1-D Vs model), `file` (a curve) — methods §4 |
 | `reference_file` | `null` | `model`: `depth_km Vs_km/s`; `file`: `frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
-| `alpha` | 5 | width of the Gaussian filters, exp(−α((f′−f)/f)²) (FTAN; convention for local scales) |
+| `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked instead of the largest value (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
+| `alpha` | 5 | width of the Gaussian filters, exp(−α((f′−f)/f)²) (FTAN). EGFAnalysisTimeFreq (Yao et al. 2006) takes α from the pair distance: 5 at 0 km, 8 at 100 km, 12 at 250 km, 20 at 500 km; 5 is its value for the paths of a dense array (up to a few tens of km) |
 | `group_window` | 0.3 | group arrival searched within ±30 % of the reference group velocity (convention) |
-| `snr_min` | 5 | lowest SNR of the arrival (literature 5–15) |
-| `min_wavelengths` | 2 | shortest path in wavelengths (Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
+| `snr_min` | 5 | lowest SNR of the arrival (the default of EGFAnalysisTimeFreq, Yao et al. 2006; literature 5–15) |
+| `min_wavelengths` | 2 | shortest path in wavelengths (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c (convention; `null`: not used) |
 | `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |

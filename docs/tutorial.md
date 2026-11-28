@@ -65,10 +65,11 @@ What it does: the reference curve, then the phase and group velocities of every 
 Check, in this order:
 
 1. **`figures/fj_reference.png`**: the most important check of the whole chain. The black line (the reference) must lie on the **fundamental-mode** ridge, the slowest ridge at each frequency. If it jumps to a higher mode somewhere:
-   - limit the picking to the frequencies where the fundamental mode is clear: `disp.fj_band_hz: [lo, hi]`, or
-   - give a 1-D model (`disp.reference: model`, `disp.reference_file: model.txt` with columns `depth_km Vs_km/s`) or a curve picked by hand (`disp.reference: file`, columns `frequency_Hz c_km/s`),
+   - read one or a few points on the fundamental ridge from the figure and give them as `disp.fj_points: [[f_Hz, c_kms], ...]`: lant then follows the ridge through these points, as EGFAnalysisTimeFreq does after a click (one point is enough where the ridge is continuous);
+   - or limit the picking to the frequencies where the fundamental mode is clear: `disp.fj_band_hz: [lo, hi]`;
+   - or give a 1-D model (`disp.reference: model`, `disp.reference_file: model.txt` with columns `depth_km Vs_km/s`) or a curve (`disp.reference: file`, columns `frequency_Hz c_km/s`),
 
-   then run `lant disp` again. The purple diamonds are the median of the measured phase velocities: they should lie on or near the reference. The [synthetic example](../examples/synthetic/README.md) shows a first higher mode that is stronger than the fundamental over a band of frequencies, and a curve picked along the fundamental.
+   then run `lant disp` again (red crosses: the guide points). The purple diamonds are the median of the measured phase velocities: they should lie on or near the reference. The [synthetic example](../examples/synthetic/README.md) shows a first higher mode that is stronger than the fundamental over a band of frequencies, and the ridge followed from one guide point.
 
    On a line array the F-J spectrum is often unclear (few pairs, unevenly spread distances). Then use a 1-D model or a curve from a nearby areal array or from the literature (`disp.reference: model` or `file`).
 2. **`median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.

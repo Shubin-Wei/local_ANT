@@ -86,8 +86,9 @@ def run(cfg):
         step.say("reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)" % (
             ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max()))  # fmt: skip
         step.say("CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
-                 "ridge at each frequency). If it does not, set disp.fj_band_hz to where it does, or give a model or a "
-                 "curve (disp.reference), and run `lant disp` again.")  # fmt: skip
+                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
+                 "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
+                 "and run `lant disp` again.")  # fmt: skip
         nsub = sum(_n_substacks(f) for f in day_files)
         if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
             raise C.ConfigError("%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "

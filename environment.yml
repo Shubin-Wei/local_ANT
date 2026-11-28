@@ -1,5 +1,5 @@
 # The environment of lant (Linux): conda env create -f environment.yml && conda activate lant
-# It installs lant itself from this checkout (pip -e .); then: lant check
+# It installs lant itself from this checkout (pip -e .); then check the installation with: lant check
 name: lant
 channels:
   - conda-forge

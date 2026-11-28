@@ -52,10 +52,11 @@
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维 Vs 模型）、`file`（一条曲线），见方法第 4 节 |
 | `reference_file` | `null` | `model`：`depth_km Vs_km/s`；`file`：`frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
-| `alpha` | 5 | 高斯滤波器宽度，exp(−α((f′−f)/f)²)（FTAN；局部尺度的约定值） |
+| `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
+| `alpha` | 5 | 高斯滤波器宽度，exp(−α((f′−f)/f)²)（FTAN）。EGFAnalysisTimeFreq（Yao et al. 2006）按台距取 α：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20；5 是它对密集台阵路径（几十千米以内）的取值 |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索（约定） |
-| `snr_min` | 5 | 到时的最低信噪比（文献常用 5–15） |
-| `min_wavelengths` | 2 | 最短路径（波长数）（Bensen et al. 2007：3；Luo et al. 2015：1–2） |
+| `snr_min` | 5 | 到时的最低信噪比（EGFAnalysisTimeFreq 的默认值，Yao et al. 2006；文献常用 5–15） |
+| `min_wavelengths` | 2 | 最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限（约定；`null` 为不用） |
 | `reference_error` | 0.1 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
 | `slip_cycles` | 0.3 | 相位跳动超过这么多周时曲线结束（AFTAN） |

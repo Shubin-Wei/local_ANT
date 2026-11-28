@@ -61,7 +61,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
 c 等于某个模式的相速度时最大。与开源的 CC-FJpy（Li et al. 2021）处理噪声数据的做法相同，C 取叠加互相关频谱的实部，积分用按台距排序的梯形公式（双精度，使用全部有数据的台对）。k ≤ π/Δr 时谱没有空间假频，Δr 为台对距离的采样间隔（Wang et al. 2019 式 14）。
 
-**拾取**（`fj`）：在 `disp.fj_band_hz`（默认全部频率）内每个频率取 `data.velocity_range_kms` 范围内的最大值，用 ln f 的三次多项式拟合 ln c，只在拾取覆盖的频段内有定义（不外推）。不管用哪种参考，F-J 谱都会算出来并与所用参考画在一起供核对：**参考曲线必须沿基阶**（每个频率最慢的那条脊）。拾到高阶时，所有整周数都会错，相速度全部系统偏高。这一点 lant 不替你判断，请看 `3_disp/figures/fj_reference.png`。
+**拾取**（`fj`）：在 `disp.fj_band_hz`（默认全部频率）内每个频率取 `data.velocity_range_kms` 范围内的最大值（频散图像常规的自动拾取，如 swprocess，Vantassel & Cox 2022），或在给了引导点 `disp.fj_points` 时取通过这些点的脊，做法同 EGFAnalysisTimeFreq 对点击点的拾取（Yao et al. 2006）：每个频率从上一个拾取值（或引导点）出发，向两侧以三个速度采样为步长爬坡，取走过范围内的最大值；这些拾取值对周期做稳健局部二次回归平滑（rloess，窗宽 0.3，即 MATLAB 的 `smooth`，Cleveland 1979），与 GSpecDisp 求平均参考曲线的做法相同（Sadeghisorkhani et al. 2018）；只在拾取覆盖的频段内有定义（不外推）。稳健平滑能去掉零星的错误拾取，去不掉高阶模式在一段频率内都是最强脊的情况。不管用哪种参考，F-J 谱都会算出来并与所用参考画在一起供核对：**参考曲线必须沿基阶**（每个频率最慢的那条脊）。拾到高阶时，所有整周数都会错，相速度全部系统偏高。这一点 lant 不替你判断，请看 `3_disp/figures/fj_reference.png`。参考曲线沿了高阶时，从图上读基阶脊上的一个或几个点，写成 `disp.fj_points`；F-J 研究中基阶也是由分析人员这样识别的（Wang et al. 2019）。
 
 参考群速度：U = c / (1 − d ln c / d ln f)（Bensen et al. 2007 式 7）。
 
@@ -146,6 +146,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. doi:10.1785/0120050077
 - Constable, S. C., Parker, R. L., & Constable, C. G. (1987). Occam's inversion. *Geophysics*, 52, 289–300. doi:10.1190/1.1442303
 - Efron, B., & Stein, C. (1981). The jackknife estimate of variance. *Ann. Stat.*, 9, 586–596. doi:10.1214/aos/1176345462
+- Cleveland, W. S. (1979). Robust locally weighted regression and smoothing scatterplots. *J. Am. Stat. Assoc.*, 74, 829–836. doi:10.1080/01621459.1979.10481038
 - Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing. *GJI*, 201, 1251–1263. doi:10.1093/gji/ggv080
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. doi:10.1137/10079687X
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. doi:10.1007/s10518-017-0206-7
@@ -165,10 +166,12 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. doi:10.1111/j.1365-246X.2010.04861.x
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. doi:10.1111/j.1365-246X.2011.05263.x
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
+- Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. doi:10.1016/j.cageo.2017.09.006
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. doi:10.1103/PhysRevE.69.046610
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. doi:10.1111/j.1365-246X.2009.04239.x
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. doi:10.1111/j.1365-246X.2010.04633.x
 - Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with application of nested equations. *Survey Review*, 23, 88–93. doi:10.1179/sre.1975.23.176.88
+- Vantassel, J. P., & Cox, B. R. (2022). SWprocess: a workflow for developing robust estimates of surface wave dispersion uncertainty. *J. Seismol.*, 26, 731–756. doi:10.1007/s10950-021-10035-y
 - Wang, J., Wu, G., & Chen, X. (2019). Frequency-Bessel transform method for effective imaging of higher-mode Rayleigh dispersion curves from ambient seismic noise data. *JGR Solid Earth*, 124, 3708–3723. doi:10.1029/2018JB016595
 - Wapenaar, K. (2004). Retrieving the elastodynamic Green's function of an arbitrary inhomogeneous medium by cross correlation. *Phys. Rev. Lett.*, 93, 254301. doi:10.1103/PhysRevLett.93.254301
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. doi:10.1190/1.3457445

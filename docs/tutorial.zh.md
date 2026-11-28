@@ -65,10 +65,11 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 按顺序检查：
 
 1. **`figures/fj_reference.png`**：全流程最重要的检查。黑线（参考曲线）必须在**基阶**脊上，即每个频率最慢的那条脊。如果某处跳到了高阶：
-   - 把拾取限制在基阶清楚的频段：`disp.fj_band_hz: [下限, 上限]`；或
-   - 给一维模型（`disp.reference: model`，`disp.reference_file: model.txt`，两列 `depth_km Vs_km/s`），或人工拾取的曲线（`disp.reference: file`，两列 `frequency_Hz c_km/s`），
+   - 从图上读基阶脊上的一个或几个点，写成 `disp.fj_points: [[频率_Hz, 速度_kms], ...]`：lant 从这些点出发沿脊拾取，与 EGFAnalysisTimeFreq 点击后的做法相同（脊连续时一个点就够）；
+   - 或把拾取限制在基阶清楚的频段：`disp.fj_band_hz: [下限, 上限]`；
+   - 或给一维模型（`disp.reference: model`，`disp.reference_file: model.txt`，两列 `depth_km Vs_km/s`），或一条曲线（`disp.reference: file`，两列 `frequency_Hz c_km/s`），
 
-   然后重跑 `lant disp`。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[合成数据示例](../examples/synthetic/README.zh.md)中有一段频率上第一高阶模式比基阶强，并给出了沿基阶拾取的曲线。
+   然后重跑 `lant disp`（红色十字为给的点）。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[合成数据示例](../examples/synthetic/README.zh.md)中有一段频率上第一高阶模式比基阶强，示例从一个点出发沿基阶拾取。
 
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。

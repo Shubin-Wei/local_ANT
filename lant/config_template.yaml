@@ -40,7 +40,11 @@ disp:                         # step 3: phase velocities (lant disp)
   reference_file: null        # model: two columns depth_km Vs_km/s (nodes, linear in between);
                               #   file: two columns frequency_Hz phase_velocity_km/s
   fj_band_hz: null            # fj: [lo, hi] band where the F-J fundamental-mode ridge is picked (null: whole band)
-  alpha: 5.0                  # Gaussian filter width: exp(-alpha ((f - fc) / fc)^2) (constant relative width)
+  fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
+                              #   3_disp/figures/fj_reference.png; the ridge through them is picked
+                              #   (EGFAnalysisTimeFreq) instead of the largest value at each frequency
+  alpha: 5.0                  # Gaussian filter width: exp(-alpha ((f - fc) / fc)^2); 5: EGFAnalysisTimeFreq for paths
+                              #   up to a few tens of km
   group_window: 0.3           # the group arrival is searched within +-30 % of the reference group velocity
   snr_min: 5.0                # signal-to-noise ratio of the arrival at least this
   min_wavelengths: 2.0        # path at least this many wavelengths (Bensen et al. 2007: 3; Luo et al. 2015: 1-2)

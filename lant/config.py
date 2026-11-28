@@ -147,6 +147,13 @@ def check_disp(cfg):
         raise ConfigError("disp.reference must be fj, model or file")
     if d["reference"] != "fj" and not d["reference_file"]:
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
+    p = d["fj_points"]
+    if p is not None and not (
+        isinstance(p, (list, tuple)) and p and all(isinstance(q, (list, tuple)) and len(q) == 2 for q in p)
+    ):
+        raise ConfigError("disp.fj_points must be a list of [frequency_Hz, c_kms] pairs, e.g. [[1.0, 2.5], [4.0, 1.4]]")
+    if p is not None and not all(float(f) > 0 and float(v) > 0 for f, v in p):
+        raise ConfigError("disp.fj_points: frequencies and velocities must be positive")
     if not 0 < float(d["group_window"]) < 1:
         raise ConfigError("disp.group_window must be between 0 and 1 (a fraction of the reference group velocity)")
     if not 0 < float(d["reference_error"]) <= 0.5:

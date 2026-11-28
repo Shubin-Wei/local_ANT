@@ -4,7 +4,9 @@ It does three things in lant.dispersion: it sets where the group arrival is look
 of the phase, and the frequencies where it is defined are the frequencies measured.  It does not enter the measured
 values.  Three sources, the common ones in the literature:
   fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019): the largest value at each frequency of
-         disp.fj_band_hz, a cubic in ln f through these picks; defined over the band of the picks;
+         disp.fj_band_hz or, with guide points disp.fj_points read from the figure, the ridge through them as
+         EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rloess as GSpecDisp does
+         (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
   file   a curve (disp.reference_file: frequency_Hz phase_velocity_km/s), e.g. picked by hand from the F-J figure:
@@ -69,12 +71,17 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
                                                                              c_scan[-1]))  # fmt: skip
     img = fj.image(ccf, dist, fs, freqs, c_scan)
     band = d["fj_band_hz"]
-    picks = fj.pick(img, c_scan, freqs, band)
+    points = d["fj_points"]
+    picks = fj.trace(img, c_scan, freqs, points, band) if points else fj.pick(img, c_scan, freqs, band)
     vlo, vhi = (float(v) for v in cfg["data"]["velocity_range_kms"])
     picks[(picks < vlo) | (picks > vhi)] = np.nan  # outside the range expected in the area: not a pick
     if d["reference"] == "fj":
         c = fj.smooth_curve(freqs, picks)
-        source = "F-J picks %s" % ("in %g-%g Hz" % tuple(band) if band else "at every frequency")
+        if points:
+            how = "F-J ridge through %d guide %s" % (len(points), "point" if len(points) == 1 else "points")
+        else:
+            how = "F-J maxima"
+        source = how + (" in %g-%g Hz" % tuple(band) if band else "")
     elif d["reference"] == "model":
         c = from_model(d["reference_file"], freqs)
         source = "1-D model %s" % os.path.basename(d["reference_file"])
@@ -84,7 +91,7 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
     if np.isfinite(c).sum() < 2:
         raise RuntimeError("the reference curve (%s) covers fewer than 2 measurement frequencies" % source)
     return dict(freqs=freqs, c=c, u=group_velocity(freqs, c), fj_image=img, fj_c=c_scan, fj_picks=picks,
-                source=source)  # fmt: skip
+                fj_points=points if d["reference"] == "fj" else None, source=source)  # fmt: skip
 
 
 def write_csv(path, ref):

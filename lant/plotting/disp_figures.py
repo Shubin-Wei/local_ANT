@@ -53,7 +53,12 @@ def fj_reference(ref, med, vrange, out, dpi):
     Y = img / (img.max(axis=1, keepdims=True) + 1e-30)
     fig, ax = plt.subplots(figsize=(8.0, 5.2))
     pm = ax.pcolormesh(f, c, Y.T, cmap=style.ENERGY, vmin=0, vmax=1, shading="gouraud", rasterized=True)
-    ax.plot(f, ref["fj_picks"], "o", ms=5, mfc="none", mec="k", mew=1.0, label="F-J maximum")
+    points = ref.get("fj_points")
+    picked = "F-J ridge through the guide points" if points else "F-J maximum"
+    ax.plot(f, ref["fj_picks"], "o", ms=5, mfc="none", mec="k", mew=1.0, label=picked)
+    if points:
+        p = np.asarray(points, float)
+        ax.plot(p[:, 0], p[:, 1], "+", ms=11, mew=2.0, color=style.RED, zorder=8, label="Guide points")
     ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference (%s)" % ref["source"])
     ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)

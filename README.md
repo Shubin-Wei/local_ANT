@@ -44,7 +44,7 @@ You need:
 
 ```bash
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
-# read my.yaml (lant init wrote suggested values and their rules into it; example.yaml is one), then:
+# read my.yaml (lant init wrote suggested values and their rules into it; examples/example.yaml is one), then:
 lant clean -c my.yaml     # check 1_clean/figures
 lant cc    -c my.yaml     # check 2_cc/figures
 lant disp  -c my.yaml     # check 3_disp/figures/fj_reference.png above all

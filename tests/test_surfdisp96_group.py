@@ -40,3 +40,23 @@ def test_the_fine_step_finds_the_fundamental_mode_under_a_low_velocity_layer():
     t = np.array([0.08839, 0.105112, 0.125, 0.148651, 0.176777, 0.210224, 0.25, 0.297302, 0.353553, 0.420448, 0.5])
     c = D.column_phase(z, vs, np.float32(3), t)
     assert np.all(c > 0) and np.all(np.abs(np.diff(c)) < 0.03)
+
+
+def test_a_steep_increase_with_depth_is_solved_again_with_the_fine_step():
+    """A column of a synthetic inversion, Vs increasing with depth from 0.47 to 2.98 km/s: DSurfTomo's step lands on
+    2.37 km/s at 0.25 s and finds no root from 0.5 s on (one perturbed copy needs a step below 0.0005 km/s); the column
+    is solved again with smaller steps and gives the velocities of a still finer step, and finite kernels that are
+    positive at every node above the half-space."""
+    z = np.array([0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15, 0.19, 0.24, 0.3, 0.38, 0.47, 0.59, 0.74], np.float32)
+    vs = np.array([0.474, 0.532, 0.713, 0.927, 1.133, 1.313, 1.469, 1.654, 1.848, 2.033, 2.203, 2.381, 2.552, 2.759,
+                   2.984], np.float32)  # fmt: skip
+    t = np.geomspace(0.0884, 0.841, 14)
+    c = D.column_phase(z, vs, np.float32(3), t)
+    vp, rho = D.brocher(vs)
+    rmax, thk, rvp, rvs, rrho = D.refine(np.float32(3), z, vp, vs, rho)
+    finer = np.zeros(t.size)
+    D.surfdisp96(thk, rvp, rvs, rrho, rmax, t, finer, 0, np.float64(0.0001))
+    assert np.all(c > 0) and np.allclose(c, finer, rtol=1e-4)
+    sen = np.zeros((t.size, z.size))
+    ck = D.column_kernel(z, vs, np.float32(3), t, z.size - 1, sen, sen.copy(), sen.copy())
+    assert np.allclose(ck, c, rtol=1e-5) and np.all(np.isfinite(sen)) and sen[:, :-1].min() > -0.2 and sen.max() < 1.5

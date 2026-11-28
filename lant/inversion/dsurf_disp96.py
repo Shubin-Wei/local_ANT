@@ -19,8 +19,12 @@ local to the call (the value of a serial run).
 Root-search step (lant): surfdisp96 brackets each root in steps of dc = 0.005 km/s.  Where Vs decreases with depth
 somewhere in the column, two modes can come closer than that (osculation) and the search steps over the fundamental
 mode onto a higher one, or finds no root at the next periods; there the column is solved with dc = 0.0005 km/s
-(ddc0 = 0.0005 in the Fortran: the same numbers).  Columns whose Vs never decreases with depth use DSurfTomo's step
-and give its numbers bit for bit.
+(ddc0 = 0.0005 in the Fortran: the same numbers).  A steep increase of Vs with depth can do the same (e.g. 0.47 to
+2.98 km/s in the upper 0.74 km: at 0.25 s the 0.005 step lands on 2.37 km/s instead of 1.30, and from 0.5 s on it
+finds no root).  The bracketing step has to be smaller than the distance between neighbouring roots, so a column
+where the search finds no root at some period (in the column or in one of its perturbed copies) is solved again with
+a step ten times smaller, 0.0005 and then 0.00005 km/s, until every root is found.  Other columns use DSurfTomo's
+step and give its numbers bit for bit.
 
 One deliberate change (lant 2.0.1): column_kernel takes the derivative along the Brocher relation (two dispersion
 calculations per node) instead of depthkernel's three separate partials (six), a third of the work; the phase
@@ -42,6 +46,7 @@ _ONE, _TWO, _FOUR, _HALF = F4(1.0), F4(2.0), F4(4.0), F4(0.5)
 _RHOEXP = F4(-2.275)
 _DC = F8(F4(0.005))  # dc = dble(ddc0), ddc0 = 0.005 REAL
 _DC_FINE = F8(F4(0.0005))  # lant: the step where Vs decreases with depth (see the module text)
+_DC_FINER = F8(F4(0.00005))  # lant: the last step where a root is still missed (see the module text)
 _ONEA = F8(F4(1.5))  # onea = dble(sone0)
 _ONE_D = 1.0e-2  # one = 1.0d-2
 _S_D = F8(F4(0.01))  # nevill: s1 = 0.01*ss1, a REAL constant in a double expression
@@ -549,7 +554,13 @@ def column_phase(dep, vs, minthk, t, igr=0):
     vp, rho = brocher(vs)
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vp, vs, rho)
     cg = np.zeros(t.size, F8)
-    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, root_step(vs))
+    ddc = root_step(vs)
+    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
+    for finer in (_DC_FINE, _DC_FINER):  # a root stepped over: smaller steps (module text)
+        if np.all(cg > 0):
+            break
+        if finer < ddc:
+            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, finer)
     return cg
 
 
@@ -568,8 +579,21 @@ def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr=0):
     vpz, rhoz = brocher(vsz)
     cg = np.zeros(t.size, F8)
     ddc = root_step(vsz)  # one step for the column and its perturbed copies
+    ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, ddc, cg)
+    for finer in (_DC_FINE, _DC_FINER):  # a root stepped over: smaller steps for the column and its copies
+        if ok:
+            break
+        if finer < ddc:
+            ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, finer, cg)
+    return cg
+
+
+@njit(cache=True, nogil=True)
+def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, ddc, cg):
+    """column_kernel with root-search step ddc; False if some velocity was not found (0)."""
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
     surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
+    ok = np.all(cg > 0)
     vsm = vsz.copy()
     vpm = vpz.copy()
     rhom = rhoz.copy()
@@ -584,10 +608,11 @@ def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr=0):
             vsm[i], vpm[i], rhom[i] = one[0], p[0], r[0]
             rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpm, vsm, rhom)
             surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc)
+        ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
         vsm[i], vpm[i], rhom[i] = vsz[i], vpz[i], rhoz[i]
         den = F8(_0P01 * vsz[i])
         for nn in range(t.size):
             sen_vs[nn, i] = (cg2[nn] - cg1[nn]) / den
             sen_vp[nn, i] = 0.0
             sen_rho[nn, i] = 0.0
-    return cg
+    return ok

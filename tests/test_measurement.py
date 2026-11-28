@@ -180,6 +180,42 @@ def test_matched_phase_reads_a_delayed_pulse():
     assert np.allclose((tp - t0 + T / 2) % T - T / 2, 0, atol=1e-6)
 
 
+def test_trace_follows_the_ridge_through_the_guide_points():
+    """Two ridges; the faster one is the stronger in the middle of the band.  The largest value jumps to it, the
+    ridge traced from guide points on the slower one stays there (EGFAnalysisTimeFreq's search)."""
+    f = np.geomspace(1.0, 8.0, 37)
+    c = np.linspace(0.5, 3.0, 401)
+    slow, fast = 2.0 * f**-0.35, 2.6 * f**-0.2
+    strong = np.where((f > 2.0) & (f < 4.0), 2.0, 0.5)
+    img = np.exp(-(((c[None, :] - slow[:, None]) / 0.05) ** 2)) + strong[:, None] * np.exp(
+        -(((c[None, :] - fast[:, None]) / 0.05) ** 2)
+    )
+    jumped = fj.pick(img, c, f)
+    assert np.max(np.abs(jumped / slow - 1)) > 0.2
+    traced = fj.trace(img, c, f, [(1.0, 2.0), (6.0, 2.0 * 6.0**-0.35)])
+    assert np.max(np.abs(traced / slow - 1)) < 0.01
+
+
+def test_rloess_keeps_a_quadratic_and_drops_an_outlier():
+    """Local quadratic regression reproduces a quadratic; the robust refits take an isolated outlier out."""
+    x = np.linspace(0.1, 1.2, 40)
+    y = 3.0 - 0.8 * x + 0.3 * x**2
+    assert np.allclose(fj.rloess(x, y), y, atol=1e-9)
+    bad = y.copy()
+    bad[20] *= 1.5
+    out = fj.rloess(x, bad)
+    assert np.max(np.abs(np.delete(out - y, 20))) < 1e-6 and abs(out[20] - y[20]) < 1e-6
+
+
+def test_smooth_curve_interpolates_inside_and_does_not_extrapolate():
+    f = np.geomspace(1.0, 8.0, 13)
+    picks = 2.0 * f**-0.2
+    picks[[0, 6]] = np.nan
+    c = fj.smooth_curve(f, picks)
+    assert np.isnan(c[0]) and np.all(np.isfinite(c[1:]))
+    assert np.allclose(c[1:], 2.0 * f[1:] ** -0.2, rtol=5e-3)
+
+
 @pytest.mark.parametrize("bad", [0.0, -1.0])
 def test_smooth_curve_needs_picks(bad):
     with pytest.raises(RuntimeError):

@@ -44,7 +44,7 @@ lant check
 
 ```bash
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
-# 先读一遍 my.yaml（lant init 写入了建议值及其规则；example.yaml 是一个示例），然后：
+# 先读一遍 my.yaml（lant init 写入了建议值及其规则；examples/example.yaml 是一个示例），然后：
 lant clean -c my.yaml     # 检查 1_clean/figures
 lant cc    -c my.yaml     # 检查 2_cc/figures
 lant disp  -c my.yaml     # 尤其检查 3_disp/figures/fj_reference.png

@@ -1,12 +1,12 @@
-# third-party programs built by lant install-external in a source checkout
-/external/
 # Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 build/
 dist/
-# never commit data, results or personal configurations: keep them outside the repository
+.venv/
+
+# data, results and personal configurations stay outside the repository
 *.mseed
 *.ms
 *.miniseed
@@ -17,22 +17,16 @@ dist/
 /output*/
 /my_*.yaml
 /examples/synthetic/data/
-/examples/synthetic/output/
-# editors, OS
-.vscode/
-.idea/
-*.swp
-.DS_Store
-/examples/synthetic/stations.txt
-/examples/synthetic/true_*.txt
-examples/synthetic/output*/
-# GMT session file
-gmt.history
 
-# Local verification artifacts
+# tools, editors, OS
+.pytest_cache/
+.ruff_cache/
 .coverage
 .coverage.*
 coverage.xml
 htmlcov/
-.ruff_cache/
-.venv/
+gmt.history
+.vscode/
+.idea/
+*.swp
+.DS_Store

@@ -16,7 +16,6 @@ The data are not in the repository; the scripts here make them (about 1.7 GB per
 | `models.txt` | the two 1-D models (`layered`, `lvl`) |
 | `modes.py`, `modes_<model>.csv` | Rayleigh modes of the models (phase and group velocity, excitation), computed with Computer Programs in Seismology (Herrmann 2013); `modes.py` remakes the tables if CPS is installed |
 | `make_waveforms.py` | part A: the noise records |
-| `pick_reference.py`, `reference_<model>.txt` | the reference curves picked along the F-J spectrum (see below) |
 | `make_3d_data.py` | part B: the 3-D model and its travel times |
 | `compare.py` | the figures below |
 
@@ -42,19 +41,18 @@ lant cc    -c DATA/layered/config.yaml
 lant disp  -c DATA/layered/config.yaml
 ```
 
-**The reference curve.** In `3_disp/figures/fj_reference.png` the strongest ridge between 2 and 3 Hz (`lvl`: 2.7–4 Hz) is the first higher mode, above the fundamental; the F-J picks jump to it and the reference there is up to 19 % too fast. As the tutorial says, the reference must follow the fundamental mode, the slowest ridge. We picked it along the slowest ridge with `pick_reference.py` and the points read by eye from the figure:
+**The reference curve.** In `3_disp/figures/fj_reference.png` the strongest ridge between 2 and 3 Hz (`lvl`: 2.7–4 Hz) is the first higher mode, above the fundamental. The automatic picks (largest value at each frequency) jump to it, and the automatic reference there is up to 51 % (`lvl`: 72 %) too fast; the robust smoothing does not remove a whole band of such picks. As the tutorial says, the reference must follow the fundamental mode, the slowest ridge. We read one point on it from the figure, 1.1 km/s at 7 Hz, and gave it in the configuration:
 
-```bash
-python pick_reference.py DATA/layered/output/3_disp/fj.h5 reference_layered.txt \
-       0.9,2.55 1.2,2.38 1.5,2.27 1.8,2.12 2.0,2.02 2.5,1.85 3.0,1.69 4.0,1.45 5.0,1.29 7.0,1.09 10.0,0.93 13.0,0.88
-# lvl: 0.9,2.4 1.0,2.3 1.3,2.12 1.6,1.9 2.0,1.72 2.5,1.65 3.0,1.6 4.0,1.52 5.0,1.32 7.0,1.1 10.0,0.93 13.0,0.88
+```yaml
+disp:
+  fj_points: [[7.0, 1.1]]
 ```
 
-then set `disp.reference: file`, `disp.reference_file: reference_layered.txt` (a path relative to the configuration) and run `lant disp` again.
+then ran `lant disp` again: lant follows the ridge from this point to both ends of the band, as EGFAnalysisTimeFreq does after a click. The reference is then within 3 % (`layered`) and 3.8 % (`lvl`) of the theory from 0.9 to 14 Hz.
 
 ![F-J spectrum of the layered model](figures/fj_layered.png)
 
-*F-J spectrum of `layered` with the reference picked along the fundamental mode (black) and the median of the measured phase velocities (diamonds). The ridge above it between 2 and 3 Hz is the first higher mode.*
+*F-J spectrum of `layered`: the ridge followed from the guide point (red cross; circles), the reference (black) and the median of the measured phase velocities (diamonds). The ridge above it between 2 and 3 Hz is the first higher mode.*
 
 ![Correlations of the layered model, 1.83-6.05 Hz](figures/ccf_layered.png)
 
