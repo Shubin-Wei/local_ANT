@@ -213,7 +213,7 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
     lens = [float(np.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky)) for _, a, b in lines]
     cm = 16.0 / max(lens)
     ve = max(1.0, float(np.ceil(max(lens) / (6 * zmax))))
-    topo_h, gap = 1.3, 2.3
+    topo_h, gap = 1.3, 1.5  # gap: the station symbols of one section and the annotations of the next
     from ..geo import nice_number
 
     cstep = nice_number((vr[1] - vr[0]) / 8, "nearest")

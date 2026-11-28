@@ -32,7 +32,7 @@
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
 ```
 
-`lant init` 读记录头，写出 `my.yaml`，给出采样率、互相关频带、时延窗和段长的建议值，每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`example.yaml`](../example.yaml) 是 `lant init` 写出的一份完整配置示例。
+`lant init` 读记录头，写出 `my.yaml`，给出采样率、互相关频带、时延窗和段长的建议值，每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
 
 ## 1. 数据清洗：`lant clean -c my.yaml`
 

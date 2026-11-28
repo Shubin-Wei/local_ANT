@@ -10,11 +10,11 @@ from . import __version__
 
 STEPS = """steps (run them in this order, checking each one's figures before the next):
   lant init -o CONFIG --raw DIR --stations FILE --out DIR --velocity SLOW FAST
-  lant clean -c CONFIG       station-days cleaned and decimated     -> OUT/1_clean
-  lant cc -c CONFIG          cross-correlation and stack            -> OUT/2_cc
-  lant disp -c CONFIG        reference curve and phase velocities   -> OUT/3_disp
-  lant inv -c CONFIG         starting model and 3-D inversion       -> OUT/4_inv
-  lant checker -c CONFIG --size KM [--flip-depth KM]   resolution test -> OUT/5_checker_*
+  lant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
+  lant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
+  lant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
+  lant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
+  lant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
 """
 
 
@@ -44,7 +44,7 @@ def main(argv=None):
     for name, text in (
         ("clean", "step 1: clean the records"),
         ("cc", "step 2: cross-correlation"),
-        ("disp", "step 3: phase velocities"),
+        ("disp", "step 3: phase and group velocities"),
         ("inv", "step 4: 3-D inversion"),
     ):
         s = sub.add_parser(name, help=text)
@@ -124,4 +124,5 @@ def check():
 
     v = gmt.available()
     print("  %-10s %s" % ("gmt", v or "MISSING (maps are not drawn; conda install -c conda-forge gmt)"))
+    print("lant %s: %s" % (__version__, "ready" if ok else "a package is missing (see above)"))
     return 0 if ok else 1

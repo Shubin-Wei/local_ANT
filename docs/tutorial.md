@@ -32,7 +32,7 @@ You need:
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
 ```
 
-`lant init` reads the record headers and writes `my.yaml` with suggested numbers for the sampling rate, the correlation band, the lag window and the segment length. Above each suggestion it writes the rule and the numbers of your array that gave it (for example `2 x v_fast 3 km/s / longest pair 9.8 km = ...`). Open the file and read it: every setting has a comment. Change what you know better (e.g. `data.response` if your stations do not all have the same instrument). [`example.yaml`](../example.yaml) shows a complete configuration written by `lant init`.
+`lant init` reads the record headers and writes `my.yaml` with suggested numbers for the sampling rate, the correlation band, the lag window and the segment length. Above each suggestion it writes the rule and the numbers of your array that gave it (for example `2 x v_fast 3 km/s / longest pair 9.8 km = ...`). Open the file and read it: every setting has a comment. Change what you know better (e.g. `data.response` if your stations do not all have the same instrument). [`examples/example.yaml`](../examples/example.yaml) shows a complete configuration written by `lant init`.
 
 ## 1. Cleaning the records: `lant clean -c my.yaml`
 
