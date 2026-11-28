@@ -137,9 +137,16 @@ SETTINGS = ("fs", "fmin", "fmax", "maxlag", "segment", "overlap", "max_over_std"
 
 
 def _settings(c, fs):
-    return dict(fs=fs, fmin=float(c["fmin_hz"]), fmax=float(c["fmax_hz"]), maxlag=float(c["maxlag_s"]),
-                segment=float(c["segment_s"]), overlap=float(c["overlap"]), max_over_std=float(c["max_over_std"]),
-                substack_hours=int(c["substack_hours"]))  # fmt: skip
+    return dict(
+        fs=fs,
+        fmin=float(c["fmin_hz"]),
+        fmax=float(c["fmax_hz"]),
+        maxlag=float(c["maxlag_s"]),
+        segment=float(c["segment_s"]),
+        overlap=float(c["overlap"]),
+        max_over_std=float(c["max_over_std"]),
+        substack_hours=int(c["substack_hours"]),
+    )
 
 
 def _reusable(path, opt, names, made):
@@ -252,8 +259,10 @@ def _cleaned(cfg):
         raise R.DataError("the cleaned days have different sampling rates %s: run `lant clean` again" % sorted(rates))
     fs = rates.pop()
     if cfg["clean"]["fs_hz"] is not None and float(cfg["clean"]["fs_hz"]) != fs:
-        raise R.DataError("the cleaned days are at %g Hz but clean.fs_hz is %g: run `lant clean` again"
-                          % (fs, float(cfg["clean"]["fs_hz"])))  # fmt: skip
+        raise R.DataError(
+            "the cleaned days are at %g Hz but clean.fs_hz is %g: run `lant clean` again"
+            % (fs, float(cfg["clean"]["fs_hz"]))
+        )
     return files, names, {n: coords[n] for n in names}, fs
 
 
@@ -269,14 +278,24 @@ def run(cfg):
             with h5py.File(sources[0], "r") as h:
                 pre = list(h.attrs["prefilter_hz"])
             if not pre or pre[0] > cfg["cc"]["fmin_hz"] + 1e-9 or pre[1] < cfg["cc"]["fmax_hz"] - 1e-9:
-                raise R.DataError("the responses were removed with a pre-filter flat over %s Hz, not the whole "
-                                  "correlation band: run `lant clean` again" % pre)  # fmt: skip
+                raise R.DataError(
+                    "the responses were removed with a pre-filter flat over %s Hz, not the whole "
+                    "correlation band: run `lant clean` again" % pre
+                )
         if len(names) < 2:
             raise R.DataError("fewer than two cleaned stations (after data.exclude_stations)")
         iu, ju, dist, az = pairs_of(names, coords, cfg["cc"]["max_distance_km"])
-        step.say("%d stations, %d pairs, %d cleaned days (%s to %s) at %g Hz"
-                 % (len(names), iu.size, len(sources), os.path.basename(sources[0])[:-3],
-                    os.path.basename(sources[-1])[:-3], fs))  # fmt: skip
+        step.say(
+            "%d stations, %d pairs, %d cleaned days (%s to %s) at %g Hz"
+            % (
+                len(names),
+                iu.size,
+                len(sources),
+                os.path.basename(sources[0])[:-3],
+                os.path.basename(sources[-1])[:-3],
+                fs,
+            )
+        )
         opt = _settings(cfg["cc"], fs)
         nlag = 2 * int(round(opt["maxlag"] * opt["fs"])) + 1
         day_bytes = len(names) * R.DAY * opt["fs"] * 5 + iu.size * nlag * 4 * (24 // opt["substack_hours"] + 2)
@@ -285,9 +304,13 @@ def run(cfg):
         step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, day_bytes / 1e9))
         out_dir = step.path("days")
         os.makedirs(out_dir, exist_ok=True)
-        shared = dict(opt=opt, out_dir=out_dir, names=set(names),
-                      station_pos={n: k for k, n in enumerate(names)},
-                      pair_index={(int(a), int(b)): k for k, (a, b) in enumerate(zip(iu, ju))})  # fmt: skip
+        shared = dict(
+            opt=opt,
+            out_dir=out_dir,
+            names=set(names),
+            station_pos={n: k for k, n in enumerate(names)},
+            pair_index={(int(a), int(b)): k for k, (a, b) in enumerate(zip(iu, ju))},
+        )
         with Pool(nproc, initializer=_init, initargs=(shared, threads)) as pool:
             for k, (day, msg, _) in enumerate(pool.imap_unordered(_one_day, sources)):
                 step.say("  day %s: %s   [%d/%d]" % (day, msg, k + 1, len(sources)))

@@ -106,9 +106,29 @@ def read_control(path):
     if counts[0] + counts[1] < 1:
         raise ValueError("no Rayleigh phase or group periods in %s" % path)
     return Control(
-        datafile, nx, ny, nz, goxd, gozd, dvxd, dvzd, nsrc, minthk, spfra, periods[0], *counts[1:],
-        weight, damp, minvel, maxvel, maxiter, ifsyn, noiselevel, threshold, periods[1],
-    )  # fmt: skip
+        datafile,
+        nx,
+        ny,
+        nz,
+        goxd,
+        gozd,
+        dvxd,
+        dvzd,
+        nsrc,
+        minthk,
+        spfra,
+        periods[0],
+        *counts[1:],
+        weight,
+        damp,
+        minvel,
+        maxvel,
+        maxiter,
+        ifsyn,
+        noiselevel,
+        threshold,
+        periods[1],
+    )
 
 
 def colatitude_radians(lat):

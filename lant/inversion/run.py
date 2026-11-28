@@ -61,19 +61,27 @@ def run(cfg):
         recs, periods = P.records(tab, int(inv["per_octave"]), inv["data"])
         for kind, ps in periods.items():
             if len(ps) < 2:
-                raise RuntimeError("fewer than 2 measured %s-velocity periods lie on the 1/%d-octave grid"
-                                   % (kind, inv["per_octave"]))  # fmt: skip
-            step.say("%s velocity: %d periods %.4g-%.4g s (the measured periods on the 1/%d-octave grid through 1 Hz: "
-                     "inv.per_octave)" % (kind, len(ps), ps[0], ps[-1], inv["per_octave"]))  # fmt: skip
-        step.say("%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs),
-                                                                inv["data"]))  # fmt: skip
+                raise RuntimeError(
+                    "fewer than 2 measured %s-velocity periods lie on the 1/%d-octave grid" % (kind, inv["per_octave"])
+                )
+            step.say(
+                "%s velocity: %d periods %.4g-%.4g s (the measured periods on the 1/%d-octave grid through 1 Hz: "
+                "inv.per_octave)" % (kind, len(ps), ps[0], ps[-1], inv["per_octave"])
+            )
+        step.say(
+            "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
+        )
         sel = P.on_grid(tab["period_s"], int(inv["per_octave"]))
         need_pairs = min_pairs(len(recs))
-        avgs = {kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
-                for kind in periods}  # fmt: skip
+        avgs = {
+            kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
+            for kind in periods
+        }
         if sum(len(a) for a in avgs.values()) < 3:
-            raise RuntimeError("only %d periods have %d pairs: too few for a 1-D model"
-                               % (sum(len(a) for a in avgs.values()), need_pairs))  # fmt: skip
+            raise RuntimeError(
+                "only %d periods have %d pairs: too few for a 1-D model"
+                % (sum(len(a) for a in avgs.values()), need_pairs)
+            )
         with open(step.path("average_curve.csv"), "w") as fh:
             fh.write("period_s,velocity,v_kms,pairs\n")
             for kind, a in avgs.items():
@@ -86,10 +94,15 @@ def run(cfg):
         if inv["depths_km"] is not None:
             z = np.array(inv["depths_km"], float)
         else:
-            z = np.array(step.derive("inv.depths_km", [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
-                                     "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
-                                     "half the longest wavelength (the last node: fixed half-space); wavelengths "
-                                     "from the %s velocities" % lam_kind))  # fmt: skip
+            z = np.array(
+                step.derive(
+                    "inv.depths_km",
+                    [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
+                    "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
+                    "half the longest wavelength (the last node: fixed half-space); wavelengths "
+                    "from the %s velocities" % lam_kind,
+                )
+            )
         if inv["start_model_file"]:
             mz, mv = S.read_node_model(inv["start_model_file"])
             if z[-1] > mz[-1] + 1e-6:
@@ -112,8 +125,9 @@ def run(cfg):
             spacing = float(inv["grid_km"])
         else:
             lam = float(np.median([v * t for r in recs for (k, t), v in r["values"].items() if k == lam_kind]))
-            spacing = step.derive("inv.grid_km", float("%.2g" % (lam / 3)), "median wavelength of the data %.4g km / 3"
-                                  % lam)  # fmt: skip
+            spacing = step.derive(
+                "inv.grid_km", float("%.2g" % (lam / 3)), "median wavelength of the data %.4g km / 3" % lam
+            )
         inv["vs_min"] = (
             inv["vs_min_kms"]
             if inv["vs_min_kms"] is not None
@@ -136,8 +150,10 @@ def run(cfg):
         g = P.grid(info["stations"], spacing)
         P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods)
         P.write_model(os.path.join(pdir, "MOD"), z, vs, g)
-        step.say("grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
-                 % (g["nx"], g["ny"], spacing, len(z), info["travel_times"]))  # fmt: skip
+        step.say(
+            "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
+            % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])
+        )
         solve(pdir, n_cores, step)
         results(pdir, step.dir, z, vs, step)
         from ..plotting import inv_figures
@@ -179,8 +195,11 @@ class Progress:
 def model_table(pdir, name):
     """Inverted model (lon lat depth Vs) and the DWS of its nodes."""
     a = np.loadtxt(os.path.join(pdir, name), ndmin=2)[:, :4]
-    dws = np.loadtxt(os.path.join(pdir, "dws.txt"), ndmin=2)[:, 3] if os.path.exists(os.path.join(pdir, "dws.txt")) \
-        else np.full(len(a), np.nan)  # fmt: skip
+    dws = (
+        np.loadtxt(os.path.join(pdir, "dws.txt"), ndmin=2)[:, 3]
+        if os.path.exists(os.path.join(pdir, "dws.txt"))
+        else np.full(len(a), np.nan)
+    )
     return a, dws
 
 
@@ -198,8 +217,17 @@ def residual_table(pdir):
         m = per == k
         r0 = (first[m, 2] - first[m, 1])[first[m, 5] > 0]
         r1 = (last[m, 2] - last[m, 1])[last[m, 5] > 0]
-        rows.append((t, int(k > nrc), int(m.sum()), int((last[m, 5] > 0).sum()), _rms(r0), _rms(r1),
-                     1.4826 * float(np.median(np.abs(r1 - np.median(r1)))) if r1.size else np.nan))  # fmt: skip
+        rows.append(
+            (
+                t,
+                int(k > nrc),
+                int(m.sum()),
+                int((last[m, 5] > 0).sum()),
+                _rms(r0),
+                _rms(r1),
+                1.4826 * float(np.median(np.abs(r1 - np.median(r1)))) if r1.size else np.nan,
+            )
+        )
     return np.array(rows), first, last
 
 
@@ -210,9 +238,14 @@ def _rms(r):
 def results(pdir, out, z, vs, step):
     a, dws = model_table(pdir, "DSurfTomo.inMeasure.dat")
     base = np.interp(a[:, 2], z, vs)
-    np.savetxt(os.path.join(out, "vs_model.csv"), np.c_[a, 100 * (a[:, 3] / base - 1), dws],
-               fmt=("%.6f", "%.6f", "%.4f", "%.5f", "%.3f", "%.6g"), delimiter=",",
-               header="lon,lat,depth_km,vs_kms,dvs_percent,dws", comments="")  # fmt: skip
+    np.savetxt(
+        os.path.join(out, "vs_model.csv"),
+        np.c_[a, 100 * (a[:, 3] / base - 1), dws],
+        fmt=("%.6f", "%.6f", "%.4f", "%.5f", "%.3f", "%.6g"),
+        delimiter=",",
+        header="lon,lat,depth_km,vs_kms,dvs_percent,dws",
+        comments="",
+    )
     rows, first, last = residual_table(pdir)
     with open(os.path.join(out, "residuals.csv"), "w") as fh:
         fh.write("period_s,velocity,travel_times,kept_last_iteration,rms_start_s,rms_final_s,robust_sd_final_s\n")

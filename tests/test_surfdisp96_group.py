@@ -48,8 +48,10 @@ def test_a_steep_increase_with_depth_is_solved_again_with_the_fine_step():
     is solved again with smaller steps and gives the velocities of a still finer step, and finite kernels that are
     positive at every node above the half-space."""
     z = np.array([0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15, 0.19, 0.24, 0.3, 0.38, 0.47, 0.59, 0.74], np.float32)
-    vs = np.array([0.474, 0.532, 0.713, 0.927, 1.133, 1.313, 1.469, 1.654, 1.848, 2.033, 2.203, 2.381, 2.552, 2.759,
-                   2.984], np.float32)  # fmt: skip
+    vs = np.array(
+        [0.474, 0.532, 0.713, 0.927, 1.133, 1.313, 1.469, 1.654, 1.848, 2.033, 2.203, 2.381, 2.552, 2.759, 2.984],
+        np.float32,
+    )
     t = np.geomspace(0.0884, 0.841, 14)
     c = D.column_phase(z, vs, np.float32(3), t)
     vp, rho = D.brocher(vs)

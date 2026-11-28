@@ -134,6 +134,8 @@ def invert1d(T, d, z, log=print, group=False):
         hist.append(float(np.sqrt(np.mean(r**2))))
         if np.abs(dm).max() < CONVERGED:
             break
-    log("  1-D inversion: %d iterations, rms misfit %.4f km/s, Vs %.3f-%.3f km/s" % (len(hist), hist[-1], vs.min(),
-                                                                                    vs.max()))  # fmt: skip
+    log(
+        "  1-D inversion: %d iterations, rms misfit %.4f km/s, Vs %.3f-%.3f km/s"
+        % (len(hist), hist[-1], vs.min(), vs.max())
+    )
     return vs, velocity(z, vs, T, group), hist

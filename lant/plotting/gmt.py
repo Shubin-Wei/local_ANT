@@ -14,8 +14,11 @@ import tempfile
 
 import numpy as np
 
-SET = ("gmt set FORMAT_GEO_MAP ddd.xxF FONT_ANNOT_PRIMARY 9p,Helvetica FONT_LABEL 10p,Helvetica FONT_TITLE 11p,Helvetica MAP_FRAME_TYPE plain "
-       "MAP_FRAME_PEN 0.5p MAP_TICK_LENGTH_PRIMARY 0.07c MAP_ANNOT_OFFSET_PRIMARY 0.06c PS_LINE_JOIN round")  # fmt: skip
+SET = (
+    "gmt set FORMAT_GEO_MAP ddd.xxF FONT_ANNOT_PRIMARY 9p,Helvetica FONT_LABEL 10p,Helvetica "
+    "FONT_TITLE 11p,Helvetica MAP_FRAME_TYPE plain MAP_FRAME_PEN 0.5p MAP_TICK_LENGTH_PRIMARY 0.07c "
+    "MAP_ANNOT_OFFSET_PRIMARY 0.06c PS_LINE_JOIN round"
+)
 CHECK_CPT = "polar -I"  # red (slow) - white - blue (fast)
 
 
@@ -40,8 +43,10 @@ def run(tmp, pre, cmd, out, dpi=300):
     q = shlex.quote
     script = os.path.join(tmp, "draw.sh")
     with open(script, "w") as f:
-        f.write("set -e\nexport GMT_TMPDIR=%s GMT_USERDIR=%s\ncd %s\n%s\ngmt begin figure png A+m0.25c,E%d\n%s\n%s\n"
-                "gmt end\n" % (q(tmp), q(tmp), q(tmp), "\n".join(pre), dpi, SET, "\n".join(cmd)))  # fmt: skip
+        f.write(
+            "set -e\nexport GMT_TMPDIR=%s GMT_USERDIR=%s\ncd %s\n%s\ngmt begin figure png A+m0.25c,E%d\n%s\n%s\n"
+            "gmt end\n" % (q(tmp), q(tmp), q(tmp), "\n".join(pre), dpi, SET, "\n".join(cmd))
+        )
     r = subprocess.run(["bash", script], capture_output=True, text=True)
     if r.returncode != 0 or "ERROR" in r.stderr:
         raise GMTError("GMT failed for %s:\n%s\n(script: %s)" % (out, r.stderr[-2000:], script))
@@ -70,11 +75,15 @@ def relief_cmds(src, tmp, region, palette="gray"):
         "read ZMIN ZMAX <<< \"$(gmt grdinfo -C %s/topo.nc | awk '{print $6, $7}')\"" % tmp,
     ]
     if palette == "gray":
-        pre.append("gmt makecpt -Cgray -T$(awk -v a=$ZMIN -v b=$ZMAX 'BEGIN{printf \"%%d/%%d\", a-2.5*(b-a)-1, "
-                   "b+0.3*(b-a)+1}') -Z > %s/relief.cpt" % tmp)  # fmt: skip
+        pre.append(
+            'gmt makecpt -Cgray -T$(awk -v a=$ZMIN -v b=$ZMAX \'BEGIN{printf "%%d/%%d", a-2.5*(b-a)-1, '
+            "b+0.3*(b-a)+1}') -Z > %s/relief.cpt" % tmp
+        )
     else:
-        pre.append("gmt makecpt -Cgeo -T$(awk -v a=$ZMIN -v b=$ZMAX 'BEGIN{printf \"%%d/%%d\", a, (b>a)?b:a+1}') -Z "
-                   "> %s/relief.cpt" % tmp)  # fmt: skip
+        pre.append(
+            "gmt makecpt -Cgeo -T$(awk -v a=$ZMIN -v b=$ZMAX 'BEGIN{printf \"%%d/%%d\", a, (b>a)?b:a+1}') -Z "
+            "> %s/relief.cpt" % tmp
+        )
     return pre
 
 
@@ -89,8 +98,10 @@ def draw(cfg, make, out, log=print):
         except GMTError as exc:
             if attempt is None:
                 raise
-            log("  relief %s not available (%s): %s drawn without relief" % (attempt, str(exc).splitlines()[1:2],
-                                                                              os.path.basename(out)))  # fmt: skip
+            log(
+                "  relief %s not available (%s): %s drawn without relief"
+                % (attempt, str(exc).splitlines()[1:2], os.path.basename(out))
+            )
 
 
 def region(lon, lat, pad=0.1, min_pad=0.005, min_aspect=0.4):

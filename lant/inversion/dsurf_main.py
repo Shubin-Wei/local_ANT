@@ -141,8 +141,10 @@ def _header(out, c):
         "",
         *grid,
     )
-    for title, periods in ((" Rayleigh wave phase velocity used,periods:(s)", c.periods_rc),
-                           (" Rayleigh wave group velocity used,periods:(s)", c.periods_rg)):  # fmt: skip
+    for title, periods in (
+        (" Rayleigh wave phase velocity used,periods:(s)", c.periods_rc),
+        (" Rayleigh wave group velocity used,periods:(s)", c.periods_rg),
+    ):
         if len(periods):
             out.say(title, *_periods(periods))
             out.write(title, *_periods(periods))
@@ -234,8 +236,9 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
     """
     c = project.control
     if kernels is None:
-        phase = dsurf_kernels.phase_velocities(project.depths, true_vs, c.periods_all, c.minthk, workers,
-                                               len(c.periods_rc))  # fmt: skip
+        phase = dsurf_kernels.phase_velocities(
+            project.depths, true_vs, c.periods_all, c.minthk, workers, len(c.periods_rc)
+        )
     else:
         phase = kernels(project.depths, true_vs).phase
     if directory is not None:
@@ -298,9 +301,22 @@ def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen
             noise_file = directory / NOISE_FILE if (directory / NOISE_FILE).exists() else None
             obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file)
         reg = Regularization(c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp)
-        timings = [_iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels,
-                              dws_file if it == c.maxiter else None, reg)
-                   for it in range(1, c.maxiter + 1)]  # fmt: skip
+        timings = [
+            _iteration(
+                out,
+                directory,
+                inputfile,
+                project,
+                obst,
+                maxvp,
+                it,
+                workers,
+                kernels,
+                dws_file if it == c.maxiter else None,
+                reg,
+            )
+            for it in range(1, c.maxiter + 1)
+        ]
         _finish(out, directory, inputfile, project, true_vs)
     finally:
         out.close()
@@ -314,8 +330,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     out.say(" computing sensitivity matrix...", " Rayleigh wave phase velocity depth kernel")
     start = time.perf_counter()
     if kernels is None:  # partials only of the columns the rays touch (the same G)
-        k = dsurf_kernels.LazyKernels(project.depths, project.vs, c.periods_all, c.minthk, workers,
-                                      len(c.periods_rc))  # fmt: skip
+        k = dsurf_kernels.LazyKernels(project.depths, project.vs, c.periods_all, c.minthk, workers, len(c.periods_rc))
     else:
         k = kernels(project.depths, project.vs)
     seconds["senk"] = time.perf_counter() - start
@@ -345,8 +360,9 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     rhs = np.r_[cbst * scale, r_rhs]
     seconds["assembly"] = time.perf_counter() - start
     start = time.perf_counter()
-    solution = solve(np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values],
-                     dall + reg.row_count(), maxvp, rhs)  # fmt: skip
+    solution = solve(
+        np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values], dall + reg.row_count(), maxvp, rhs
+    )
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn
     seconds["lsmr_istop"] = int(solution.istop)

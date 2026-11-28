@@ -38,8 +38,15 @@ def availability(table, out, dpi=300):
     ax0.set_xlim(-0.5, nd - 0.5)
     ax0.set_ylabel("Stations")
     ax0.tick_params(labelbottom=False)
-    im = ax.imshow(h, aspect="auto", interpolation="nearest", cmap="Blues", vmin=0, vmax=24,
-                   extent=(-0.5, nd - 0.5, ns - 0.5, -0.5))  # fmt: skip
+    im = ax.imshow(
+        h,
+        aspect="auto",
+        interpolation="nearest",
+        cmap="Blues",
+        vmin=0,
+        vmax=24,
+        extent=(-0.5, nd - 0.5, ns - 0.5, -0.5),
+    )
     every = max(1, int(np.ceil(nd / 12)))
     ax.set_xticks(range(0, nd, every))
     ax.set_xticklabels([days[k][5:] for k in range(0, nd, every)])

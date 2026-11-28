@@ -54,8 +54,21 @@ def hull_ring(lon, lat):
     return xy[np.r_[h.vertices, h.vertices[:1]]]
 
 
-def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, label=None, ncol=4,
-           show_stations=False, overlay=None, log=print):  # fmt: skip
+def panels(
+    cfg,
+    layers,
+    labels,
+    stations,
+    out,
+    cpt=None,
+    rng=None,
+    annot=None,
+    label=None,
+    ncol=4,
+    show_stations=False,
+    overlay=None,
+    log=print,
+):
     """Map panels with the label above each; layers [(lon, lat, value) on a regular grid, or None for no image],
     images clipped to the station hull, one colour bar; or, with rng and annot lists, one colour range and colour
     bar per panel.  overlay(k, tmp, P) -> GMT commands drawn on panel k."""
@@ -98,17 +111,29 @@ def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, l
                     % (tmp, k, ulo[0], ulo[-1], ula[0], ula[-1], ddx, ddy, tmp, k),
                     "gmt grdsample %s/a%d.nc -I%.7f -nl -G%s/s%d.nc" % (tmp, k, min(ddx, ddy) / 5, tmp, k),
                 ]
-                cmd += ["gmt clip %s/hull.xy %s" % (tmp, P),
-                        "gmt grdimage %s/s%d.nc -C%s/%s.cpt -Q %s %s" % (tmp, k, tmp, "v%d" % k if own else "v",
-                                                                          "-t25" if relief else "", P),
-                        "gmt clip -C %s" % P]  # fmt: skip
+                cmd += [
+                    "gmt clip %s/hull.xy %s" % (tmp, P),
+                    "gmt grdimage %s/s%d.nc -C%s/%s.cpt -Q %s %s"
+                    % (tmp, k, tmp, "v%d" % k if own else "v", "-t25" if relief else "", P),
+                    "gmt clip -C %s" % P,
+                ]
             if overlay is not None:
                 cmd += overlay(k, tmp, P)
             if show_stations:
                 cmd.append("gmt plot %s/sta.xy -St0.13c -W0.35p,black %s" % (tmp, P))
-            cmd.append("gmt basemap %s -B%s%sne -Bxa%gf%g -Bya%gf%g %s" % (
-                P, "W" if col == 0 else "w", "S" if row == nrow - 1 else "s", dx, dx / 4, dy, dy / 4,
-                G.geo_format(dx, dy)))  # fmt: skip
+            cmd.append(
+                "gmt basemap %s -B%s%sne -Bxa%gf%g -Bya%gf%g %s"
+                % (
+                    P,
+                    "W" if col == 0 else "w",
+                    "S" if row == nrow - 1 else "s",
+                    dx,
+                    dx / 4,
+                    dy,
+                    dy / 4,
+                    G.geo_format(dx, dy),
+                )
+            )
             if own and layers[k] is not None:
                 cx, cy = x0 + col * (pw + gx) + pw / 2, y0 + (nrow - 1 - row) * (PH + gy) - 0.75
                 cmd.append(
@@ -123,9 +148,11 @@ def panels(cfg, layers, labels, stations, out, cpt=None, rng=None, annot=None, l
         Ps = "%s -JM%gc -Xa%.3fc -Ya%.3fc" % (R, pw, x0 + total - pw, y0 - PH - below)
         cmd.append("gmt basemap %s -LjTR+c%.4f+w%gk+l'%g km' --MAP_SCALE_HEIGHT=0.12c" % (Ps, 0.5 * (S + N), km, km))
         if cpt and not own:
-            cmd.append("gmt colorbar -C%s/v.cpt -Dx%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e -Bx%s+l'%s' "
-                       "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p" % (tmp, x0 + total / 2, y0 - 1.0, min(10.0, 0.6 * total),
-                                                                      annot, label))  # fmt: skip
+            cmd.append(
+                "gmt colorbar -C%s/v.cpt -Dx%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e -Bx%s+l'%s' "
+                "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p"
+                % (tmp, x0 + total / 2, y0 - 1.0, min(10.0, 0.6 * total), annot, label)
+            )
         return pre, cmd
 
     return G.draw(cfg, make, out, log)
@@ -171,8 +198,7 @@ def section_lines(stations):
     return out
 
 
-def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label="Vs (km/s)", contours=True,
-             log=print):  # fmt: skip
+def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label="Vs (km/s)", contours=True, log=print):
     """Vertical sections of model (lon, lat, depth, V [nlon, nlat, nz]) along lines (section_lines), Vs in colour with
     contours, the relief along the line above each when available, the stations within half a station spacing of the
     line as triangles; no vertical exaggeration unless the section would be flatter than 1:6."""
@@ -212,12 +238,15 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
             tag = "%s/s%d" % (tmp, i)
             np.c_[S_.ravel(), Z_.ravel(), v.ravel()].astype("<f4").tofile(tag + ".bin")
             P = "-JX%.3fc/-%.3fc -R0/%.4f/0/%g -Xa%.3fc -Ya%.3fc" % (w, hgt, L, zmax, 2.0, y)
-            pre.append("gmt xyz2grd %s.bin -bi3f -R0/%.4f/0/%g -I%d+n/%d+n -G%s.nc" % (tag, s[-1], zmax, s.size, z.size,
-                                                                                       tag))  # fmt: skip
+            pre.append(
+                "gmt xyz2grd %s.bin -bi3f -R0/%.4f/0/%g -I%d+n/%d+n -G%s.nc" % (tag, s[-1], zmax, s.size, z.size, tag)
+            )
             cmd.append("gmt grdimage %s.nc %s -C%s/vs.cpt -Q" % (tag, P, tmp))
             if contours:
-                cmd.append("gmt grdcontour %s.nc %s -C%g -A%g+f9p,Helvetica,gray10 -Gd6c -W0.4p,gray25 "
-                           "--FORMAT_FLOAT_MAP=%%.4g" % (tag, P, cstep, 2 * cstep))  # fmt: skip
+                cmd.append(
+                    "gmt grdcontour %s.nc %s -C%g -A%g+f9p,Helvetica,gray10 -Gd6c -W0.4p,gray25 "
+                    "--FORMAT_FLOAT_MAP=%%.4g" % (tag, P, cstep, 2 * cstep)
+                )
             # stations near the line
             x, yy = (slon - a[0]) * kx, (slat - a[1]) * ky
             ux, uy = (b[0] - a[0]) * kx / L, (b[1] - a[1]) * ky / L
@@ -233,13 +262,20 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
                 np.savetxt(tag + "_ll.txt", np.c_[lo, la], fmt="%.6f")
                 pre.append("gmt grdtrack %s_ll.txt -G%s/topo.nc > %s_el.txt" % (tag, tmp, tag))
                 Pt = "-JX%.3fc/%.3fc -R0/%.4f/${ZL%d}/${ZH%d} -Xa%.3fc -Ya%.3fc" % (w, topo_h, L, i, i, 2.0, top + 0.12)
-                pre.append("read ZL%d ZH%d <<< \"$(awk '{print $3}' %s_el.txt | sort -g | awk 'NR==1{a=$1} {b=$1} END"
-                           "{d=b-a; if (d<10) d=10; printf \"%%d %%d\", a-0.15*d-1, b+0.15*d+1}')\"" % (i, i, tag))  # fmt: skip
-                pre.append("awk -v s=%.6f -v n=%d '{printf \"%%.4f %%s\\n\", (NR-1)*s/(n-1), $3}' %s_el.txt > %s_p.txt"
-                           % (L, s.size, tag, tag))  # fmt: skip
+                pre.append(
+                    "read ZL%d ZH%d <<< \"$(awk '{print $3}' %s_el.txt | sort -g | awk 'NR==1{a=$1} {b=$1} END"
+                    '{d=b-a; if (d<10) d=10; printf "%%d %%d", a-0.15*d-1, b+0.15*d+1}\')"' % (i, i, tag)
+                )
+                pre.append(
+                    "awk -v s=%.6f -v n=%d '{printf \"%%.4f %%s\\n\", (NR-1)*s/(n-1), $3}' %s_el.txt > %s_p.txt"
+                    % (L, s.size, tag, tag)
+                )
                 pre.append('(cat %s_p.txt; echo "%.4f ${ZL%d}"; echo "0 ${ZL%d}") > %s_f.txt' % (tag, L, i, i, tag))
-                cmd += ["gmt plot %s_f.txt %s -Ggray85" % (tag, Pt), "gmt plot %s_p.txt %s -W0.8p,gray30" % (tag, Pt),
-                        "gmt basemap %s -BWsen -Bxf -Byaf+l'm'" % Pt]  # fmt: skip
+                cmd += [
+                    "gmt plot %s_f.txt %s -Ggray85" % (tag, Pt),
+                    "gmt plot %s_p.txt %s -W0.8p,gray30" % (tag, Pt),
+                    "gmt basemap %s -BWsen -Bxf -Byaf+l'm'" % Pt,
+                ]
                 top += topo_h + 0.12
             _write(tag + "_ends.txt", "0 0 %s\n%.4f 0 %s'\n" % (nm, L, nm))
             Pn = "-JX%.3fc/1c -R0/%.4f/0/1 -Xa%.3fc -Ya%.3fc" % (w, L, 2.0, top)
@@ -247,14 +283,25 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
             heights.append((y, hgt, w))
             y = top + gap
         yb, hb, wb = heights[-1]
-        cmd.append("gmt colorbar -C%s/vs.cpt -Dx%.3fc/%.3fc+w%.2fc/0.35c+jBL+e -Bxa%gf%g -By+l'%s' "
-                   "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p"
-                   % (tmp, 2.0 + max(w for _, _, w in heights) + 0.5, heights[0][0], min(6.0, sum(h for _, h, _ in
-                      heights) + 1.0), 2 * cstep, cstep, label))  # fmt: skip
+        cmd.append(
+            "gmt colorbar -C%s/vs.cpt -Dx%.3fc/%.3fc+w%.2fc/0.35c+jBL+e -Bxa%gf%g -By+l'%s' "
+            "--FONT_ANNOT_PRIMARY=10p --FONT_LABEL=11p"
+            % (
+                tmp,
+                2.0 + max(w for _, _, w in heights) + 0.5,
+                heights[0][0],
+                min(6.0, sum(h for _, h, _ in heights) + 1.0),
+                2 * cstep,
+                cstep,
+                label,
+            )
+        )
         if ve > 1:
             _write(tmp + "/ve.txt", "V.E. %g:1\n" % ve)
-            cmd.append("gmt text %s/ve.txt -JX%gc/1c -R0/1/0/1 -Xa%.3fc -Ya%.3fc -F+cBR+f10p,Helvetica+jBR -N"
-                       % (tmp, heights[0][2], 2.0, 0.3))  # fmt: skip
+            cmd.append(
+                "gmt text %s/ve.txt -JX%gc/1c -R0/1/0/1 -Xa%.3fc -Ya%.3fc -F+cBR+f10p,Helvetica+jBR -N"
+                % (tmp, heights[0][2], 2.0, 0.3)
+            )
         return pre, cmd
 
     return G.draw(cfg, make, out, log)

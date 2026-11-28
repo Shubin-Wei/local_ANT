@@ -137,9 +137,9 @@ class LazyKernels(Kernels):
 
     A row of G uses the partials of a column only where the receiver derivative field of its ray is at least ftol
     (dsurf_rows); everywhere else the partials are multiplied by nothing.  The forward asks for the columns its rays
-    touch, block by block, so the columns no ray reaches (on the areal waveform synthetic used to develop 2.0.1 62 % of the nodes had no
-    data) cost no dispersion calculations, and G is the same as with every column's partials.  Equal columns are
-    solved once, across the blocks as well.  seconds: the time spent on partials."""
+    touch, block by block, so the columns no ray reaches (on the areal waveform synthetic used to develop 2.0.1
+    62 % of the nodes had no data) cost no dispersion calculations, and G is the same as with every column's
+    partials.  Equal columns are solved once, across the blocks as well.  seconds: the time spent on partials."""
 
     def __init__(self, depths, vs, periods, minthk, workers=1, nrc=None):
         self._z, self._vs, self._t, self._mt = _inputs(depths, vs, periods, minthk, workers)

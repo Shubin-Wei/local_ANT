@@ -23,8 +23,13 @@ def dispersion(out, configs):
     from lant.plotting.style import plt
 
     style.apply()
-    fig, axs = plt.subplots(2, len(configs), figsize=(6.2 * len(configs), 8.6), squeeze=False,
-                            gridspec_kw=dict(height_ratios=[3, 1.3], hspace=0.08, wspace=0.22))  # fmt: skip
+    fig, axs = plt.subplots(
+        2,
+        len(configs),
+        figsize=(6.2 * len(configs), 8.6),
+        squeeze=False,
+        gridspec_kw=dict(height_ratios=[3, 1.3], hspace=0.08, wspace=0.22),
+    )
     for col, path in enumerate(configs):
         cfg = C.load(path)
         name = open(os.path.join(os.path.dirname(cfg["output_dir"]), "info.txt")).read().split()[1].rstrip(";")
@@ -50,10 +55,12 @@ def dispersion(out, configs):
             ax.fill_between(freqs, lo, hi, color=colour, alpha=0.18, lw=0)
             ax.plot(freqs, med, "o", ms=3.5, color=colour, label="lant, %s (median, 16-84 %%)" % lab)
             m = (f0 >= freqs[0] / 1.2) & (f0 <= freqs[-1] * 1.2)
-            ax.plot(f0[m], theo[m], "-", color=style.RED if lab == "phase" else "#ff7f0e", lw=1.6,
-                    label="theory, %s" % lab)  # fmt: skip
-            bx.fill_between(freqs, np.array(dev) - np.array(sd), np.array(dev) + np.array(sd), color=colour,
-                            alpha=0.18, lw=0)  # fmt: skip
+            ax.plot(
+                f0[m], theo[m], "-", color=style.RED if lab == "phase" else "#ff7f0e", lw=1.6, label="theory, %s" % lab
+            )
+            bx.fill_between(
+                freqs, np.array(dev) - np.array(sd), np.array(dev) + np.array(sd), color=colour, alpha=0.18, lw=0
+            )
             bx.plot(freqs, dev, "o-", ms=3, lw=1, color=colour)
         for m_, (fm, cm, um, _) in modes.items():  # the first higher mode, for orientation
             if m_ == 1:
@@ -125,12 +132,31 @@ def model(out, bdir, depths=(0.05, 0.15, 0.3, 0.45)):
                 )
     lines = maps.section_lines(sta)
     top = 5 * np.ceil(0.7 * np.nanmax(np.abs(T[3])) / 5)  # colour range: 70 % of the largest true perturbation
-    maps.panels(cfg, layers, labels, sta, out + "_slices", "polar -I", "-%g/%g" % (top, top), "a%gf%g" % (top / 2,
-                top / 10), "@~D@~Vs (%)",
-                overlay=maps.line_overlay(lines))  # fmt: skip
+    maps.panels(
+        cfg,
+        layers,
+        labels,
+        sta,
+        out + "_slices",
+        "polar -I",
+        "-%g/%g" % (top, top),
+        "a%gf%g" % (top / 2, top / 10),
+        "@~D@~Vs (%)",
+        overlay=maps.line_overlay(lines),
+    )
     for name, (lon, lat, dep, V) in (("true", T), ("lant", R)):
-        maps.sections(cfg, (lon, lat, dep, V), sta, lines, (-top, top), out + "_sections_" + name, zmax=zmax,
-                      cpt="polar -I", label="@~D@~Vs (%)", contours=False)  # fmt: skip
+        maps.sections(
+            cfg,
+            (lon, lat, dep, V),
+            sta,
+            lines,
+            (-top, top),
+            out + "_sections_" + name,
+            zmax=zmax,
+            cpt="polar -I",
+            label="@~D@~Vs (%)",
+            contours=False,
+        )
 
 
 if __name__ == "__main__":

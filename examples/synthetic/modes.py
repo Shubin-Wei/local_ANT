@@ -39,8 +39,10 @@ def read_models(path=os.path.join(HERE, "models.txt")):
 
 def _cps_model(layers, path):
     with open(path, "w") as f:
-        f.write("MODEL.01\nsynthetic\nISOTROPIC\nKGS\nFLAT EARTH\n1-D\nCONSTANT VELOCITY\nLINE08\nLINE09\nLINE10\n"
-                "LINE11\n H VP VS RHO QP QS ETAP ETAS FREFP FREFS\n")  # fmt: skip
+        f.write(
+            "MODEL.01\nsynthetic\nISOTROPIC\nKGS\nFLAT EARTH\n1-D\nCONSTANT VELOCITY\nLINE08\nLINE09\nLINE10\n"
+            "LINE11\n H VP VS RHO QP QS ETAP ETAS FREFP FREFS\n"
+        )
         for h, a, b, r in layers:
             f.write("%10.4f %10.4f %10.4f %10.4f 0 0 0 0 1 1\n" % (h, a, b, r))
 
@@ -51,8 +53,12 @@ def cps_table(layers, cps_bin):
     with tempfile.TemporaryDirectory() as tmp:
         _cps_model(layers, os.path.join(tmp, "m.mod"))
         np.savetxt(os.path.join(tmp, "f.txt"), freqs, fmt="%.6f")
-        run = lambda *a: subprocess.run([os.path.join(cps_bin, a[0]), *a[1:]], cwd=tmp, check=True,  # noqa: E731
-                                        capture_output=True)  # fmt: skip
+        run = lambda *a: subprocess.run(
+            [os.path.join(cps_bin, a[0]), *a[1:]],
+            cwd=tmp,
+            check=True,  # noqa: E731
+            capture_output=True,
+        )
         run("sprep96", "-M", "m.mod", "-HS", "0", "-HR", "0", "-R", "-NMOD", str(NMOD), "-FARR", "f.txt")
         run("sdisp96")
         run("sregn96", "-NOQ", "-DER")
@@ -79,13 +85,24 @@ def read_table(path):
 
 
 def main():
-    cps_bin = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(subprocess.run(
-        ["bash", "-c", "command -v sprep96"], capture_output=True, text=True).stdout.strip())  # fmt: skip
+    cps_bin = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else os.path.dirname(
+            subprocess.run(["bash", "-c", "command -v sprep96"], capture_output=True, text=True).stdout.strip()
+        )
+    )
     for name, layers in read_models().items():
         rows = cps_table(layers, cps_bin)
         path = os.path.join(HERE, "modes_%s.csv" % name)
-        np.savetxt(path, rows, fmt=("%d", "%.6f", "%.6f", "%.6f", "%.6e"), delimiter=",",
-                   header="mode,frequency_hz,c_kms,u_kms,ar", comments="")  # fmt: skip
+        np.savetxt(
+            path,
+            rows,
+            fmt=("%d", "%.6f", "%.6f", "%.6f", "%.6e"),
+            delimiter=",",
+            header="mode,frequency_hz,c_kms,u_kms,ar",
+            comments="",
+        )
         print("%s: %d modes, %d rows -> %s" % (name, len(np.unique(rows[:, 0])), len(rows), path))
 
 

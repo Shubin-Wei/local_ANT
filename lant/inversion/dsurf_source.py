@@ -106,8 +106,9 @@ def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl
                 if veln[j, i] < vmin:
                     vmin = veln[j, i]
         margin = 2.0 * float(earth) * math.sqrt(float(dnx) ** 2 + float(dnz) ** 2) / vmin
-        status = travel(F, x, z, 2, veln, ttn, nsts, btx, btz, gox, goz, dnx, dnz, earth, vnl, vnr, vnt, vnb, need,
-                        margin)  # fmt: skip
+        status = travel(
+            F, x, z, 2, veln, ttn, nsts, btx, btz, gox, goz, dnx, dnz, earth, vnl, vnr, vnt, vnb, need, margin
+        )
     return status, ttn, ttnr, nstsr, gorx, gorz, drnx, drnz
 
 

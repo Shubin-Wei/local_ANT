@@ -23,15 +23,30 @@ def test_station_table_forms(tmp_path):
 
 
 def _row(net, sta, cha="DPZ", fs=100.0, start=0.0, end=3600.0, loc=""):
-    return dict(file="f", size=1, mtime=1, network=net, station=sta, location=loc, channel=cha, fs=fs, start=start,
-                end=end, cmpinc="")  # fmt: skip
+    return dict(
+        file="f",
+        size=1,
+        mtime=1,
+        network=net,
+        station=sta,
+        location=loc,
+        channel=cha,
+        fs=fs,
+        start=start,
+        end=end,
+        cmpinc="",
+    )
 
 
 def test_matching_is_exact_and_reports_what_does_not_match():
     rows = [_row("XX", "A"), _row("XX", "B"), _row("YY", "B"), _row("XX", "C", cha="DPE"), _row("XX", "D")]
     rows += [_row("XX", "A", cha="DPZ", fs=500.0, end=600.0)]
-    table = {"XX.A": dict(network="XX", station="A"), "B": dict(network="", station="B"),
-             "XX.C": dict(network="XX", station="C"), "E": dict(network="", station="E")}  # fmt: skip
+    table = {
+        "XX.A": dict(network="XX", station="A"),
+        "B": dict(network="", station="B"),
+        "XX.C": dict(network="XX", station="C"),
+        "E": dict(network="", station="E"),
+    }
     found, notes = records.match(rows, table, "*Z")
     assert set(found) == {"XX.A"}  # B: two networks share the code; C: no vertical channel; E: no records
     assert all(r["fs"] == 100.0 for r in found["XX.A"])  # the sensor with most data

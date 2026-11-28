@@ -197,8 +197,9 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         ffine = log_freqs(freqs[k0], freqs[k1 - 1], FINE * po)
         ffine = ffine[ffine <= freqs[k1 - 1] * (1 + 1e-9)]
         tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1]), tg[k0:k1])
-        tp0 = matched_phase(np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf,
-                            p["alpha"])  # fmt: skip
+        tp0 = matched_phase(
+            np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, p["alpha"]
+        )
         tp = track(tp0[0], ffine, tgf, dist, c_ref[k0], p["slip_cycles"])
         at = np.arange(k1 - k0) * FINE  # the measurement frequencies on the fine grid
         c = dist / tp[at]
@@ -224,9 +225,15 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
 
 
 def empty_result(nf, reason=0):
-    return dict(c=np.full(nf, np.nan), sigma=np.full(nf, np.nan), reason=np.full(nf, reason, np.int32),
-                u=np.full(nf, np.nan), u_sigma=np.full(nf, np.nan), reason_u=np.full(nf, reason, np.int32),
-                snr=np.full(nf, np.nan))  # fmt: skip
+    return dict(
+        c=np.full(nf, np.nan),
+        sigma=np.full(nf, np.nan),
+        reason=np.full(nf, reason, np.int32),
+        u=np.full(nf, np.nan),
+        u_sigma=np.full(nf, np.nan),
+        reason_u=np.full(nf, reason, np.int32),
+        snr=np.full(nf, np.nan),
+    )
 
 
 def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
@@ -351,8 +358,17 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, n_cores, log=prin
     with h5py.File(stack_path, "r") as h:
         npair, nlag = h["ccf"].shape
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
-    shared = dict(stack=stack_path, day_files=day_files, freqs=freqs, c_ref=c_ref, u_ref=u_ref, p=p, fs=fs,
-                  maxlag=maxlag, nlag=nlag)  # fmt: skip
+    shared = dict(
+        stack=stack_path,
+        day_files=day_files,
+        freqs=freqs,
+        c_ref=c_ref,
+        u_ref=u_ref,
+        p=p,
+        fs=fs,
+        maxlag=maxlag,
+        nlag=nlag,
+    )
     nsub = 0
     for f in day_files:
         with h5py.File(f, "r") as h:

@@ -311,7 +311,20 @@ def lsmr(matrix, b, damp, atol, btol, conlim, itnlim, local_size):
     if b.shape != (matrix.m,):
         raise ValueError("right-hand side must have %d entries" % matrix.m)
     x, istop, itn, s = _lsmr(
-        matrix.row_start, matrix.cols, matrix.col_start, matrix.by_col, matrix.rows, matrix.values,
-        matrix.m, matrix.n, b, F(damp), F(atol), F(btol), F(conlim), int(itnlim), int(local_size),
-    )  # fmt: skip
+        matrix.row_start,
+        matrix.cols,
+        matrix.col_start,
+        matrix.by_col,
+        matrix.rows,
+        matrix.values,
+        matrix.m,
+        matrix.n,
+        b,
+        F(damp),
+        F(atol),
+        F(btol),
+        F(conlim),
+        int(itnlim),
+        int(local_size),
+    )
     return Result(x, int(istop), int(itn), *(float(v) for v in s[:5]))

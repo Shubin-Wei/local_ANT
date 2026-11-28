@@ -38,8 +38,12 @@ def noise_file(cfg, src, dst):
     rows, _, _ = residual_table(src)
     v = cfg["checker"]["noise"]
     sd = rows[:, 6] if v == "auto" else np.full(len(rows), float(v))
-    np.savetxt(os.path.join(dst, "noise_seconds.txt"), np.c_[rows[:, 0], rows[:, 1], np.nan_to_num(sd)],
-               fmt="%.6f %d %.6g", header="period_s kind noise_sd_s")  # fmt: skip
+    np.savetxt(
+        os.path.join(dst, "noise_seconds.txt"),
+        np.c_[rows[:, 0], rows[:, 1], np.nan_to_num(sd)],
+        fmt="%.6f %d %.6g",
+        header="period_s kind noise_sd_s",
+    )
     return sd
 
 
@@ -64,21 +68,49 @@ def run(cfg, size, flip=None):
         pattern = P.checker_pattern(g, float(size), amp)
         sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
-        inv = dict(cfg["inv"], vs_min=float(c.minvel), vs_max=float(c.maxvel), weight=float(c.weight),
-                   damping=float(c.damp), iterations=c.maxiter, outlier_mad=float(c.threshold))  # fmt: skip
-        P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv,
-                        dict(phase=list(c.periods_rc), group=list(c.periods_rg)), synthetic=1)  # fmt: skip
+        inv = dict(
+            cfg["inv"],
+            vs_min=float(c.minvel),
+            vs_max=float(c.maxvel),
+            weight=float(c.weight),
+            damping=float(c.damp),
+            iterations=c.maxiter,
+            outlier_mad=float(c.threshold),
+        )
+        P.write_control(
+            os.path.join(pdir, "DSurfTomo.in"),
+            g,
+            c.nz,
+            c.nsrc,
+            inv,
+            dict(phase=list(c.periods_rc), group=list(c.periods_rg)),
+            synthetic=1,
+        )
         sd = noise_file(cfg, src, pdir)
-        step.say("checkerboard: cells %g km, +-%g %%%s; noise per period %.3g-%.3g ms (checker.noise = %s)"
-                 % (size, 100 * amp, "" if flip is None else ", sign reversed below %g km" % flip,
-                    1e3 * np.nanmin(sd), 1e3 * np.nanmax(sd), cfg["checker"]["noise"]))  # fmt: skip
+        step.say(
+            "checkerboard: cells %g km, +-%g %%%s; noise per period %.3g-%.3g ms (checker.noise = %s)"
+            % (
+                size,
+                100 * amp,
+                "" if flip is None else ", sign reversed below %g km" % flip,
+                1e3 * np.nanmin(sd),
+                1e3 * np.nanmax(sd),
+                cfg["checker"]["noise"],
+            )
+        )
         from . import dsurf_main
         from .run import Progress
 
         dsurf_main.run(pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say))
         rec = recovery(pdir, z, vs1d)
-        np.savetxt(step.path("recovery.csv"), rec, fmt=("%.4f", "%d", "%.3f", "%.3f"), delimiter=",",
-                   header="depth_km,nodes_with_data,correlation,slope", comments="")  # fmt: skip
+        np.savetxt(
+            step.path("recovery.csv"),
+            rec,
+            fmt=("%.4f", "%d", "%.3f", "%.3f"),
+            delimiter=",",
+            header="depth_km,nodes_with_data,correlation,slope",
+            comments="",
+        )
         for row in rec:
             step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
         step.number("median slope over the depths", round(float(np.nanmedian(rec[:, 3])), 3))

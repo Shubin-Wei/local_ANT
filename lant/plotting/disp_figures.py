@@ -3,7 +3,8 @@
 fj_reference.png      the array's F-J spectrum (normalised at each frequency), its picks, the reference curve used and
                       the median of the accepted phase velocities: the check that the reference follows the
                       fundamental mode
-phase_curves.png      every accepted phase-velocity curve (grey), their median with the standard deviation, the reference
+phase_curves.png      every accepted phase-velocity curve (grey), their median with the standard deviation and the
+                      reference
 group_curves.png      the same for the group velocities
 rejections.png        per frequency: the accepted phase and group velocities and the values rejected for each reason
 pair_<pair>.png       three pairs (short, middle, long path): the symmetric correlation with the window between the
@@ -58,8 +59,16 @@ def fj_reference(ref, med, vrange, out, dpi):
     ax.plot(f, ref["fj_picks"], "o", ms=5, mfc="none", mec="k", mew=1.0, label="F-J ridge" if points else "F-J maximum")
     if points:
         p = np.asarray(points, float)
-        ax.plot(p[:, 0], p[:, 1], "+", ms=11, mew=2.0, color=style.RED, zorder=8,
-                label="Guide point" if len(p) == 1 else "Guide points")  # fmt: skip
+        ax.plot(
+            p[:, 0],
+            p[:, 1],
+            "+",
+            ms=11,
+            mew=2.0,
+            color=style.RED,
+            zorder=8,
+            label="Guide point" if len(p) == 1 else "Guide points",
+        )
     ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference")
     ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)
@@ -84,8 +93,14 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
         med = np.array([np.median(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
         sd = np.array([np.std(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
     bars = (np.arange(len(freqs)) % 4 == 2) & full
-    ax.plot([], [], "-", color="0.6", lw=1.5, label="Pairs (%d%s)" % (rows.size, "" if step == 1 else
-                                                                   ", every %d-th drawn" % step))  # fmt: skip
+    ax.plot(
+        [],
+        [],
+        "-",
+        color="0.6",
+        lw=1.5,
+        label="Pairs (%d%s)" % (rows.size, "" if step == 1 else ", every %d-th drawn" % step),
+    )
     ax.errorbar(freqs[bars], med[bars], yerr=sd[bars], fmt="none", ecolor="k", elinewidth=1.4, capsize=4, zorder=5)
     ax.plot(freqs, med, "-", color="k", lw=2.6, zorder=6, label="Median and standard deviation")
     ax.plot(freqs, v_ref, "--", color=style.RED, lw=1.6, zorder=7, label="Reference")

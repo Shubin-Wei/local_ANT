@@ -85,7 +85,30 @@ def test_march_stopped_after_the_receivers_reads_the_same_values():
         w = []
         for f in (full, cut):
             fdm = np.zeros((nvz + 2, nvx + 2), F)
-            st = rays.rpaths(F, sx, sz, rx[r], rz[r], fdm, f[1], veln, gox, goz, dnx, dnz, dvx, dvz, 8, 8, earth,
-                             f[2], f[3], f[4], f[5], f[6], f[7])  # fmt: skip
+            st = rays.rpaths(
+                F,
+                sx,
+                sz,
+                rx[r],
+                rz[r],
+                fdm,
+                f[1],
+                veln,
+                gox,
+                goz,
+                dnx,
+                dnz,
+                dvx,
+                dvz,
+                8,
+                8,
+                earth,
+                f[2],
+                f[3],
+                f[4],
+                f[5],
+                f[6],
+                f[7],
+            )
             w.append((st, fdm))
         assert w[0][0] == w[1][0] and np.array_equal(w[0][1], w[1][1])

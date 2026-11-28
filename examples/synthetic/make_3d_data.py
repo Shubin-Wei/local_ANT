@@ -4,11 +4,11 @@
 
 A_CONFIG: the configuration of part A after `lant disp`; its accepted phase velocities give the station pairs and
 periods.  The true model: the layered model of models.txt with a sedimentary basin, a dipping low-velocity fault
-zone and a buried high-velocity body (structures), or with five isolated anomalies at three depths (spikes).  The travel times of every pair and period are computed by
-ray tracing in the phase-velocity maps of the true model (lant's port of DSurfTomo's forward calculation: fast
-marching and surfdisp96 on every column) on a grid twice as fine as the one lant inv derives, then each gets
-Gaussian noise with the jackknife error of its measurement in part A (sigma_t = dist sigma_c / c^2), as in the
-synthetic tests of Fang et al. (2015) and Rawlinson & Spakman (2016).
+zone and a buried high-velocity body (structures), or with five isolated anomalies at three depths (spikes).  The
+travel times of every pair and period are computed by ray tracing in the phase-velocity maps of the true model
+(lant's port of DSurfTomo's forward calculation: fast marching and surfdisp96 on every column) on a grid twice as
+fine as the one lant inv derives, then each gets Gaussian noise with the jackknife error of its measurement in part
+A (sigma_t = dist sigma_c / c^2), as in the synthetic tests of Fang et al. (2015) and Rawlinson & Spakman (2016).
 
 Writes B_DIR/config.yaml (part A's settings, output in B_DIR/output), B_DIR/output/3_disp/dispersion.csv (the
 input of lant inv), B_DIR/output/1_clean/stations_used.csv (for the maps) and B_DIR/true_model.csv.  Then:
@@ -103,8 +103,13 @@ def main():
     keep = P.on_grid(tab["period_s"], po)
     tab = tab[keep]
     recs, periods = P.records(tab, po, "phase")
-    sta = np.genfromtxt(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"), delimiter=",", names=True,
-                        dtype=None, encoding="utf-8")  # fmt: skip
+    sta = np.genfromtxt(
+        os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"),
+        delimiter=",",
+        names=True,
+        dtype=None,
+        encoding="utf-8",
+    )
     lon0, lat0 = float(np.mean(sta["longitude"])), float(np.mean(sta["latitude"]))
     lam = float(np.median([v * t for r in recs for (k, t), v in r["values"].items()]))
     spacing = float("%.2g" % (lam / 3)) / 2  # half the grid lant inv derives (lant.inversion.run)
@@ -117,16 +122,25 @@ def main():
     os.makedirs(work)
     info = P.write_surfdata(recs, os.path.join(work, "surfdata.dat"))
     g = P.grid(info["stations"], spacing)
-    inv = dict(cfg["inv"], vs_min=0.1, vs_max=10.0, weight=0.0, damping=0.0, iterations=0,
-               outlier_mad=float(cfg["inv"]["outlier_mad"]))  # fmt: skip
+    inv = dict(
+        cfg["inv"],
+        vs_min=0.1,
+        vs_max=10.0,
+        weight=0.0,
+        damping=0.0,
+        iterations=0,
+        outlier_mad=float(cfg["inv"]["outlier_mad"]),
+    )
     P.write_control(os.path.join(work, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods, synthetic=1, noise=0.0)
     P.write_model(os.path.join(work, "MOD"), z, background(z), g)
     nlat, nlon = P.node_coords(g)
     LA, LO = np.meshgrid(nlat, nlon, indexing="xy")  # [ny (lon), nx (lat)]
     true = np.stack([true_model(LO, LA, zk, lon0, lat0, a.model) for zk in z])  # [nz, ny, nx]
     pr = dsurf_input.read_project(work)
-    print("forward grid: %d x %d nodes every %.3g km, %d depth nodes; %d travel times, %d periods"
-          % (g["nx"], g["ny"], spacing, len(z), len(pr.measurements.observed), len(periods["phase"])))  # fmt: skip
+    print(
+        "forward grid: %d x %d nodes every %.3g km, %d depth nodes; %d travel times, %d periods"
+        % (g["nx"], g["ny"], spacing, len(z), len(pr.measurements.observed), len(periods["phase"]))
+    )
     obst = dsurf_main.synthetic_data(pr, true.astype(np.float32), a.cores, None)
     dist = pr.measurements.distance.astype(float)
     # rows of surfdata.dat in file order -> (pair, period) -> jackknife error of part A
@@ -140,8 +154,13 @@ def main():
             rows.append((src, (float(f[0]), float(f[1])), periods["phase"][k - 1]))
     sig = {}
     for r in tab:
-        key = (round(r["lat1"], 6), round(r["lon1"], 6), round(r["lat2"], 6), round(r["lon2"], 6),
-               round(float(r["period_s"]), 6))  # fmt: skip
+        key = (
+            round(r["lat1"], 6),
+            round(r["lon1"], 6),
+            round(r["lat2"], 6),
+            round(r["lon2"], 6),
+            round(float(r["period_s"]), 6),
+        )
         sig[key] = (float(r["sigma_kms"]), float(r["c_kms"]))
     rng = np.random.default_rng(a.seed)
     out_rows = []
@@ -159,8 +178,10 @@ def main():
     with open(os.path.join(a.out, "output", "3_disp", "dispersion.csv"), "w") as fh:
         fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr\n")
         for s, rcv, d, t, c, sc in out_rows:
-            fh.write("-,-,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%.5f,%.5f,,,\n" % (s[1], s[0], rcv[1], rcv[0], d, 1 / t, t,
-                                                                              c, sc))  # fmt: skip
+            fh.write(
+                "-,-,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%.5f,%.5f,,,\n"
+                % (s[1], s[0], rcv[1], rcv[0], d, 1 / t, t, c, sc)
+            )
     with open(os.path.join(a.out, "true_model.csv"), "w") as fh:
         fh.write("lon,lat,depth_km,vs_kms\n")
         for k, zk in enumerate(z):

@@ -514,8 +514,9 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
             ifirst = 0
             c1 = c[k - 1] - _ONEA * dc
             clow = cm
-        iret, c1, del1st = _getsol(t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca,
-                                   x, y)  # fmt: skip
+        iret, c1, del1st = _getsol(
+            t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
+        )
         if iret == -1:
             for i in range(k, kmax):
                 cg[i] = 0.0
@@ -526,8 +527,9 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
             ifirst = 0
             clow = cb[k] + _ONE_D * dc
             c1 = c1 - _ONEA * dc
-            iret, c1, del1st = _getsol(t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee,
-                                       ca, x, y)  # fmt: skip
+            iret, c1, del1st = _getsol(
+                t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
+            )
             if iret == -1:
                 c1 = c[k]
             cb[k] = c1

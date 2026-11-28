@@ -66,10 +66,21 @@ def _scan(path):
     for tr in traces:
         s = tr.stats
         ci = s.sac.get("cmpinc") if "sac" in s else None
-        rows.append(dict(file=path, size=st.st_size, mtime=st.st_mtime_ns, network=s.network, station=s.station,
-                         location=s.location, channel=s.channel, fs=float(s.sampling_rate),
-                         start=s.starttime.timestamp, end=s.endtime.timestamp + 1.0 / s.sampling_rate,
-                         cmpinc="" if ci is None or ci == -12345.0 else float(ci)))  # fmt: skip
+        rows.append(
+            dict(
+                file=path,
+                size=st.st_size,
+                mtime=st.st_mtime_ns,
+                network=s.network,
+                station=s.station,
+                location=s.location,
+                channel=s.channel,
+                fs=float(s.sampling_rate),
+                start=s.starttime.timestamp,
+                end=s.endtime.timestamp + 1.0 / s.sampling_rate,
+                cmpinc="" if ci is None or ci == -12345.0 else float(ci),
+            )
+        )
     return path, rows, None
 
 
@@ -142,8 +153,10 @@ def match(rows, table, channel="*Z", exclude=()):
         else:
             nets = sorted({n for (n, c) in by_code if c == s["station"]})
             if len(nets) > 1:
-                notes.append("%s: records of networks %s carry this station code; give the network in the table"
-                             % (name, ", ".join(nets)))  # fmt: skip
+                notes.append(
+                    "%s: records of networks %s carry this station code; give the network in the table"
+                    % (name, ", ".join(nets))
+                )
                 continue
             got = by_code.get((nets[0], s["station"]), []) if nets else []
         if not got:
@@ -152,12 +165,16 @@ def match(rows, table, channel="*Z", exclude=()):
     table_codes = {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
     extra = sorted({"%s.%s" % k for k in by_code if k not in table_codes and k[1] not in table_codes})
     if extra:
-        notes.append("records of %d stations not in the table (not used): %s%s"
-                     % (len(extra), ", ".join(extra[:20]), " ..." if len(extra) > 20 else ""))  # fmt: skip
+        notes.append(
+            "records of %d stations not in the table (not used): %s%s"
+            % (len(extra), ", ".join(extra[:20]), " ..." if len(extra) > 20 else "")
+        )
     missing = sorted(set(table) - set(found) - set(exclude))
     if missing:
-        notes.append("%d table stations without %s records: %s%s"
-                     % (len(missing), channel, ", ".join(missing[:20]), " ..." if len(missing) > 20 else ""))  # fmt: skip
+        notes.append(
+            "%d table stations without %s records: %s%s"
+            % (len(missing), channel, ", ".join(missing[:20]), " ..." if len(missing) > 20 else "")
+        )
     return found, notes
 
 
@@ -168,8 +185,16 @@ def _one_sensor(name, rows, notes):
         dur[(r["location"], r["channel"], r["fs"])] += r["end"] - r["start"]
     best = max(dur, key=dur.get)
     if len(dur) > 1:
-        notes.append("%s: used %s.%s %g Hz; also present: %s" % (name, best[0], best[1], best[2], ", ".join(
-            "%s.%s %g Hz (%.1f h)" % (k[0], k[1], k[2], v / 3600) for k, v in dur.items() if k != best)))  # fmt: skip
+        notes.append(
+            "%s: used %s.%s %g Hz; also present: %s"
+            % (
+                name,
+                best[0],
+                best[1],
+                best[2],
+                ", ".join("%s.%s %g Hz (%.1f h)" % (k[0], k[1], k[2], v / 3600) for k, v in dur.items() if k != best),
+            )
+        )
     return [r for r in rows if (r["location"], r["channel"], r["fs"]) == best]
 
 
@@ -201,8 +226,7 @@ def load_responses(path):
     """Inventory of a response file or of every readable file of a folder (StationXML, RESP, dataless SEED ...)."""
     import obspy
 
-    files = [path] if os.path.isfile(path) else sorted(
-        os.path.join(r, f) for r, _, fs in os.walk(path) for f in fs)  # fmt: skip
+    files = [path] if os.path.isfile(path) else sorted(os.path.join(r, f) for r, _, fs in os.walk(path) for f in fs)
     inv, bad = None, []
     for f in files:
         try:

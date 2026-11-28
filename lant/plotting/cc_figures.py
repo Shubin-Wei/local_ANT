@@ -75,8 +75,16 @@ def make(cfg, step):
         few = idx.size < 2000
         img_e = np.linspace(0, dmax * 1.0001, 251 if not few else 101)
         wig_e = np.linspace(0, dmax * 1.0001, 51 if not few else 31)
-        acc = {b: [np.zeros((len(img_e) - 1, keep.sum())), np.zeros(len(img_e) - 1), np.zeros((len(wig_e) - 1,
-               keep.sum())), np.zeros(len(wig_e) - 1), np.zeros(len(wig_e) - 1)] for b in bs}  # fmt: skip
+        acc = {
+            b: [
+                np.zeros((len(img_e) - 1, keep.sum())),
+                np.zeros(len(img_e) - 1),
+                np.zeros((len(wig_e) - 1, keep.sum())),
+                np.zeros(len(wig_e) - 1),
+                np.zeros(len(wig_e) - 1),
+            ]
+            for b in bs
+        }
         order = idx[np.argsort(dist[idx])]
         for c0 in range(0, order.size, CHUNK):
             sel = np.sort(order[c0 : c0 + CHUNK])
@@ -137,11 +145,29 @@ def section(a, img_e, wig_e, t, band, vel, minpairs, out, dpi):
         for v, col in zip(vel, (style.FAST, style.SLOW)):
             for sgn in (-1, 1):
                 ax.plot(sgn * np.array(ylim) / v, ylim, ls="--", c=col, lw=1.6)
-    a1.text(0.015, 0.03, "%g–%g Hz" % band, transform=a1.transAxes, ha="left", va="bottom", fontsize=16,
-            fontweight="bold", color="k", bbox=dict(fc="white", ec="none", alpha=0.8, pad=2))  # fmt: skip
+    a1.text(
+        0.015,
+        0.03,
+        "%g–%g Hz" % band,
+        transform=a1.transAxes,
+        ha="left",
+        va="bottom",
+        fontsize=16,
+        fontweight="bold",
+        color="k",
+        bbox=dict(fc="white", ec="none", alpha=0.8, pad=2),
+    )
     for i, (v, col) in enumerate(zip(vel, (style.FAST, style.SLOW))):
-        a2.text(0.985, 0.03 + 0.07 * (1 - i), "%g km/s" % v, transform=a2.transAxes, ha="right", va="bottom",
-                fontsize=14, color=col)  # fmt: skip
+        a2.text(
+            0.985,
+            0.03 + 0.07 * (1 - i),
+            "%g km/s" % v,
+            transform=a2.transAxes,
+            ha="right",
+            va="bottom",
+            fontsize=14,
+            color=col,
+        )
     a2.set_xlabel("Lag time (s)")
     style.save(fig, out, dpi)
 
@@ -202,11 +228,26 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
     ax0.set_yticks([])
     ax0.tick_params(labelbottom=False)
     ax0.text(0.012, 0.92, "stack of %d" % n, transform=ax0.transAxes, ha="left", va="top", fontsize=13)
-    ax0.text(0.988, 0.92, "%s, %.2f km, %g–%g Hz" % (name.replace("_", "–"), d, *band),
-             transform=ax0.transAxes, ha="right", va="top", fontsize=13)  # fmt: skip
+    ax0.text(
+        0.988,
+        0.92,
+        "%s, %.2f km, %g–%g Hz" % (name.replace("_", "–"), d, *band),
+        transform=ax0.transAxes,
+        ha="right",
+        va="top",
+        fontsize=13,
+    )
     R = XF[:, m] / (np.abs(XF[:, m]).max(axis=1, keepdims=True) + 1e-30)
-    ax1.imshow(R, aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1, extent=(lag[m][0], lag[m][-1], n + 0.5, 0.5),
-               interpolation="nearest", rasterized=True)  # fmt: skip
+    ax1.imshow(
+        R,
+        aspect="auto",
+        cmap="RdBu_r",
+        vmin=-1,
+        vmax=1,
+        extent=(lag[m][0], lag[m][-1], n + 0.5, 0.5),
+        interpolation="nearest",
+        rasterized=True,
+    )
     every = max(1, int(math.ceil(n / 12)))
     ax1.set_yticks(np.arange(1, n + 1)[::every])
     ax1.set_yticklabels(labels[::every], fontsize=10)

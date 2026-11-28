@@ -67,8 +67,10 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
     """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source)."""
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
-    log("F-J spectrum: %d pairs, %d frequencies, velocities %.3g-%.3g km/s" % (len(dist), len(freqs), c_scan[0],
-                                                                             c_scan[-1]))  # fmt: skip
+    log(
+        "F-J spectrum: %d pairs, %d frequencies, velocities %.3g-%.3g km/s"
+        % (len(dist), len(freqs), c_scan[0], c_scan[-1])
+    )
     img = fj.image(ccf, dist, fs, freqs, c_scan)
     band = d["fj_band_hz"]
     points = d["fj_points"]
@@ -90,8 +92,16 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
         source = "curve %s" % os.path.basename(d["reference_file"])
     if np.isfinite(c).sum() < 2:
         raise RuntimeError("the reference curve (%s) covers fewer than 2 measurement frequencies" % source)
-    return dict(freqs=freqs, c=c, u=group_velocity(freqs, c), fj_image=img, fj_c=c_scan, fj_picks=picks,
-                fj_points=points if d["reference"] == "fj" else None, source=source)  # fmt: skip
+    return dict(
+        freqs=freqs,
+        c=c,
+        u=group_velocity(freqs, c),
+        fj_image=img,
+        fj_c=c_scan,
+        fj_picks=picks,
+        fj_points=points if d["reference"] == "fj" else None,
+        source=source,
+    )
 
 
 def write_csv(path, ref):

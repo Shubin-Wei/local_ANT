@@ -58,8 +58,14 @@ def load_day(path, names=None):
 
 def _sources(recs, names, t0):
     """Fingerprint of the raw files of a day (path, size, modification time): a changed file is cleaned again."""
-    rows = sorted({(r["file"], r["size"], r["mtime"]) for s in names for r in recs[s]
-                   if r["end"] > t0 and r["start"] < t0 + R.DAY})  # fmt: skip
+    rows = sorted(
+        {
+            (r["file"], r["size"], r["mtime"])
+            for s in names
+            for r in recs[s]
+            if r["end"] > t0 and r["start"] < t0 + R.DAY
+        }
+    )
     return hashlib.sha1(repr(rows).encode()).hexdigest()
 
 
@@ -158,19 +164,18 @@ def run(cfg):
         if not days:
             raise R.DataError("no UTC day with records within data.start_date / end_date")
         names = sorted(recs)
-        step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]),
-                                                      R.day_name(days[-1])))  # fmt: skip
+        step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
         opt = settings(cfg)
         inv = R.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         step.say(
             "instrument responses: %s"
             % (
-                "removed (%s), pre-filter flat over cc.fmin_hz-cc.fmax_hz %s Hz" % (cfg["data"]["response"],
-                                                                                    opt["prefilter_hz"])
+                "removed (%s), pre-filter flat over cc.fmin_hz-cc.fmax_hz %s Hz"
+                % (cfg["data"]["response"], opt["prefilter_hz"])
                 if inv
                 else "not removed (data.response is empty: same instrument everywhere)"
             )
-        )  # fmt: skip
+        )
         raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
         day_bytes = len(names) * R.DAY * opt["fs"] * 5 + READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
@@ -194,8 +199,13 @@ def run(cfg):
         for s in names:
             if total[s] == 0:
                 step.say("  %s: no valid cleaned data (records too short or all gaps)" % s)
-        extra = {s: dict(hours=round(total[s], 1), channel="%s.%s %g Hz" % (recs[s][0]["location"],
-                         recs[s][0]["channel"], recs[s][0]["fs"])) for s in used}  # fmt: skip
+        extra = {
+            s: dict(
+                hours=round(total[s], 1),
+                channel="%s.%s %g Hz" % (recs[s][0]["location"], recs[s][0]["channel"], recs[s][0]["fs"]),
+            )
+            for s in used
+        }
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
         step.number("stations with data", len(used))

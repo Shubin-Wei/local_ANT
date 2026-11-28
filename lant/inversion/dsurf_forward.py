@@ -190,8 +190,9 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     seconds = {}
     start = time.perf_counter()
     if kernels is None:
-        kernels = dsurf_kernels.depth_kernels(project.depths, project.vs, c.periods_all, c.minthk, workers,
-                                              nrc=len(c.periods_rc))  # fmt: skip
+        kernels = dsurf_kernels.depth_kernels(
+            project.depths, project.vs, c.periods_all, c.minthk, workers, nrc=len(c.periods_rc)
+        )
     seconds["depth_kernels"] = time.perf_counter() - start
     rows, k, s, first, count, kk, ss, rr = _sources(m)
     if not len(rows):
@@ -224,10 +225,27 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
             r0, r1 = first[s0], first[s1 - 1] + count[s1 - 1]
             fdm = np.zeros((r1 - r0 if derivatives else 1, nvz + 2, nvx + 2), real)
             _fields(
-                real, sx[s0:s1], sz[s0:s1], svel[s0:s1], first[s0:s1] - r0, count[s0:s1], rx[r0:r1], rz[r0:r1],
-                velv, veln, gox, goz, dvx, dvz, real(EARTH_KM), (dicing, dicing, SGDL, SGS), derivatives,
-                times[r0:r1], fdm, status[s0:s1],
-            )  # fmt: skip
+                real,
+                sx[s0:s1],
+                sz[s0:s1],
+                svel[s0:s1],
+                first[s0:s1] - r0,
+                count[s0:s1],
+                rx[r0:r1],
+                rz[r0:r1],
+                velv,
+                veln,
+                gox,
+                goz,
+                dvx,
+                dvz,
+                real(EARTH_KM),
+                (dicing, dicing, SGDL, SGS),
+                derivatives,
+                times[r0:r1],
+                fdm,
+                status[s0:s1],
+            )
             seconds["fields_and_rays"] += time.perf_counter() - start
             bad = np.flatnonzero(status)
             if len(bad):

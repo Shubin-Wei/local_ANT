@@ -32,7 +32,11 @@ class _Tee:
 
 
 class Step:
-    """with Step(cfg, "1_clean", ["data", "clean"]) as s: ...  s.dir, s.fig(name), s.derive(key, value, rule), s.say()"""
+    """One step's folder, log, parameters and summary:
+
+    with Step(cfg, "1_clean", ["data", "clean"]) as s:
+        s.dir, s.fig(name), s.derive(key, value, rule), s.say(text), s.number(key, value)
+    """
 
     def __init__(self, cfg, folder, sections):
         self.cfg = cfg

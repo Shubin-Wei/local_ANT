@@ -35,8 +35,16 @@ def j0_correlations(dist, band=(0.4, 16.0)):
 
 
 def settings(**kw):
-    p = dict(alpha=5.0, group_window=0.3, snr_min=5.0, min_wavelengths=2.0, reference_error=0.1,
-             max_jackknife_rel=None, slip_cycles=0.3, min_points=6)  # fmt: skip
+    p = dict(
+        alpha=5.0,
+        group_window=0.3,
+        snr_min=5.0,
+        min_wavelengths=2.0,
+        reference_error=0.1,
+        max_jackknife_rel=None,
+        slip_cycles=0.3,
+        min_points=6,
+    )
     p.update(kw)
     return p
 
@@ -46,8 +54,18 @@ def measure(dist, ccf, freqs, c_ref, p, subsets=None):
     for q in range(len(dist)):
         pos, neg = branches(ccf[q : q + 1], FS, MAXLAG)
         sym = 0.5 * (pos + neg)[0]
-        out.append(D.measure_pair(sym, np.zeros((0, sym.size)) if subsets is None else subsets[q], dist[q], FS, freqs,
-                                  c_ref, reference.group_velocity(freqs, c_ref), p))  # fmt: skip
+        out.append(
+            D.measure_pair(
+                sym,
+                np.zeros((0, sym.size)) if subsets is None else subsets[q],
+                dist[q],
+                FS,
+                freqs,
+                c_ref,
+                reference.group_velocity(freqs, c_ref),
+                p,
+            )
+        )
     return out
 
 
@@ -229,6 +247,13 @@ def test_delete_one_stacks_of_a_pair_with_one_sub_stack():
     subs = np.array([x, np.zeros(nlag), np.zeros(nlag)])
     sets = D.delete_one_stacks(10 * x, 10.0, subs, np.array([10.0, 0.0, 0.0]), FS, MAXLAG, int(MAXLAG * FS) + 1)
     assert sets.shape == (0, int(MAXLAG * FS) + 1)
-    sets = D.delete_one_stacks(10 * x + 5 * x, 15.0, np.array([x, x, np.zeros(nlag)]), np.array([10.0, 5.0, 0.0]), FS,
-                               MAXLAG, int(MAXLAG * FS) + 1)  # fmt: skip
+    sets = D.delete_one_stacks(
+        10 * x + 5 * x,
+        15.0,
+        np.array([x, x, np.zeros(nlag)]),
+        np.array([10.0, 5.0, 0.0]),
+        FS,
+        MAXLAG,
+        int(MAXLAG * FS) + 1,
+    )
     assert sets.shape[0] == 2 and np.allclose(sets[0], sets[1])

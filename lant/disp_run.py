@@ -54,10 +54,16 @@ def measurement_band(cfg, step):
 
 def settings(cfg):
     d = cfg["disp"]
-    return dict(alpha=float(d["alpha"]), group_window=float(d["group_window"]), snr_min=float(d["snr_min"]),
-                min_wavelengths=float(d["min_wavelengths"]), reference_error=float(d["reference_error"]),
-                max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),
-                slip_cycles=float(d["slip_cycles"]), min_points=int(d["min_points"]))  # fmt: skip
+    return dict(
+        alpha=float(d["alpha"]),
+        group_window=float(d["group_window"]),
+        snr_min=float(d["snr_min"]),
+        min_wavelengths=float(d["min_wavelengths"]),
+        reference_error=float(d["reference_error"]),
+        max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),
+        slip_cycles=float(d["slip_cycles"]),
+        min_points=int(d["min_points"]),
+    )
 
 
 def run(cfg):
@@ -68,8 +74,10 @@ def run(cfg):
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         freqs = measurement_band(cfg, step)
-        step.say("measurement frequencies: %d, %.4g-%.4g Hz (%d per octave)" % (len(freqs), freqs[0], freqs[-1],
-                                                                               cfg["disp"]["per_octave"]))  # fmt: skip
+        step.say(
+            "measurement frequencies: %d, %.4g-%.4g Hz (%d per octave)"
+            % (len(freqs), freqs[0], freqs[-1], cfg["disp"]["per_octave"])
+        )
         with h5py.File(stack, "r") as h:
             cnt = h["count"][:]
             use = np.where(cnt > 0)[0]
@@ -83,16 +91,22 @@ def run(cfg):
         with h5py.File(step.path("fj.h5"), "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
         defined = np.isfinite(ref["c"])
-        step.say("reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)" % (
-            ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max()))  # fmt: skip
-        step.say("CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
-                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
-                 "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
-                 "and run `lant disp` again.")  # fmt: skip
+        step.say(
+            "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
+            % (ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max())
+        )
+        step.say(
+            "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
+            "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
+            "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
+            "and run `lant disp` again."
+        )
         nsub = sum(_n_substacks(f) for f in day_files)
         if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
-            raise C.ConfigError("%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
-                                "lant cc again) or set disp.max_jackknife_rel to null" % nsub)  # fmt: skip
+            raise C.ConfigError(
+                "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
+                "lant cc again) or set disp.max_jackknife_rel to null" % nsub
+            )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
         m = D.measure_all(stack, day_files, freqs, ref["c"], ref["u"], p, n_cores, step.say)
@@ -146,9 +160,25 @@ def write_table(path, ok, ok_u, m, freqs, sta1, sta2, coords, dist):
         for q, k in zip(*np.where(ok | ok_u)):
             c, sg = (m["c"][q, k], m["sigma"][q, k]) if ok[q, k] else (np.nan, np.nan)
             u, us = (m["u"][q, k], m["u_sigma"][q, k]) if ok_u[q, k] else (np.nan, np.nan)
-            fh.write("%s,%s,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%s,%s,%s,%s,%.2f\n" % (
-                sta1[q], sta2[q], coords["lon1"][q], coords["lat1"][q], coords["lon2"][q], coords["lat2"][q], dist[q],
-                freqs[k], 1 / freqs[k], _f(c), _f(sg), _f(u), _f(us), m["snr"][q, k]))  # fmt: skip
+            fh.write(
+                "%s,%s,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%s,%s,%s,%s,%.2f\n"
+                % (
+                    sta1[q],
+                    sta2[q],
+                    coords["lon1"][q],
+                    coords["lat1"][q],
+                    coords["lon2"][q],
+                    coords["lat2"][q],
+                    dist[q],
+                    freqs[k],
+                    1 / freqs[k],
+                    _f(c),
+                    _f(sg),
+                    _f(u),
+                    _f(us),
+                    m["snr"][q, k],
+                )
+            )
 
 
 def write_medians(path, ok, ok_u, m, freqs, ref):
@@ -157,8 +187,10 @@ def write_medians(path, ok, ok_u, m, freqs, ref):
     points to wrong cycle counts; a steady offset of a few percent is a real difference from the reference)."""
     devs = []
     with open(path, "w") as fh:
-        fh.write("frequency_hz,pairs_c,median_c_kms,c_ref_kms,deviation_c_percent,pairs_u,median_u_kms,u_ref_kms,"
-                 "deviation_u_percent\n")  # fmt: skip
+        fh.write(
+            "frequency_hz,pairs_c,median_c_kms,c_ref_kms,deviation_c_percent,pairs_u,median_u_kms,u_ref_kms,"
+            "deviation_u_percent\n"
+        )
         for k, f in enumerate(freqs):
             row = ["%.6f" % f]
             for key, good, r in (("c", ok, ref["c"]), ("u", ok_u, ref["u"])):

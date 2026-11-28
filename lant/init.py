@@ -44,17 +44,28 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
     out = {}
     f_lo = min_wavelengths * v1 / rmax
     fmin = float("%.3g" % (f_lo * (1 - HALF)))
-    out["cc.fmin_hz"] = (fmin, "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz, x (1 - %.3f)"
-                         % (min_wavelengths, v1, rmax, f_lo, HALF))  # fmt: skip
+    out["cc.fmin_hz"] = (
+        fmin,
+        "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz, x (1 - %.3f)" % (min_wavelengths, v1, rmax, f_lo, HALF),
+    )
     lo = min(rates)
-    cand = [lo / q for q in range(1, int(lo) + 1) if abs(lo / q - round(lo / q)) < 1e-6
-            and all(abs(r / (lo / q) - round(r / (lo / q))) < 1e-6 for r in rates)]  # fmt: skip
+    cand = [
+        lo / q
+        for q in range(1, int(lo) + 1)
+        if abs(lo / q - round(lo / q)) < 1e-6 and all(abs(r / (lo / q) - round(r / (lo / q))) < 1e-6 for r in rates)
+    ]
     fs = float(round(max(cand))) if cand else float(lo)
-    out["clean.fs_hz"] = (fs, "highest whole-number rate reachable from the raw rates %s by an integer factor; the "
-                          "cleaned days take stations x days x 86400 x fs x 4 bytes" % sorted(set(rates)))  # fmt: skip
+    out["clean.fs_hz"] = (
+        fs,
+        "highest whole-number rate reachable from the raw rates %s by an integer factor; the "
+        "cleaned days take stations x days x 86400 x fs x 4 bytes" % sorted(set(rates)),
+    )
     fmax = float("%.3g" % (0.4 * fs))
-    out["cc.fmax_hz"] = (fmax, "Nyquist: 0.4 x clean.fs_hz %g Hz (anti-alias low-pass at 0.8 x Nyquist); a lower "
-                         "value with a lower clean.fs_hz saves disk and time" % fs)  # fmt: skip
+    out["cc.fmax_hz"] = (
+        fmax,
+        "Nyquist: 0.4 x clean.fs_hz %g Hz (anti-alias low-pass at 0.8 x Nyquist); a lower "
+        "value with a lower clean.fs_hz saves disk and time" % fs,
+    )
     if fmax <= fmin * 1.5:
         raise ValueError(
             "the suggested band %.3g-%.3g Hz is too narrow: the records (%g Hz) are too coarse for an array whose "
@@ -116,15 +127,23 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1):
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
     hours = (max(r["end"] for v in recs.values() for r in v) - min(r["start"] for v in recs.values() for r in v)) / 3600
     sub = next((h for h in (24, 12, 8, 6, 4, 3, 2, 1) if hours / h >= 3), 1)
-    sug["cc.substack_hours"] = (sub, "the records span %.1f h: the longest sub-stack giving at least 3 for the "
-                                "jackknife" % hours)  # fmt: skip
-    values = {"output_dir": os.path.abspath(out_dir), "data.raw_dir": os.path.abspath(raw_dir),
-              "data.station_file": os.path.abspath(station_file), "data.channel": channel,
-              "data.velocity_range_kms": [float(vrange[0]), float(vrange[1])]}  # fmt: skip
+    sug["cc.substack_hours"] = (
+        sub,
+        "the records span %.1f h: the longest sub-stack giving at least 3 for the jackknife" % hours,
+    )
+    values = {
+        "output_dir": os.path.abspath(out_dir),
+        "data.raw_dir": os.path.abspath(raw_dir),
+        "data.station_file": os.path.abspath(station_file),
+        "data.channel": channel,
+        "data.velocity_range_kms": [float(vrange[0]), float(vrange[1])],
+    }
     values.update({k: v for k, (v, _) in sug.items()})
     write(path, values, {k: r for k, (_, r) in sug.items()})
-    print("%d stations with records, longest pair %.3f km, median station spacing %.3f km"
-          % (geom["stations"], geom["longest_pair_km"], geom["median_spacing_km"]))  # fmt: skip
+    print(
+        "%d stations with records, longest pair %.3f km, median station spacing %.3f km"
+        % (geom["stations"], geom["longest_pair_km"], geom["median_spacing_km"])
+    )
     for k, (v, rule) in sug.items():
         print("  %s = %s   (%s)" % (k, v, rule))
     print("written: %s\nnext: check it, then `lant clean -c %s`" % (path, path))

@@ -19,8 +19,12 @@ STEPS = """steps (run them in this order, checking each one's figures before the
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="lant", description="Ambient-noise surface-wave tomography for dense arrays.",
-                                epilog=STEPS, formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
+    p = argparse.ArgumentParser(
+        prog="lant",
+        description="Ambient-noise surface-wave tomography for dense arrays.",
+        epilog=STEPS,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p.add_argument("--version", action="version", version="lant %s" % __version__)
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
     i = sub.add_parser("init", help="write a configuration with the values suggested for an array")
@@ -28,11 +32,21 @@ def main(argv=None):
     i.add_argument("--raw", required=True, help="folder of the continuous records")
     i.add_argument("--stations", required=True, help="station table")
     i.add_argument("--out", required=True, help="output folder")
-    i.add_argument("--velocity", nargs=2, type=float, required=True, metavar=("SLOW", "FAST"),
-                   help="slowest and fastest Rayleigh phase velocity expected (km/s)")  # fmt: skip
+    i.add_argument(
+        "--velocity",
+        nargs=2,
+        type=float,
+        required=True,
+        metavar=("SLOW", "FAST"),
+        help="slowest and fastest Rayleigh phase velocity expected (km/s)",
+    )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
-    for name, text in (("clean", "step 1: clean the records"), ("cc", "step 2: cross-correlation"),
-                       ("disp", "step 3: phase velocities"), ("inv", "step 4: 3-D inversion")):  # fmt: skip
+    for name, text in (
+        ("clean", "step 1: clean the records"),
+        ("cc", "step 2: cross-correlation"),
+        ("disp", "step 3: phase velocities"),
+        ("inv", "step 4: 3-D inversion"),
+    ):
         s = sub.add_parser(name, help=text)
         s.add_argument("-c", "--config", required=True)
     k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")

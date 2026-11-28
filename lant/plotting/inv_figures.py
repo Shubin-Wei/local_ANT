@@ -62,8 +62,16 @@ def make(cfg, step, pdir):
     except Exception as exc:
         step.say("  slices not drawn: %s" % exc)
     try:
-        maps.sections(cfg, (lon, lat, dep, V), sta, lines, vr, step.fig("sections"), zmax=dep[-2] if len(dep) > 2
-                      else dep[-1], log=step.say)  # fmt: skip
+        maps.sections(
+            cfg,
+            (lon, lat, dep, V),
+            sta,
+            lines,
+            vr,
+            step.fig("sections"),
+            zmax=dep[-2] if len(dep) > 2 else dep[-1],
+            log=step.say,
+        )
     except Exception as exc:
         step.say("  sections not drawn: %s" % exc)
 
@@ -81,8 +89,19 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
         ranges.append("%g/%g" % (lo, hi))
         annots.append(maps.colorbar_ticks(lo, hi))
     labels = ["%g km" % z for z in slice_depths(cfg, dep)]
-    maps.panels(cfg, layers, labels, sta, step.fig("slices"), "seis", ranges, annots, "Vs (km/s)",
-                overlay=maps.line_overlay(lines), log=step.say)  # fmt: skip
+    maps.panels(
+        cfg,
+        layers,
+        labels,
+        sta,
+        step.fig("slices"),
+        "seis",
+        ranges,
+        annots,
+        "Vs (km/s)",
+        overlay=maps.line_overlay(lines),
+        log=step.say,
+    )
 
 
 def _inside(sta, lon, lat, nz):
@@ -104,10 +123,22 @@ def start_model(step, dpi):
         for kind, mk in (("phase", "o"), ("group", "s")):
             m = a["velocity"] == kind
             if m.any():
-                ax.plot(a["period_s"][m], a["v_average_kms"][m], "k" + mk, ms=4, mfc="none" if kind == "group" else
-                        "k", label="Median of the pairs, %s" % kind)  # fmt: skip
-                ax.plot(a["period_s"][m], a["v_start_model_kms"][m], color=style.RED, lw=1.5,
-                        ls="-" if kind == "phase" else "--", label="Starting model, %s" % kind)  # fmt: skip
+                ax.plot(
+                    a["period_s"][m],
+                    a["v_average_kms"][m],
+                    "k" + mk,
+                    ms=4,
+                    mfc="none" if kind == "group" else "k",
+                    label="Median of the pairs, %s" % kind,
+                )
+                ax.plot(
+                    a["period_s"][m],
+                    a["v_start_model_kms"][m],
+                    color=style.RED,
+                    lw=1.5,
+                    ls="-" if kind == "phase" else "--",
+                    label="Starting model, %s" % kind,
+                )
         ax.legend()
     style.log_axis(ax.xaxis)
     ax.set_xlabel("Period (s)")
@@ -155,8 +186,9 @@ def paths(cfg, pdir, sta, out, log=print):
     ks = np.unique(a[:, 0]).astype(int)
     pick = sorted({int(ks[int(q * (len(ks) - 1))]) for q in (0.0, 0.5, 1.0)})
     periods = c.periods_all
-    labels = ["%.3g s %s, %d paths" % (periods[k - 1], "phase" if k <= nrc else "group", (a[:, 0] == k).sum())
-              for k in pick]  # fmt: skip
+    labels = [
+        "%.3g s %s, %d paths" % (periods[k - 1], "phase" if k <= nrc else "group", (a[:, 0] == k).sum()) for k in pick
+    ]
 
     def overlay(i, tmp, P):
         m = a[a[:, 0] == pick[i]]
@@ -197,7 +229,19 @@ def checker(cfg, step, pdir, z, vs1d):
     amp = 100 * float(cfg["checker"]["amplitude"])
     r = 5 * np.ceil(amp / 5)
     try:
-        maps.panels(cfg, layers, labels, _stations(cfg), step.fig("checker"), "polar -I", "-%g/%g" % (r, r),
-                    "a%gf%g" % (r / 2, r / 10), "@~D@~Vs (%)", ncol=4, show_stations=True, log=step.say)  # fmt: skip
+        maps.panels(
+            cfg,
+            layers,
+            labels,
+            _stations(cfg),
+            step.fig("checker"),
+            "polar -I",
+            "-%g/%g" % (r, r),
+            "a%gf%g" % (r / 2, r / 10),
+            "@~D@~Vs (%)",
+            ncol=4,
+            show_stations=True,
+            log=step.say,
+        )
     except Exception as exc:
         step.say("  checkerboard maps not drawn: %s" % exc)

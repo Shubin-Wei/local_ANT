@@ -172,9 +172,10 @@ def main():
         for nm, x, y in zip(names, lon, lat):
             fh.write("SY %s %.6f %.6f 0\n" % (nm, x, y))
     with open(os.path.join(a.out, "info.txt"), "w") as fh:
-        fh.write("model %s; %d stations (%s without records); %.1f h at %g Hz; %d source windows of %g s with %d "
-                 "sources; Q %g; gaps %s\n" % (a.model, len(names), dead, a.hours, FS, nchunk, CHUNK_S, SOURCES, Q,
-                                                gaps))  # fmt: skip
+        fh.write(
+            "model %s; %d stations (%s without records); %.1f h at %g Hz; %d source windows of %g s with %d "
+            "sources; Q %g; gaps %s\n" % (a.model, len(names), dead, a.hours, FS, nchunk, CHUNK_S, SOURCES, Q, gaps)
+        )
     print("written: %s (%.0f s)" % (a.out, time.time() - t0))
 
 

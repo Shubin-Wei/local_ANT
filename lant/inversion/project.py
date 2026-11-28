@@ -48,11 +48,15 @@ def records(table, per_octave, data="phase"):
             by[key][(kind, round(float(table["period_s"][i]), 6))] = float(col[i])
     periods = {kind: sorted({t for v in by.values() for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
-        raise RuntimeError("%d periods; DSurfTomo takes at most %d: lower inv.per_octave"
-                           % (sum(len(p) for p in periods.values()), MAX_PERIODS))  # fmt: skip
+        raise RuntimeError(
+            "%d periods; DSurfTomo takes at most %d: lower inv.per_octave"
+            % (sum(len(p) for p in periods.values()), MAX_PERIODS)
+        )
     idx = {(kind, t): (KINDS[kind][1], n + 1) for kind, ps in periods.items() for n, t in enumerate(ps)}
-    recs = [dict(sta1=(k[0], k[1]), sta2=(k[2], k[3]), values=v, index={idx[kt]: c for kt, c in v.items()})
-            for k, v in by.items()]  # fmt: skip
+    recs = [
+        dict(sta1=(k[0], k[1]), sta2=(k[2], k[3]), values=v, index={idx[kt]: c for kt, c in v.items()})
+        for k, v in by.items()
+    ]
     return recs, periods
 
 
@@ -85,8 +89,9 @@ def grid(points, spacing_km):
     dvz = float("%.3g" % (spacing_km / (KM_PER_DEG * math.cos(math.radians(lat0)))))
     nx = int(math.ceil((max(lats) - min(lats)) / dvx - 1e-9)) + 1 + 2 * MARGIN_CELLS
     ny = int(math.ceil((max(lons) - min(lons)) / dvz - 1e-9)) + 1 + 2 * MARGIN_CELLS
-    return dict(nx=nx, ny=ny, goxd=max(lats) + MARGIN_CELLS * dvx, gozd=min(lons) - MARGIN_CELLS * dvz, dvxd=dvx,
-                dvzd=dvz)  # fmt: skip
+    return dict(
+        nx=nx, ny=ny, goxd=max(lats) + MARGIN_CELLS * dvx, gozd=min(lons) - MARGIN_CELLS * dvz, dvxd=dvx, dvzd=dvz
+    )
 
 
 def node_coords(g):

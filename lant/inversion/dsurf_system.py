@@ -134,7 +134,8 @@ def _column_sums(cols, values, n):
 
 
 def dws_nodes(cols, values, n):
-    """DWS of every column (sum of |G|, REAL, as _dws), for lant: > 0 for nonzero post-rejection Jacobian column support."""
+    """DWS of every column (sum of |G|, REAL, as _dws), for lant: > 0 where a column of the Jacobian has data after
+    the rejection."""
     return _column_sums(np.ascontiguousarray(cols, np.int64), np.ascontiguousarray(values, F), n)
 
 

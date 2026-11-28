@@ -41,8 +41,14 @@ def laplacian(nvx, nvz, nzu):
     k, j, i = k.ravel(), j.ravel(), i.ravel()
     node = k * nvz * nvx + j * nvx + i
     rows, cols, vals = [node], [node], [np.zeros(node.size, F)]
-    for has, step in ((i > 0, -1), (i < nvx - 1, 1), (j > 0, -nvx), (j < nvz - 1, nvx),
-                      (k > 0, -nvz * nvx), (k < nzu - 1, nvz * nvx)):  # fmt: skip
+    for has, step in (
+        (i > 0, -1),
+        (i < nvx - 1, 1),
+        (j > 0, -nvx),
+        (j < nvz - 1, nvx),
+        (k > 0, -nvz * nvx),
+        (k < nzu - 1, nvz * nvx),
+    ):
         rows.append(node[has])
         cols.append(node[has] + step)
         vals.append(np.full(int(has.sum()), -1.0, F))

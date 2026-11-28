@@ -87,8 +87,9 @@ def _read_stationxml(path):
     for net in inv:
         for sta in net:
             name = "%s.%s" % (net.code, sta.code)
-            out[name] = dict(network=net.code, station=sta.code, lon=sta.longitude, lat=sta.latitude,
-                             elev=sta.elevation)  # fmt: skip
+            out[name] = dict(
+                network=net.code, station=sta.code, lon=sta.longitude, lat=sta.latitude, elev=sta.elevation
+            )
     if len(out) < 2:
         raise StationError("%s: fewer than two stations" % path)
     return out
@@ -113,6 +114,9 @@ def read_csv(path):
     out = {}
     with open(path, newline="") as fh:
         for r in csv.DictReader(fh):
-            out[r["name"]] = dict(lon=float(r["longitude"]), lat=float(r["latitude"]),
-                                  elev=float(r["elevation"]) if r["elevation"] else float("nan"))  # fmt: skip
+            out[r["name"]] = dict(
+                lon=float(r["longitude"]),
+                lat=float(r["latitude"]),
+                elev=float(r["elevation"]) if r["elevation"] else float("nan"),
+            )
     return out
