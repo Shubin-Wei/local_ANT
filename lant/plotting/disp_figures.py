@@ -122,20 +122,26 @@ def rejections(m, ok, ok_u, freqs, defined, out, dpi):
         return
     f = freqs[k]
     with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
-    fig, axs = plt.subplots(1, 2, figsize=(13.0, 4.8), sharey=True, gridspec_kw={"wspace": 0.06})
+    fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.2), sharey=True, gridspec_kw={"wspace": 0.06})
     colours = dict(zip([r for r in D.REASONS if r != "no_data"], plt.get_cmap("tab10").colors))
+    lines, top = {}, 0
     for ax, key, good, title in (
         (axs[0], "reason", ok, "Phase velocity"),
         (axs[1], "reason_u", ok_u, "Group velocity"),
     ):
-        ax.plot(f, good.sum(axis=0)[k], "k-", lw=2.6, label="accepted")
+        n_ok = good.sum(axis=0)[k]
+        lines["accepted"] = ax.plot(f, n_ok, "k-", lw=2.6)[0]
+        top = max(top, n_ok.max())
         for name, bit in D.REASONS.items():
             n = ((m[key][with_data] & bit) > 0).sum(axis=0)[k]
             if name != "no_data" and n.any():
-                ax.plot(f, n, "-", lw=1.4, color=colours[name], label=name.replace("_", " "))
+                lines[name.replace("_", " ")] = ax.plot(f, n, "-", lw=1.4, color=colours[name])[0]
+                top = max(top, n.max())
         style.freq_axis(ax, f)
         ax.text(0.02, 0.96, title, transform=ax.transAxes, ha="left", va="top", fontsize=14)
-        ax.legend(loc="upper right", fontsize=10, ncol=2)
+    axs[0].set_ylim(0, 1.25 * top)
+    fig.legend(lines.values(), lines.keys(), loc="lower center", ncol=5, fontsize=11, bbox_to_anchor=(0.5, 0.0))
+    fig.subplots_adjust(bottom=0.25)
     axs[0].set_ylabel("Pairs")
     style.save(fig, out, dpi)
 
