@@ -175,3 +175,16 @@ def test_inversion_records_keep_only_the_given_periods():
     recs, periods = P.records(tab, 4, only={"phase": {0.5}})
     assert periods == {"phase": [0.5]} and len(recs) == 2
     assert all(set(r["values"]) == {("phase", 0.5)} for r in recs)
+
+
+def test_node_model_from_lant_csv_or_two_columns(tmp_path):
+    from lant.inversion.start_model import read_node_model
+
+    (tmp_path / "a.csv").write_text("depth_km,vs_kms\n0.0000,1.5\n0.2000,2.0\n")
+    (tmp_path / "b.txt").write_text("# model\n0 1.5\n0.2 2.0\n")
+    for name in ("a.csv", "b.txt"):
+        z, vs = read_node_model(str(tmp_path / name))
+        assert np.allclose(z, [0, 0.2]) and np.allclose(vs, [1.5, 2.0])
+    (tmp_path / "c.txt").write_text("0.1 1.5\n0.2 2.0\n")
+    with pytest.raises(ValueError):
+        read_node_model(str(tmp_path / "c.txt"))

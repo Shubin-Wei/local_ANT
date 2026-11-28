@@ -50,7 +50,8 @@ disp:                         # step 3: phase and group velocities (lant disp)
   fmax_hz: null
   per_octave: 12              # measurement frequencies per octave
   reference: fj               # reference curve: fj (this array's F-J spectrum) | model (1-D Vs model) | file
-  reference_file: null        # model: two columns depth_km Vs_km/s (nodes, linear in between);
+  reference_file: null        # model: two columns depth_km Vs_km/s (nodes, linear in between; e.g. a copy of
+                              #   4_inv/start_model.csv);
                               #   file: two columns frequency_Hz phase_velocity_km/s
   fj_band_hz: null            # fj: [lo, hi] band where the F-J fundamental-mode ridge is picked (null: whole band)
   fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from

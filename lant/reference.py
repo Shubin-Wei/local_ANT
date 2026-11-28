@@ -33,6 +33,15 @@ def group_velocity(freqs, c):
     return u
 
 
+def rising(freqs, c, u):
+    """Frequency bands [(f0, f1)] where the reference has U > c, i.e. c rises with frequency (anomalous
+    dispersion)."""
+    from .signal import runs_of
+
+    up = np.isfinite(c) & np.isfinite(u) & (u > c)
+    return [(float(freqs[k0]), float(freqs[k1 - 1])) for k0, k1 in runs_of(up)]
+
+
 def from_model(path, freqs):
     from .inversion.start_model import phase_velocity, read_node_model
 

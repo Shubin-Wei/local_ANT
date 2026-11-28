@@ -71,6 +71,14 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
    然后重跑 `lant disp`（红色十字为给的点）。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[合成数据示例](../examples/synthetic/README.zh.md)中有一段频率上第一高阶模式比基阶强，示例从一个点出发沿基阶拾取。
 
+   脊变模糊的频段（常在高频端）拾取值散乱，平滑后的参考曲线可能随频率上升；群到时是在参考群速度附近找的，这时参考群速度错了，测出的速度也跟着错。lant 会在日志里提示（“WARNING: the reference phase velocity rises with frequency at ...”）。把 `disp.fj_band_hz` 限制在脊清楚的频段。要测到这个频段以外，按 Bensen et al. (2007)、Lin et al. (2008) 的做法：用清楚频段的测量跑一次 `lant inv`，把它的一维模型作为第二次 `lant disp` 的参考：
+
+   ```yaml
+   disp:
+     reference: model
+     reference_file: OUTPUT/4_inv/start_model.csv   # 先复制出来：lant inv 会重写 4_inv
+   ```
+
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。
 3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线及其中位数和标准差；**`figures/rejections.png`**：每个频率接受了多少台对，其余的被拒原因（原因名称见方法第 5 节）。

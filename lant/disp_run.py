@@ -95,6 +95,14 @@ def run(cfg):
             "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
             % (ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max())
         )
+        for band in reference.rising(ref["freqs"], ref["c"], ref["u"]):
+            step.say(
+                "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity is "
+                "above the phase velocity there, and the group arrival is searched around it). Real curves rarely "
+                "do; where the F-J ridge is not clear it is the smoothing following scattered picks: limit "
+                "disp.fj_band_hz to the clear ridge, or run lant inv on that band and give its 4_inv/start_model.csv "
+                "as the reference (disp.reference: model)." % band
+            )
         step.say(
             "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
             "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "

@@ -257,3 +257,14 @@ def test_delete_one_stacks_of_a_pair_with_one_sub_stack():
         int(MAXLAG * FS) + 1,
     )
     assert sets.shape[0] == 2 and np.allclose(sets[0], sets[1])
+
+
+def test_rising_reference_is_reported():
+    from lant import reference
+
+    f = np.geomspace(1, 8, 13)
+    c = 2.0 * f**-0.3
+    assert reference.rising(f, c, reference.group_velocity(f, c)) == []
+    c[5:8] = c[4] * np.array([1.01, 1.02, 1.01])  # a bump: c rises with frequency
+    bands = reference.rising(f, c, reference.group_velocity(f, c))
+    assert len(bands) == 1 and f[4] <= bands[0][0] <= bands[0][1] <= f[8]

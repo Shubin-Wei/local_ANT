@@ -49,8 +49,18 @@ def velocity(depths, vs, periods, group):
 
 
 def read_node_model(path):
-    """Two columns depth_km Vs_km/s -> (depths, vs)."""
-    a = np.loadtxt(path, ndmin=2, comments="#")
+    """Two columns depth_km Vs_km/s, separated by blanks or commas, an optional header line (as lant inv's
+    start_model.csv) -> (depths, vs)."""
+    with open(path) as fh:
+        rows = [ln.replace(",", " ").split() for ln in fh if ln.strip() and not ln.lstrip().startswith("#")]
+    try:
+        float(rows[0][0])
+    except (IndexError, ValueError):
+        rows = rows[1:]  # header
+    try:
+        a = np.array([[float(v) for v in r[:2]] for r in rows], ndmin=2)
+    except ValueError:
+        raise ValueError("%s: two columns depth_km Vs_km/s" % path) from None
     if a.shape[1] < 2 or a[0, 0] != 0 or np.any(np.diff(a[:, 0]) <= 0) or np.any(a[:, 1] <= 0):
         raise ValueError("%s: two columns depth_km Vs_km/s, depths from 0 and increasing, Vs > 0" % path)
     return a[:, 0], a[:, 1]
