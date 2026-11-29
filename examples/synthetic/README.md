@@ -2,10 +2,11 @@
 
 [中文](README.zh.md) | English
 
-Data made from known models, run through lant, and compared with the truth. The example has two parts, as synthetic tests usually do:
+Data made from known models, run through lant, and compared with the truth. The example has three parts:
 
 - **A. Measurement**: continuous noise records over two 1-D models, through `lant clean`, `cc` and `disp`; the measured phase and group velocities are compared with the theoretical dispersion of the models.
 - **B. Inversion**: phase travel times through a 3-D model, along the paths and at the periods measured in part A, inverted with `lant inv`; the recovered model is compared with the true one. A spike test and `lant checker` show the resolution.
+- **C. Measurement where the pairs differ**: correlations of the same array across part B's 3-D structures, measured with `lant disp` and compared pair by pair with the truth: what a 1-D reference does when the pairs differ by tens of percent, and what a 3-D one does.
 
 The data are not in the repository; the scripts here make them (about 1.7 GB per model).
 
@@ -17,6 +18,7 @@ The data are not in the repository; the scripts here make them (about 1.7 GB per
 | `modes.py`, `modes_<model>.csv` | Rayleigh modes of the models (phase and group velocity, excitation), computed with Computer Programs in Seismology (Herrmann 2013); `modes.py` remakes the tables if CPS is installed |
 | `make_waveforms.py` | part A: the noise records |
 | `make_3d_data.py` | part B: the 3-D model and its travel times |
+| `pava.py`, `make_ccfs.py` | part C: the phase-velocity maps of the 3-D model and the correlations through them |
 | `compare.py` | the figures below |
 
 ## A. Measurement
@@ -108,6 +110,27 @@ Correlation of the recovered with the true perturbation at the inversion nodes: 
 ![Checkerboard, 0.5 km cells](figures/checker_0.5km.png)
 
 *`lant checker --size 0.5`: correlation 0.88–0.93 down to 0.15 km, 0.54 at 0.47 km; with 1 km cells 0.82 at 0.59 km.*
+
+## C. Measurement where the pairs differ
+
+**Data.** The pairs, lags and band of part A (`layered`), across part B's structures. The fundamental mode alone (the higher modes are part A's test): at every column of a 50 m grid its phase velocity by surfdisp96, scaling part A's fundamental mode; a pair's phase travel time is the slowness integrated along the straight line between its stations (path-average approximation, Woodhouse & Dziewonski 1984), and its correlation the 2-D diffuse-field correlation J0(2πfT(f)) (Aki 1957) with independent noise in three sub-stacks. The truth of every pair is therefore known exactly. At 5 Hz the pairs crossing the basin are up to 30 % slower than the average.
+
+```bash
+python make_ccfs.py DATA/layered/config.yaml DATA/C              # 30 s
+lant disp -c DATA/C/config.yaml                                   # pass 1: F-J reference (guide point of part A)
+lant inv  -c DATA/C/config.yaml
+cp DATA/C/output/4_inv/vs_model.csv DATA/C/ref_3d.csv             # pass 2: in a copy of the configuration,
+#   disp.reference: model, disp.reference_file: DATA/C/ref_3d.csv, output_dir elsewhere; then lant disp
+python compare.py pairs figures/heterogeneous.png DATA/C "1-D reference (F-J)=DATA/C/output" "3-D reference, pass 2=..."
+```
+
+![Per-pair error and selection bias](figures/heterogeneous.png)
+
+*Above: c / c_true − 1 of every accepted pair (median, 16 and 84 %). Below: how much faster the accepted pairs are than all pairs at least two wavelengths long (median true velocity of the accepted / of all − 1).*
+
+- With the 1-D reference the accepted pairs are biased towards the average: above 5 Hz the slow pairs (those crossing the basin) are rejected, by the group window centred on the reference group velocity, by the noise window that then holds their arrival, and by the cycle count; the accepted pairs are up to 9.4 % faster than all pairs.
+- With the 3-D model of pass 1 as each pair's reference, the slow pairs' references are within a few percent of their truth: 19 % more phase velocities are accepted and the bias falls to 6.8 % (6.5 % after two more passes). What remains is set by the cycle count (path at most 5 wavelengths where it is fixed), which slow pairs, with their shorter wavelengths, meet less often.
+- Per-pair error: median within 1.4 % at every frequency for every reference. At 3.5–5 Hz 12–25 % of the accepted pairs are about one cycle too fast: the count is right where it is fixed (near 1.2 Hz) and drifts by one cycle across the band where the basin makes the dispersion steep (2.7–4.5 Hz). The 3-D reference does not remove this; it is the open problem of this test.
 
 ## What this example does and does not show
 

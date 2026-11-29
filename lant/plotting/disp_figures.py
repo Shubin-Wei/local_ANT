@@ -69,7 +69,7 @@ def fj_reference(ref, med, vrange, out, dpi):
             zorder=8,
             label="Guide point" if len(p) == 1 else "Guide points",
         )
-    ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference")
+    ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference (median of the pairs)" if "pair_c" in ref else "Reference")
     ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
@@ -192,8 +192,26 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     title = "%s, %.2f km: symmetric component, %.3g-%.3g Hz" % (name.replace("_", " - "), dist, *band)
     ax.set_title(title, loc="left", fontsize=13)
     panels = (
-        (cimg, "c", "sigma", ok[q], ref["c"], "Phase velocity (km/s)", (-1, 1), style.POLAR),
-        (gimg, "u", "u_sigma", ok_u[q], ref["u"], "Group velocity (km/s)", (0, 1), style.ENERGY),
+        (
+            cimg,
+            "c",
+            "sigma",
+            ok[q],
+            ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0],
+            "Phase velocity (km/s)",
+            (-1, 1),
+            style.POLAR,
+        ),
+        (
+            gimg,
+            "u",
+            "u_sigma",
+            ok_u[q],
+            ref.get("pair_u", ref["u"][None])[q if "pair_u" in ref else 0],
+            "Group velocity (km/s)",
+            (0, 1),
+            style.ENERGY,
+        ),
     )
     for k, (img, key, sigma, good, r, label, lim, cmap) in enumerate(panels):
         ax = fig.add_subplot(gs[1, k])

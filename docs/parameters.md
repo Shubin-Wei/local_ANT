@@ -50,7 +50,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `fmin_hz`, `fmax_hz` | `null` | measurement band; `null`: the correlation band narrowed so the edge filters keep half gain inside it, f_c (1 ∓ √(ln 2/α)) |
 | `per_octave` | 12 | measurement frequencies per octave (convention) |
 | `reference` | `fj` | `fj` (F-J spectrum of the array), `model` (1-D Vs model), `file` (a curve) — methods §4 |
-| `reference_file` | `null` | `model`: `depth_km Vs_km/s`; `file`: `frequency_Hz c_km/s` |
+| `reference_file` | `null` | `model`: `depth_km Vs_km/s` (1-D), or lant inv's `vs_model.csv` (3-D: each pair gets the model's phase velocity averaged along its path, Levshin & Ritzwoller 2001); `file`: `frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
 | `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked instead of the largest value (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
 | `alpha` | 5 | width of the Gaussian filters, exp(−α((f′−f)/f)²) (FTAN). EGFAnalysisTimeFreq (Yao et al. 2006) takes α from the pair distance: 5 at 0 km, 8 at 100 km, 12 at 250 km, 20 at 500 km; 5 is its value for the paths of a dense array (up to a few tens of km) |

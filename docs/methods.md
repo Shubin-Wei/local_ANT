@@ -52,7 +52,7 @@ The reference curve does three things: it sets where the group arrival is looked
 | Source | What it is | Used by |
 |---|---|---|
 | `fj` | the F-J spectrum of this array | dense-array studies (Wang et al. 2019; Li et al. 2021) |
-| `model` | phase velocities of a 1-D Vs model (`depth_km Vs_km/s`) | Bensen et al. (2007), Lin et al. (2008): predictions of a model |
+| `model` | phase velocities of a 1-D Vs model (`depth_km Vs_km/s`); or of lant inv's 3-D model (`vs_model.csv`), averaged in slowness along each pair's straight path, one reference per pair | Bensen et al. (2007), Lin et al. (2008): predictions of a model; Levshin & Ritzwoller (2001): of a 3-D model along the path |
 | `file` | a curve `frequency_Hz c_km/s`, e.g. picked by hand from the F-J figure | the automatic mode of EGFAnalysisTimeFreq (Yao et al. 2006) |
 
 **F-J spectrum** (Wang, Wu & Chen 2019):

@@ -71,13 +71,15 @@ Check, in this order:
 
    then run `lant disp` again (red crosses: the guide points). The purple diamonds are the median of the measured phase velocities: they should lie on or near the reference. The [synthetic example](../examples/synthetic/README.md) shows a first higher mode that is stronger than the fundamental over a band of frequencies, and the ridge followed from one guide point.
 
-   Where the ridge fades out (often at the high-frequency end) the picks scatter, and the smoothed reference can rise with frequency; its group velocity, around which the group arrival is searched, is then wrong, and the measured velocities with it. lant says so in the log ("WARNING: the reference phase velocity rises with frequency at ..."). Limit `disp.fj_band_hz` to the clear ridge. To measure beyond it, do as Bensen et al. (2007) and Lin et al. (2008): run `lant inv` on the measurements of the clear band and give its 1-D model as the reference of a second `lant disp`:
+   Where the ridge fades out (often at the high-frequency end) the picks scatter, and the smoothed reference can rise with frequency; its group velocity, around which the group arrival is searched, is then wrong, and the measured velocities with it. lant says so in the log ("WARNING: the reference phase velocity rises with frequency at ..."). Limit `disp.fj_band_hz` to the clear ridge. To measure beyond it, do as Bensen et al. (2007) and Lin et al. (2008): run `lant inv` on the measurements of the clear band and give its model as the reference of a second `lant disp`:
 
    ```yaml
    disp:
      reference: model
-     reference_file: OUTPUT/4_inv/start_model.csv   # copy it first: lant inv rewrites 4_inv
+     reference_file: OUTPUT/4_inv/vs_model.csv   # copy it first: lant inv rewrites 4_inv
    ```
+
+   With the 3-D model (`vs_model.csv`) every pair gets its own reference, the model's phase velocity averaged along the line between its stations (Levshin & Ritzwoller 2001); with the 1-D starting model (`start_model.csv`) all pairs share one. Where the pairs differ by more than about 10 % (basins, faults), a reference centred on the average rejects the pairs that differ most, and the accepted ones are biased towards the average: in the [synthetic example](../examples/synthetic/README.md) (part C) the 3-D reference keeps more of the slow pairs.
 
    On a line array the F-J spectrum is often unclear (few pairs, unevenly spread distances). Then use a 1-D model or a curve from a nearby areal array or from the literature (`disp.reference: model` or `file`).
 2. **`median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.

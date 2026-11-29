@@ -23,6 +23,7 @@
 - 反演中柱子的频散：DSurfTomo 的步长在某个周期找不到根时，改用小 10 倍、100 倍的步长重算（速度随深度陡增时求根会跨过基阶，反演因此停下）。
 - `examples/example.yaml`（原 `example.yaml`）。
 - `lant disp` 在 F-J 参考相速度随频率上升超过 F-J 图一个速度步长的频段给出警告（这时它的群速度高于相速度，而群到时是在参考群速度附近找的）：F-J 脊变模糊时，平滑跟着散乱的拾取值走。模型参考的 `disp.reference_file` 可以直接用 lant inv 的 `start_model.csv`（第二次 `lant disp` 用第一次的一维模型作参考，Bensen et al. 2007）。
+- `disp.reference: model` 也接受 lant inv 的 `vs_model.csv`：每个台对有自己的参考，即三维模型沿其路径平均的相速度（Levshin & Ritzwoller 2001）。在有横向变化的合成台阵（示例 C 部分）上，它保留了更多与平均值相差大的台对。
 - `lant inv`：台对数不够平均曲线要求（max(5, min(50, 台对数/4))）的周期也不进三维反演；`summary.txt` 记每次迭代的中位用时和 LSMR 迭代次数。
 - 某列模型中有 Vs 随深度减小时，频散求根的步长从 0.005 km/s 改为 0.0005 km/s。原步长下可能跳到高阶模式或找不到根（三维反演因此停下）。
 - 台对的数据全部来自一个子叠加时，`lant disp` 不再出错停下。

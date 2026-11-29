@@ -5,6 +5,10 @@ python compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]   part A: measured 
 python compare.py model OUT B_DIR [z1,z2,..]                    part B: true and recovered Vs perturbation in depth
                                                                 slices (OUT_slices.png) and sections
                                                                 (OUT_sections_true.png, OUT_sections_lant.png)
+python compare.py pairs OUT.png C_DIR LABEL=OUTPUT [LABEL=OUTPUT ...]
+                                                                part C: every accepted phase velocity against the
+                                                                true path average of its pair, and which pairs are
+                                                                accepted, for lant runs with different references
 """
 
 import os
@@ -162,9 +166,80 @@ def model(out, bdir, depths=(0.05, 0.15, 0.3, 0.45)):
         )
 
 
+def pair_errors(cdir, output):
+    """-> freqs, per frequency (n accepted, median, 16 and 84 % of 100 (c / c_true - 1)) and the selection bias
+    100 (median c_true of the accepted pairs / median c_true of all pairs at least 2 true wavelengths long - 1)."""
+    t = np.genfromtxt(os.path.join(cdir, "pairs_true.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8")
+    nf = int(np.sum((t["sta1"] == t["sta1"][0]) & (t["sta2"] == t["sta2"][0])))
+    truth = {(t["sta1"][k], t["sta2"][k]): k for k in range(0, len(t), nf)}
+    d = np.genfromtxt(
+        os.path.join(output, "3_disp", "dispersion.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8"
+    )
+    freqs = np.unique(d["frequency_hz"])
+    ff = t["frequency_hz"][:nf]
+    true_c = {key: np.interp(freqs, ff, t["c_kms"][k : k + nf]) for key, k in truth.items()}
+    dist = {key: t["dist_km"][k] for key, k in truth.items()}
+    rows = []
+    for i, f in enumerate(freqs):
+        m = (d["frequency_hz"] == f) & np.isfinite(d["c_kms"])
+        keys = list(zip(d["sta1"][m], d["sta2"][m]))
+        if len(keys) < 20:
+            rows.append((len(keys), np.nan, np.nan, np.nan, np.nan))
+            continue
+        ct = np.array([true_c[k][i] for k in keys])
+        err = 100 * (d["c_kms"][m] / ct - 1)
+        pop = [v[i] for k, v in true_c.items() if dist[k] >= 2 * v[i] / f]
+        rows.append(
+            (len(keys), np.median(err), *np.percentile(err, [16, 84]), 100 * (np.median(ct) / np.median(pop) - 1))
+        )
+    return freqs, np.array(rows)
+
+
+def pairs(out, cdir, runs):
+    """Part C figure: per-pair error (median: line; 16 and 84 %: dashed) and selection bias against frequency, one
+    colour per run."""
+    from lant.plotting import style
+    from lant.plotting.style import plt
+
+    style.apply()
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(7.5, 7.0), sharex=True, gridspec_kw=dict(hspace=0.08))
+    colours = ["k", style.BLUE, style.RED, "#ff7f0e"]
+    for n, run in enumerate(runs):
+        label, output = run.split("=", 1)
+        freqs, r = pair_errors(cdir, output)
+        col = colours[n % len(colours)]
+        for j in (2, 3):  # 16 and 84 %
+            ax.plot(freqs, r[:, j], "--", lw=0.9, color=col)
+        ax.plot(freqs, r[:, 1], "o-", ms=3, lw=1.2, color=col, label=label)
+        bx.plot(freqs, r[:, 4], "o-", ms=3, lw=1.2, color=col, label=label)
+        print(
+            "%s: %d accepted; per-pair error median within %.2f %% (16-84 %%: %.1f to %.1f %%); selection bias %.2f to "
+            "%.2f %%"
+            % (
+                label,
+                np.nansum(r[:, 0]),
+                np.nanmax(np.abs(r[:, 1])),
+                np.nanmin(r[:, 2]),
+                np.nanmax(r[:, 3]),
+                np.nanmin(r[:, 4]),
+                np.nanmax(r[:, 4]),
+            )
+        )
+    for a in (ax, bx):
+        a.axhline(0, color="0.3", lw=0.8)
+        style.log_axis(a.xaxis)
+    ax.set_ylabel("c / c_true - 1, each pair (%)")
+    bx.set_ylabel("Selection bias (%)")
+    bx.set_xlabel("Frequency (Hz)")
+    ax.legend(loc="upper left", fontsize=10)
+    style.save(fig, os.path.splitext(out)[0])
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "dispersion":
         dispersion(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1] == "pairs":
+        pairs(sys.argv[2], sys.argv[3], sys.argv[4:])
     else:
         model(
             sys.argv[2], sys.argv[3], *([tuple(float(v) for v in sys.argv[4].split(","))] if len(sys.argv) > 4 else [])

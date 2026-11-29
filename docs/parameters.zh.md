@@ -50,7 +50,7 @@
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带；`null`：互相关频带向内收，使端点滤波器的半增益点在带内，f_c (1 ∓ √(ln 2/α)) |
 | `per_octave` | 12 | 每倍频程的测量频率数（约定） |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维 Vs 模型）、`file`（一条曲线），见方法第 4 节 |
-| `reference_file` | `null` | `model`：`depth_km Vs_km/s`；`file`：`frequency_Hz c_km/s` |
+| `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv`（三维：每个台对取模型沿其路径平均的相速度，Levshin & Ritzwoller 2001）；`file`：`frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
 | `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
 | `alpha` | 5 | 高斯滤波器宽度，exp(−α((f′−f)/f)²)（FTAN）。EGFAnalysisTimeFreq（Yao et al. 2006）按台距取 α：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20；5 是它对密集台阵路径（几十千米以内）的取值 |

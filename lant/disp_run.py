@@ -85,7 +85,7 @@ def run(cfg):
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
-        ref = reference.build(cfg, ccf, dist, fs, freqs, step.say)
+        ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores)
         del ccf
         reference.write_csv(step.path("reference.csv"), ref)
         with h5py.File(step.path("fj.h5"), "w") as h:
@@ -118,11 +118,13 @@ def run(cfg):
             )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
-        m = D.measure_all(stack, day_files, freqs, ref["c"], ref["u"], p, n_cores, step.say)
+        m = D.measure_all(
+            stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, n_cores, step.say
+        )
         with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") else v.astype(np.float32)
-            h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref["c"], ref["u"]
+            h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
             h["sta1"], h["sta2"], h["dist_km"] = np.array(sta1, "S"), np.array(sta2, "S"), dist_all
             h.attrs.update({k: ("none" if v is None else v) for k, v in p.items()})
             h.attrs["reasons"] = str(D.REASONS)

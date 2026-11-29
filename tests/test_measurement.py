@@ -278,3 +278,31 @@ def test_rise_below_the_resolution_is_not_reported():
     c[5:8] = c[4] + np.array([0.003, 0.005, 0.003])  # a rise of half a velocity step of 0.01 km/s
     u = reference.group_velocity(f, c)
     assert reference.rising(f, c, u) and not reference.rising(f, c, u, resolved=0.01)
+
+
+def test_pair_references_of_a_3d_model(tmp_path):
+    """lant inv's vs_model.csv as reference: laterally uniform -> the 1-D phase velocity for every pair; two halves
+    of different Vs -> a pair inside one half gets that half's phase velocity."""
+    from lant.inversion.start_model import phase_velocity
+
+    lon, lat, dep = np.linspace(105.0, 105.04, 9), np.linspace(35.0, 35.04, 9), np.array([0.0, 0.2, 0.5, 1.0])
+    vs1 = np.array([1.0, 1.5, 2.0, 2.5])
+    freqs = log_freqs(1.0, 8.0, 4)
+    c1 = phase_velocity(dep, vs1, 1 / freqs)
+    c2 = phase_velocity(dep, 1.2 * vs1, 1 / freqs)
+    coords = dict(lon1=[105.005, 105.025], lat1=[35.01, 35.01], lon2=[105.015, 105.035], lat2=[35.03, 35.03])
+    for name, scale in (("uniform", lambda x: 1.0), ("halves", lambda x: 1.0 if x < 105.02 else 1.2)):
+        p = tmp_path / ("%s.csv" % name)
+        with open(p, "w") as fh:
+            fh.write("lon,lat,depth_km,vs_kms,dvs_percent,dws\n")
+            for x in lon:
+                for y in lat:
+                    for z, v in zip(dep, vs1):
+                        fh.write("%.4f,%.4f,%.3f,%.5f,0,1\n" % (x, y, z, v * scale(x)))
+        assert reference.is_3d(str(p))
+        c, u = reference.pair_curves(str(p), coords, freqs)
+        if name == "uniform":
+            assert np.allclose(c, c1[None, :], rtol=1e-5)
+        else:
+            assert np.allclose(c[0], c1, rtol=1e-5) and np.allclose(c[1], c2, rtol=1e-5)
+        assert np.all(u < c)

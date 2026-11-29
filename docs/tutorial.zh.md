@@ -76,8 +76,10 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
    ```yaml
    disp:
      reference: model
-     reference_file: OUTPUT/4_inv/start_model.csv   # 先复制出来：lant inv 会重写 4_inv
+     reference_file: OUTPUT/4_inv/vs_model.csv   # 先复制出来：lant inv 会重写 4_inv
    ```
+
+   用三维模型（`vs_model.csv`）时，每个台对有自己的参考，即模型沿两台连线平均的相速度（Levshin & Ritzwoller 2001）；用一维起始模型（`start_model.csv`）时所有台对共用一条。台对之间相差超过约 10 %（盆地、断裂）时，以平均值为中心的参考会剔掉相差最多的台对，被接受的台对偏向平均值：[合成数据示例](../examples/synthetic/README.zh.md)的 C 部分中，三维参考保留了更多的慢台对。
 
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。

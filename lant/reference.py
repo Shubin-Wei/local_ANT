@@ -10,6 +10,10 @@ sources, the common ones in the literature:
          (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
+         or a 3-D model, lant inv's 4_inv/vs_model.csv: each pair gets its own reference, the phase slowness of the
+         model averaged along the straight line between its stations (predictions of a 3-D model along the path,
+         Levshin & Ritzwoller 2001), so that pairs far from the average velocity are measured as reliably as the
+         others;
   file   a curve (disp.reference_file: frequency_Hz phase_velocity_km/s), e.g. picked by hand from the F-J figure:
          interpolated in ln f between its points, not extrapolated.
 The F-J spectrum is always computed and drawn, so that any reference can be checked against the array's own
@@ -79,8 +83,62 @@ def scan_velocities(vrange):
     return np.arange(lo, hi + dc / 2, dc)
 
 
-def build(cfg, ccf, dist, fs, freqs, log=print):
-    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source)."""
+def is_3d(path):
+    """True for lant inv's vs_model.csv (header lon,lat,depth_km,vs_kms,...)."""
+    with open(path) as fh:
+        head = fh.readline().replace(" ", "").lower()
+    return head.startswith("lon,lat,depth")
+
+
+def _column_phase(args):
+    from .inversion.start_model import phase_velocity
+
+    z, vs, freqs = args
+    c = np.concatenate([phase_velocity(z, vs, 1.0 / freqs[i : i + 60]) for i in range(0, len(freqs), 60)])
+    c[c <= 0] = np.nan
+    return c
+
+
+def pair_curves(path, coords, freqs, n_cores=1):
+    """Each pair's reference from a 3-D model (lant inv's vs_model.csv): phase velocity maps of the columns
+    (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
+    from multiprocessing import Pool
+
+    a = np.loadtxt(path, delimiter=",", skiprows=1, ndmin=2)
+    lon, lat, dep = (np.unique(a[:, k]) for k in range(3))
+    o = np.lexsort((a[:, 2], a[:, 1], a[:, 0]))
+    V = a[o, 3].reshape(len(lon), len(lat), len(dep))
+    cols, inv = np.unique(V.reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
+    jobs = [(dep, col, freqs) for col in cols]
+    if n_cores > 1:
+        with Pool(n_cores) as pool:
+            c = np.array(pool.map(_column_phase, jobs, chunksize=16))
+    else:
+        c = np.array([_column_phase(j) for j in jobs])
+    S = (1.0 / c)[np.asarray(inv).ravel()].reshape(len(lon), len(lat), len(freqs))
+    lo1, la1, lo2, la2 = (np.asarray(coords[k], float) for k in ("lon1", "lat1", "lon2", "lat2"))
+    step = 0.5 * min(lon[1] - lon[0], lat[1] - lat[0])
+    cp = np.full((len(lo1), len(freqs)), np.nan)
+    for q in range(len(lo1)):
+        m = int(np.hypot(lo2[q] - lo1[q], la2[q] - la1[q]) / step) + 2
+        s = (np.arange(m) + 0.5) / m
+        x = np.interp(lo1[q] + s * (lo2[q] - lo1[q]), lon, np.arange(len(lon)))
+        y = np.interp(la1[q] + s * (la2[q] - la1[q]), lat, np.arange(len(lat)))
+        i, j = np.minimum(x.astype(int), len(lon) - 2), np.minimum(y.astype(int), len(lat) - 2)
+        fx, fy = (x - i)[:, None], (y - j)[:, None]
+        sl = (
+            (1 - fx) * (1 - fy) * S[i, j]
+            + fx * (1 - fy) * S[i + 1, j]
+            + (1 - fx) * fy * S[i, j + 1]
+            + fx * fy * S[i + 1, j + 1]
+        )
+        cp[q] = 1.0 / sl.mean(axis=0)
+    return cp, np.array([group_velocity(freqs, row) for row in cp])
+
+
+def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1):
+    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source); with a 3-D model also pair_c, pair_u [pairs of the
+    stack, nf] (c, u: their medians over the pairs)."""
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
     log(
@@ -100,6 +158,11 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
         else:
             how = "F-J maxima"
         source = how + (" in %g-%g Hz" % tuple(band) if band else "")
+    elif d["reference"] == "model" and is_3d(d["reference_file"]):
+        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores)
+        with np.errstate(all="ignore"):
+            c = np.nanmedian(pair_c, axis=0)
+        source = "3-D model %s, along each pair's path" % os.path.basename(d["reference_file"])
     elif d["reference"] == "model":
         c = from_model(d["reference_file"], freqs)
         source = "1-D model %s" % os.path.basename(d["reference_file"])
@@ -108,7 +171,7 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
         source = "curve %s" % os.path.basename(d["reference_file"])
     if np.isfinite(c).sum() < 2:
         raise RuntimeError("the reference curve (%s) covers fewer than 2 measurement frequencies" % source)
-    return dict(
+    out = dict(
         freqs=freqs,
         c=c,
         u=group_velocity(freqs, c),
@@ -118,6 +181,9 @@ def build(cfg, ccf, dist, fs, freqs, log=print):
         fj_points=points if d["reference"] == "fj" else None,
         source=source,
     )
+    if d["reference"] == "model" and is_3d(d["reference_file"]):
+        out.update(pair_c=pair_c, pair_u=pair_u)
+    return out
 
 
 def write_csv(path, ref):

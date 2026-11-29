@@ -306,7 +306,8 @@ def _chunk(idx):
         pos, neg = branches(x[q : q + 1], fs, maxlag)
         sym = 0.5 * (pos + neg)[0]
         sets = delete_one_stacks(total[q], cnt[q], subs[:, q], wts[:, q], fs, maxlag, sym.size)
-        res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], G["c_ref"], G["u_ref"], G["p"]))
+        cr, ur = (r[idx[q]] if r.ndim == 2 else r for r in (G["c_ref"], G["u_ref"]))  # one per pair: 3-D model
+        res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"]))
     return idx, res
 
 

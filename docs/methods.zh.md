@@ -52,7 +52,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 | 来源 | 内容 | 文献用法 |
 |---|---|---|
 | `fj` | 本台阵的 F-J 谱 | 密集台阵研究（Wang et al. 2019；Li et al. 2021） |
-| `model` | 一维 Vs 模型（`depth_km Vs_km/s`）的理论相速度 | Bensen et al.（2007）、Lin et al.（2008）用模型预测值 |
+| `model` | 一维 Vs 模型（`depth_km Vs_km/s`）的理论相速度；或 lant inv 的三维模型（`vs_model.csv`）沿每个台对直线路径按慢度平均，每个台对一条参考 | Bensen et al.（2007）、Lin et al.（2008）用模型预测值；Levshin & Ritzwoller（2001）用三维模型沿路径的预测 |
 | `file` | 一条曲线 `frequency_Hz c_km/s`，例如在 F-J 图上人工拾取 | EGFAnalysisTimeFreq 自动模式（Yao et al. 2006）要求的参考文件 |
 
 **F-J 谱**（Wang, Wu & Chen 2019）：
