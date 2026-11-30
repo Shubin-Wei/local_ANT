@@ -17,7 +17,7 @@ C_TRUE = lambda f: 2.2 + 0.9 / (1 + (np.asarray(f) / 2.0) ** 1.5)  # km/s, norma
 FS, MAXLAG = 50.0, 14.0
 
 
-def j0_correlations(dist, band=(0.4, 16.0)):
+def j0_correlations(dist, band=(0.4, 16.0), c=C_TRUE):
     L = int(MAXLAG * FS)
     nfft = 2 * L
     f = np.fft.rfftfreq(nfft, 1 / FS)
@@ -28,7 +28,7 @@ def j0_correlations(dist, band=(0.4, 16.0)):
     out = np.zeros((len(dist), 2 * L + 1))
     for q, d in enumerate(dist):
         S = np.zeros(len(f))
-        S[m] = j0(2 * np.pi * f[m] * d / C_TRUE(f[m])) * tap
+        S[m] = j0(2 * np.pi * f[m] * d / c(f[m])) * tap
         x = np.fft.irfft(S, nfft)
         out[q] = np.r_[x[-L:], x[: L + 1]]
     return out / np.abs(out).max(axis=1, keepdims=True)
@@ -116,6 +116,22 @@ def test_phase_velocity_of_exact_correlations():
     assert abs(np.median(err[ok])) < 0.003
     assert np.percentile(np.abs(err[far]), 95) < 0.004
     assert np.percentile(np.abs(err[mid]), 95) < 0.015
+
+
+def test_phase_through_steep_dispersion_stays_on_its_cycle():
+    """c falling from 1.9 to 1.2 km/s between 3 and 5 Hz (a low-velocity layer over a fast one): the group time of
+    the envelope maximum at the filter centre is off by up to a period there; the phase-matched filter and the
+    tracking take the group times at the instantaneous frequencies, so no pair slips by a cycle (with those at the
+    filter centres 15 of the 40 pairs do, up to 14 % in c)."""
+    steep = lambda f: 0.7 + 1.95 / (1 + (np.asarray(f) / 3.5) ** 3)
+    dist = np.linspace(1.5, 11.0, 40)
+    freqs = log_freqs(1.0, 12.0, 12)
+    res = measure(dist, j0_correlations(dist, c=steep), freqs, steep(freqs), settings())
+    c = np.array([r["c"] for r in res])
+    ok = np.array([D.accepted(r["reason"], r["c"]) for r in res])
+    err = c / steep(freqs)[None, :] - 1
+    assert ok.sum() > 0.4 * ok.size
+    assert np.abs(err[ok]).max() < 0.05
 
 
 def test_a_wrong_reference_within_the_assumed_error_gives_the_same_cycle():

@@ -15,6 +15,9 @@ For each pair of the stack, at the measurement frequencies f (disp.per_octave pe
      Psi(w) = integral of t_g dw, which takes the dispersion out of the arrival, and the Gaussian-weighted sum
      around f gives its phase Phi(f); the phase travel time t_p = -(Phi - pi/4) / (2 pi f) + N / f, where pi/4 is
      the far-field phase of the 2-D Green's function in the correlation (Lin et al. 2008) and N the cycle count;
+     t_g here and in step 5 is the group-time curve of step 3, at the instantaneous frequencies, as AFTAN builds
+     the filter from the measured group-velocity curve (the envelope maxima at the filter centres are off by up to
+     a period where the dispersion is steep, and turn the phase by up to half a cycle there);
   5. cycle count: at the lowest frequency of each run of usable frequencies, the N that brings dist / t_p closest to
      the reference; this is unambiguous when the reference is within half a branch spacing, i.e. when the path is
      at most 1 / (2 e) wavelengths long for a reference error e (disp.reference_error); then N is followed to the
@@ -185,7 +188,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         if out["snr"][k] < p["snr_min"]:
             out["reason"][k] |= R["snr"]
     usable = out["reason"] == 0
-    _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable)
+    tgu = _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable)
     po = int(round(1.0 / np.log2(freqs[1] / freqs[0])))
     for k0, k1 in runs_of(usable):
         if k1 - k0 < p["min_points"]:
@@ -196,7 +199,10 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
             continue
         ffine = log_freqs(freqs[k0], freqs[k1 - 1], FINE * po)
         ffine = ffine[ffine <= freqs[k1 - 1] * (1 + 1e-9)]
-        tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1]), tg[k0:k1])
+        g = np.isfinite(tgu[k0:k1])  # the group times of step 3; at the run's ends nearest-value extension
+        tg_run = tgu[k0:k1] if g.sum() >= 2 else tg[k0:k1]
+        g = np.isfinite(tg_run)
+        tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1][g]), tg_run[g])
         tp0 = matched_phase(
             np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, p["alpha"]
         )
@@ -238,7 +244,7 @@ def empty_result(nf, reason=0):
 
 def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
     """Group velocity U and its quality control (step 3 and 7 for U), into out["u"], out["u_sigma"],
-    out["reason_u"]."""
+    out["reason_u"] -> the group times at freqs (from the instantaneous frequencies; NaN where not covered)."""
     R = REASONS
     reason = out["reason"].copy()  # the reasons common to c and U so far
     tgc = np.where(usable, tg, np.nan)
@@ -266,6 +272,7 @@ def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
         reason[bad] |= R["jackknife"]
     _one_run(covered & (reason == 0), out["snr"], p["min_points"], reason)
     out["reason_u"] = reason
+    return tgu
 
 
 def accepted(reason, c):
