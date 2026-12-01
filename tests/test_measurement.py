@@ -322,3 +322,26 @@ def test_pair_references_of_a_3d_model(tmp_path):
         else:
             assert np.allclose(c[0], c1, rtol=1e-5) and np.allclose(c[1], c2, rtol=1e-5)
         assert np.all(u < c)
+
+
+def test_run_against_the_previous_dispersion_table(tmp_path):
+    """A value moved by one cycle (r / c changed by a period) counts as moved, one changed by 1 % not; values only
+    in one of the two runs are new or no longer accepted."""
+    from lant import disp_run
+
+    freqs = np.array([2.0, 4.0])
+    dist = np.array([3.0, 5.0])
+    sta1, sta2 = ["A", "A"], ["B", "C"]
+    coords = {k: np.zeros(2) for k in ("lon1", "lat1", "lon2", "lat2")}
+    c = np.array([[1.5, 1.2], [1.5, 1.2]])
+    m = {"c": c, "sigma": np.zeros((2, 2)), "u": np.full((2, 2), np.nan), "u_sigma": np.zeros((2, 2))}
+    m["snr"] = np.full((2, 2), 20.0)
+    ok = np.array([[True, True], [True, False]])
+    path = str(tmp_path / "dispersion.csv")
+    assert disp_run.against_previous(path, ok, c, freqs, sta1, sta2, dist) is None
+    disp_run.write_table(path, ok, ok & False, m, freqs, sta1, sta2, coords, dist)
+    c2 = c.copy()
+    c2[0, 0] = dist[0] / (dist[0] / c[0, 0] - 1 / freqs[0])  # one cycle earlier
+    c2[0, 1] *= 1.01
+    ok2 = np.array([[True, True], [False, True]])
+    assert disp_run.against_previous(path, ok2, c2, freqs, sta1, sta2, dist) == (2, 1, 1, 1)

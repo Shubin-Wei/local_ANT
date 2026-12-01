@@ -71,7 +71,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
    然后重跑 `lant disp`（红色十字为给的点）。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[合成数据示例](../examples/synthetic/README.zh.md)中有一段频率上第一高阶模式比基阶强，示例从一个点出发沿基阶拾取。
 
-   脊变模糊的频段（常在高频端）拾取值散乱，平滑后的参考曲线可能随频率上升；群到时是在参考群速度附近找的，这时参考群速度错了，测出的速度也跟着错。lant 会在日志里提示（“WARNING: the reference phase velocity rises with frequency at ...”）。把 `disp.fj_band_hz` 限制在脊清楚的频段。要测到这个频段以外，按 Bensen et al. (2007)、Lin et al. (2008) 的做法：用清楚频段的测量跑一次 `lant inv`，把它的一维模型作为第二次 `lant disp` 的参考：
+   脊变模糊的频段（常在高频端）拾取值散乱，平滑后的参考曲线可能随频率上升；群到时是在参考群速度附近找的，这时参考群速度错了，测出的速度也跟着错。lant 会在日志里提示（“WARNING: the reference phase velocity rises with frequency at ...”）。把 `disp.fj_band_hz` 限制在脊清楚的频段。要测到这个频段以外，按 Bensen et al. (2007)、Lin et al. (2008) 的做法：用清楚频段的测量跑一次 `lant inv`，把它的模型作为第二次 `lant disp` 的参考：
 
    ```yaml
    disp:
@@ -80,6 +80,8 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
    ```
 
    用三维模型（`vs_model.csv`）时，每个台对有自己的参考，即模型沿两台连线平均的相速度（Levshin & Ritzwoller 2001）；用一维起始模型（`start_model.csv`）时所有台对共用一条。台对之间相差超过约 10 %（盆地、断裂）时，以平均值为中心的参考会剔掉相差最多的台对，被接受的台对偏向平均值：[合成数据示例](../examples/synthetic/README.zh.md)的 C 部分中，三维参考保留了更多的慢台对。
+
+   用三维参考时，反复跑 `lant inv` 和 `lant disp`（每次用新的 `vs_model.csv`），直到测量值稳定：`lant disp` 会把它的相速度与它要替换的 `dispersion.csv` 比较，报告有多少变了半周以上（“against the previous dispersion.csv: ...”）。合成数据示例的 C 部分，第二、三、四遍分别有 1.5 %、1.0 %、0.13 % 变了半周以上；第四遍后没有被接受的台对差一周（第二遍后单个频率上还有 7 %）。
 
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。

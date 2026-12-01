@@ -8,6 +8,7 @@ Results in OUTPUT/3_disp:
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `lant inv`
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
+The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
 """
 
 import glob
@@ -131,6 +132,7 @@ def run(cfg):
         os.replace(step.path("measurements.h5.tmp"), step.path("measurements.h5"))
         ok = D.accepted(m["reason"], m["c"])
         ok_u = D.accepted(m["reason_u"], m["u"])
+        change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
         med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)
         counts = D.reason_counts(m["reason"][cnt > 0])
@@ -146,9 +148,44 @@ def run(cfg):
         step.number("rejections of U by reason", counts_u)
         if med is not None:
             step.number("median of (median c / reference - 1), %", round(med, 2))
+        if change is not None:
+            both, moved, new, gone = change
+            step.say(
+                "against the previous dispersion.csv: %d phase velocities in both, %d (%.2f %%) moved by more than half"
+                " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
+            )
+            step.number("phase velocities moved by more than half a cycle since the previous run", moved)
         from .plotting import disp_figures
 
         disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
+
+
+def against_previous(path, ok, c, freqs, sta1, sta2, dist):
+    """The accepted phase velocities against those of the dispersion.csv a previous run left in path -> (in both,
+    moved by more than half a cycle, new, no longer accepted), or None without one.  Half a cycle: the phase travel
+    time r / c changed by more than half a period, |r / c - r / c_prev| f > 1/2; when the reference is the 3-D model
+    of the previous pass, the passes are repeated until few values move."""
+    if not os.path.exists(path):
+        return None
+    try:
+        prev = np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8", usecols=(0, 1, 7, 9))
+    except (ValueError, IndexError):
+        return None
+    prev = np.atleast_1d(prev)
+    old = {
+        (a, b, round(float(f), 4)): float(v)
+        for a, b, f, v in zip(prev["sta1"], prev["sta2"], prev["frequency_hz"], prev["c_kms"])
+        if np.isfinite(v)
+    }
+    both = moved = new = 0
+    for q, k in zip(*np.where(ok)):
+        v = old.pop((sta1[q], sta2[q], round(float(freqs[k]), 4)), None)
+        if v is None:
+            new += 1
+            continue
+        both += 1
+        moved += abs(dist[q] / c[q, k] - dist[q] / v) * freqs[k] > 0.5
+    return both, int(moved), new, len(old)
 
 
 def _reasons(counts):
