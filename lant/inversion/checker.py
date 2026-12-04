@@ -50,7 +50,7 @@ def noise_file(cfg, src, dst):
 def run(cfg, size, flip=None):
     from .. import config as C
 
-    C.check_inv(cfg)
+    C.check_checker(cfg, size, flip)
     src = os.path.join(cfg["output_dir"], INV_DIR, PROJECT)
     need(os.path.join(src, "DSurfTomo.inMeasure.dat"), "inv")
     with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:

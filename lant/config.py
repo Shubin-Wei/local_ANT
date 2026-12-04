@@ -173,8 +173,37 @@ def check_disp(cfg):
 def check_inv(cfg):
     require(cfg, "output_dir")
     _check_array(cfg)
-    if cfg["inv"]["data"] not in ("phase", "group", "both"):
+    v = cfg["inv"]
+    if v["data"] not in ("phase", "group", "both"):
         raise ConfigError("inv.data must be phase, group or both")
+    if int(v["iterations"]) < 1:
+        raise ConfigError("inv.iterations must be at least 1")
+    if float(v["weight"]) < 0 or float(v["damping"]) < 0:
+        raise ConfigError("inv.weight and inv.damping must be >= 0 (0: no smoothing / no damping)")
+    if float(v["outlier_mad"]) <= 0:
+        raise ConfigError("inv.outlier_mad must be positive")
+    if v["grid_km"] is not None and float(v["grid_km"]) <= 0:
+        raise ConfigError("inv.grid_km must be positive (or null: from the wavelengths)")
+    z = v["depths_km"]
+    if z is not None and not (len(z) >= 2 and float(z[0]) == 0 and all(b > a for a, b in zip(z[:-1], z[1:]))):
+        raise ConfigError("inv.depths_km must start at 0 and increase (or null: from the wavelengths)")
+    lo, hi = v["vs_min_kms"], v["vs_max_kms"]
+    if (lo is not None and float(lo) <= 0) or (lo is not None and hi is not None and float(hi) <= float(lo)):
+        raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
+
+
+def check_checker(cfg, size, flip=None):
+    """The resolution test: the inversion's settings, the cell size, the pattern's amplitude and noise."""
+    check_inv(cfg)
+    if not size > 0:
+        raise ConfigError("lant checker --size must be a positive cell size in km")
+    if flip is not None and not flip > 0:
+        raise ConfigError("lant checker --flip-depth must be a positive depth in km")
+    k = cfg["checker"]
+    if not 0 < float(k["amplitude"]) < 1:
+        raise ConfigError("checker.amplitude must be a fraction of the starting model in (0, 1), e.g. 0.1")
+    if k["noise"] != "auto" and float(k["noise"]) < 0:
+        raise ConfigError("checker.noise must be auto or a standard deviation in s (>= 0)")
 
 
 def snapshot(cfg, sections):

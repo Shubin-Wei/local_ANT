@@ -119,6 +119,15 @@ def test_configuration_rules(tmp_path):
     with pytest.raises(config.ConfigError, match="data.array"):
         config.check_inv(cfg)
     cfg["data"]["array"] = "areal"
+    for key, bad in (("iterations", 0), ("weight", -1), ("grid_km", 0), ("depths_km", [0.1, 0.2]), ("vs_min_kms", 0)):
+        good = cfg["inv"][key]
+        cfg["inv"][key] = bad
+        with pytest.raises(config.ConfigError, match="inv.%s" % key):
+            config.check_inv(cfg)
+        cfg["inv"][key] = good
+    with pytest.raises(config.ConfigError, match="--size"):
+        config.check_checker(cfg, 0)
+    config.check_checker(cfg, 0.5, 0.2)
     cfg["data"]["response"] = "resp.xml"
     cfg["cc"].update(fmin_hz=0.5, maxlag_s=20, segment_s=60)
     with pytest.raises(config.ConfigError, match="0.4 x clean.fs_hz"):
