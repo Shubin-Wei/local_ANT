@@ -175,7 +175,7 @@ def against_previous(path, ok, c, freqs, sta1, sta2, dist):
         old = {
             (r["sta1"], r["sta2"], round(float(r["frequency_hz"]), 4)): float(r["c_kms"])
             for r in csv.DictReader(fh)
-            if np.isfinite(float(r["c_kms"]))
+            if r["c_kms"]  # empty: a row with only an accepted group velocity
         }
     both = moved = new = 0
     for q, k in zip(*np.where(ok)):

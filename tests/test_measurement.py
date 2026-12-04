@@ -379,7 +379,8 @@ def test_run_against_the_previous_dispersion_table(tmp_path):
     ok = np.array([[True, True], [True, False]])
     path = str(tmp_path / "dispersion.csv")
     assert disp_run.against_previous(path, ok, c, freqs, sta1, sta2, dist) is None
-    disp_run.write_table(path, ok, ok & False, m, freqs, sta1, sta2, coords, dist)
+    m["u"][1, 1] = 0.9  # a row with a group velocity only: c_kms empty
+    disp_run.write_table(path, ok, np.array([[False, False], [False, True]]), m, freqs, sta1, sta2, coords, dist)
     c2 = c.copy()
     c2[0, 0] = dist[0] / (dist[0] / c[0, 0] - 1 / freqs[0])  # one cycle earlier
     c2[0, 1] *= 1.01
