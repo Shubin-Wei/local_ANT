@@ -30,6 +30,7 @@ import os
 
 import h5py
 import numpy as np
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 from scipy.signal import butter, sosfiltfilt
 
 from ..geo import nearest_neighbour_km, nice_number
@@ -198,18 +199,19 @@ def section(a, edges, dm, t, band, vel, out, dpi):
         color="k",
         bbox=dict(fc="white", ec="none", alpha=0.8, pad=2),
     )
-    for i, (v, col) in enumerate(zip(vel, (style.FAST, style.SLOW))):
-        a2.text(
-            0.985,
-            0.03 + 0.05 * (1 - i),
-            "%g km/s" % v,
-            transform=a2.transAxes,
-            ha="right",
-            va="bottom",
-            fontsize=14,
-            color=col,
-            bbox=dict(fc="white", ec="none", alpha=0.8, pad=2),  # over the traces, as the band label
-        )
+    lines = [plt.Line2D([], [], ls="--", c=col, lw=1.6) for col in (style.FAST, style.SLOW)]
+    a1.legend(  # above the image, clear of the traces
+        lines,
+        ["%g km/s" % v for v in vel],
+        loc="lower right",
+        bbox_to_anchor=(1.0, 1.0),
+        ncol=2,
+        fontsize=13,
+        handlelength=2.2,
+        borderaxespad=0.2,
+    )
+    a2.xaxis.set_major_locator(MaxNLocator(nbins=8, steps=[1, 2, 5, 10]))
+    a2.xaxis.set_major_formatter(FuncFormatter(lambda x, _: ("%g" % x).replace("-", "\u2212")))
     a2.set_xlabel("Lag time (s)")
     style.save(fig, out, dpi)
 
