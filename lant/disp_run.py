@@ -2,6 +2,7 @@
 
 Results in OUTPUT/3_disp:
   reference.csv            the reference curve used, its group velocity and the F-J picks
+  reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
   fj.h5                    the F-J spectrum (frequencies, velocities, |I|)
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS)
@@ -16,6 +17,7 @@ import glob
 import json
 import math
 import os
+import shutil
 
 import h5py
 import numpy as np
@@ -91,6 +93,11 @@ def run(cfg):
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
+        for f in glob.glob(step.path("reference_input_*")):  # of an earlier run
+            os.remove(f)
+        if cfg["disp"]["reference"] != "fj":  # kept with the results: lant inv rewrites its vs_model.csv
+            src = cfg["disp"]["reference_file"]
+            shutil.copyfile(src, step.path("reference_input_" + os.path.basename(src)))
         ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores)
         del ccf
         reference.write_csv(step.path("reference.csv"), ref)

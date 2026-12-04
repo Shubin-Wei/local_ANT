@@ -82,12 +82,12 @@ Check, in this order:
    ```yaml
    disp:
      reference: model
-     reference_file: OUTPUT/4_inv/vs_model.csv   # copy it first: lant inv rewrites 4_inv
+     reference_file: OUTPUT/4_inv/vs_model.csv
    ```
 
    With the 3-D model (`vs_model.csv`) every pair gets its own reference, the model's phase velocity averaged along the line between its stations (Levshin & Ritzwoller 2001); with the 1-D starting model (`start_model.csv`) all pairs share one. Where the pairs differ by more than about 10 % (basins, faults), a reference centred on the average rejects the pairs that differ most, and the accepted ones are biased towards the average: in the [synthetic example](../examples/synthetic/README.md) (part C) the 3-D reference keeps more of the slow pairs.
 
-   With a 3-D reference, repeat `lant inv` and `lant disp` (each time with the new `vs_model.csv`) until the measurements settle: `lant disp` compares its phase velocities with those of the `dispersion.csv` it replaces and says how many moved by more than half a cycle ("against the previous dispersion.csv: ..."). In part C of the synthetic example 1.5 %, 1.0 % and 0.13 % moved in the second, third and fourth pass; after the fourth no accepted pair was a cycle off (after the second 7 % at one frequency).
+   With a 3-D reference, repeat `lant inv` and `lant disp` (the configuration stays as it is: each `lant disp` reads the `vs_model.csv` of the last `lant inv` and keeps a copy of it, `3_disp/reference_input_vs_model.csv`; copy `OUTPUT` to keep the results of a pass) until the measurements settle: `lant disp` compares its phase velocities with those of the `dispersion.csv` it replaces and says how many moved by more than half a cycle ("against the previous dispersion.csv: ..."). In part C of the synthetic example 1.5 %, 1.0 % and 0.13 % moved in the second, third and fourth pass; after the fourth no accepted pair was a cycle off (after the second 7 % at one frequency).
 
    On a line array the F-J spectrum is often unclear (few pairs, unevenly spread distances). Then use a 1-D model or a curve from a nearby areal array or from the literature (`disp.reference: model` or `file`).
 2. **`median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.
