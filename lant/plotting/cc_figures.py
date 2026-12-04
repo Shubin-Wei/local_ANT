@@ -45,12 +45,13 @@ PERIODS = 20  # lag shown: at most this many periods of a band's lowest frequenc
 
 def bands(fmin, fmax):
     """Frequency bands (low, high) of the correlation band cut at the periods on 1-2-5 inside it, those below SHORT_S
-    left out (the shortest periods in one band); pieces narrower than a factor 1.5 left out."""
+    left out (the shortest periods in one band); pieces narrower than a factor 1.5 left out; a band too narrow to be
+    cut is one band."""
     t0, t1 = 1 / fmax, 1 / fmin
     k0, k1 = math.floor(math.log10(t0)), math.ceil(math.log10(t1))
     p = [float("%.6g" % (s * 10.0**k)) for k in range(k0, k1 + 1) for s in STEPS]
     e = [t0] + sorted(v for v in p if t0 < v < t1 and v >= SHORT_S) + [t1]
-    pieces = [(a, b) for a, b in zip(e[:-1], e[1:]) if b / a >= 1.5]
+    pieces = [(a, b) for a, b in zip(e[:-1], e[1:]) if b / a >= 1.5] or [(t0, t1)]
     return [(float("%.6g" % (1 / b)), float("%.6g" % (1 / a))) for a, b in reversed(pieces)]
 
 
