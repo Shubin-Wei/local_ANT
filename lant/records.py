@@ -242,25 +242,18 @@ def load_responses(path):
     return inv
 
 
-def response_id(inv, row, t0):
-    """SEED id of the response of a record, exact NET.STA.LOC.CHA; None when the inventory has none."""
-    import obspy
-
-    sid = "%s.%s.%s.%s" % (row["network"], row["station"], row["location"], row["channel"])
-    try:
-        inv.get_response(sid, obspy.UTCDateTime(t0))
-        return sid
-    except Exception:
-        return None
-
-
-def remove_response(tr, inv, sid, band):
-    """Response of `sid` removed from a gap-free trace, to ground velocity, in place.  Pre-filter: cosine edges from
-    half the lower band edge to it and from the upper edge to 1.25 x it (flat inside the band, no water level)."""
+def remove_response(tr, inv, band):
+    """Response of the trace's NET.STA.LOC.CHA at its start time removed from a gap-free trace, to ground velocity,
+    in place (the start time, not the day's: a station's response epoch begins when it was installed).  Pre-filter:
+    cosine edges from half the lower band edge to it and from the upper edge to 1.25 x it (flat inside the band, no
+    water level)."""
     f2, f3 = band
     nyq = 0.5 * tr.stats.sampling_rate
     pf = [0.5 * f2, f2, min(f3, 0.8 * nyq), min(1.25 * f3, nyq)]
-    tr.stats.response = inv.get_response(sid, tr.stats.starttime)
+    try:
+        tr.stats.response = inv.get_response(tr.id, tr.stats.starttime)
+    except Exception as exc:
+        raise DataError("data.response has no response for %s at %s" % (tr.id, tr.stats.starttime)) from exc
     frac = min(0.05, (2.0 / pf[0]) / (tr.stats.npts * tr.stats.delta))
     tr.data = tr.data.astype(np.float64)
     tr.remove_response(output="VEL", pre_filt=pf, water_level=None, zero_mean=True, taper=True, taper_fraction=frac)
@@ -330,10 +323,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
                 p.data = np.asarray(p.data, np.float64)
                 p.interpolate(raw_fs, starttime=obspy.UTCDateTime(t0 + np.ceil(off) / raw_fs), method="lanczos", a=20)
             if inv is not None:
-                sid = response_id(inv, rows[0], t0)
-                if sid is None:
-                    raise DataError("data.response has no response for %s.%s.%s.%s" % want)
-                remove_response(p, inv, sid, band)
+                remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
             pieces.append((k0, np.asarray(p.data, np.float64) * polarity))
     pieces = [(a, d) for a, d in pieces if a + d.size > 0 and a < nout * q]

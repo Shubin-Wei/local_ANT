@@ -86,6 +86,24 @@ def test_index_and_station_day(tmp_path):
         records.read_day(rows, t0, 3.0)
 
 
+def test_response_found_on_a_day_the_station_was_installed():
+    """The response epoch starts at installation, 09:00: a record of that day is looked up at its own start."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    on = obspy.UTCDateTime("2026-01-01T09:00:00")
+    resp = Response.from_paz([0j, 0j], [-4.44 + 4.44j, -4.44 - 4.44j], 1000.0, input_units="M/S", output_units="COUNTS")
+    cha = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, start_date=on, sample_rate=100.0, response=resp)
+    inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, start_date=on, channels=[cha])])])
+    tr = obspy.Trace(np.random.default_rng(0).normal(size=60000), dict(network="XX", station="A1", channel="DPZ"))
+    tr.stats.sampling_rate, tr.stats.starttime = 100.0, on + 1800
+    records.remove_response(tr, inv, (1.0, 10.0))
+    assert np.isfinite(tr.data).all()
+    tr.stats.starttime = on - 3600
+    with pytest.raises(records.DataError, match="no response for XX.A1..DPZ"):
+        records.remove_response(tr, inv, (1.0, 10.0))
+
+
 def test_configuration_rules(tmp_path):
     p = tmp_path / "c.yaml"
     p.write_text("output_dir: out\nclean:\n  fs_hz: 50\ncc:\n  fmax_hz: 30\n")
