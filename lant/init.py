@@ -154,4 +154,10 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
     )
     for k, (v, rule) in sug.items():
         print("  %s = %s   (%s)" % (k, v, rule))
+    nday, fs = len(R.days(recs)), sug["clean.fs_hz"][0]
+    print(
+        "the cleaned days will take about %.3g GB (%d stations x %d day%s x 86400 s x %g Hz x 4 bytes); a lower "
+        "clean.fs_hz, with cc.fmax_hz at most 0.4 x it, takes proportionally less"
+        % (len(recs) * nday * 86400 * fs * 4 / 1e9, len(recs), nday, "" if nday == 1 else "s", fs)
+    )
     print("written: %s\nnext: check it, then `lant clean -c %s`" % (path, path))
