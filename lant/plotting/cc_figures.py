@@ -207,6 +207,7 @@ def section(a, edges, dm, t, band, vel, out, dpi):
             va="bottom",
             fontsize=14,
             color=col,
+            bbox=dict(fc="white", ec="none", alpha=0.8, pad=2),  # over the traces, as the band label
         )
     a2.set_xlabel("Lag time (s)")
     style.save(fig, out, dpi)
