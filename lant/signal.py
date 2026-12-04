@@ -49,7 +49,7 @@ def analytic_bank(x, fs, freqs, alpha, taper_s=1.0):
     """
     npair, nt = x.shape
     w = np.ones(nt)
-    ntap = int(taper_s * fs)
+    ntap = max(1, min(nt // 2, int(taper_s * fs)))  # at most half of a short branch (maxlag below 2 taper_s)
     w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
     nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
     X = np.fft.fft(x * w, n=nfft, axis=1)

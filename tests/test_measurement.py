@@ -98,6 +98,15 @@ def test_instantaneous_frequency_up_to_nyquist():
         assert abs(D.instantaneous_frequency(an, 5, fs) - f) < 1e-9
 
 
+def test_analytic_bank_of_a_branch_shorter_than_its_taper():
+    """A small site: maxlag 0.5 s at 100 Hz, shorter than the 1 s taper; the taper is cut to half the branch."""
+    from lant.signal import analytic_bank
+
+    t = np.arange(51) / 100.0
+    an = analytic_bank(np.cos(2 * np.pi * 20 * t)[None, :], 100.0, [20.0], 5.0)
+    assert an.shape == (1, 1, 51) and np.abs(an[0, 0, 10]) > 0.5
+
+
 def test_group_times_follow_the_instantaneous_frequency():
     """Values at the instantaneous frequencies are moved back onto the grid, never across a gap."""
     freqs = np.array([1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
