@@ -29,8 +29,8 @@ clean:                        # step 1: station-days cut, cleaned and decimated 
   fs_hz: 250.0                # REQUIRED: sampling rate after decimation (Hz); a whole fraction of every raw rate
 
 cc:                           # step 2: cross-correlation (lant cc)
-  # lant init: 2 x v_fast 3 km/s / longest pair 8.553 km = 0.7015 Hz, x (1 - 0.372), rounded down to the preferred
-  #   numbers R"10 (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^k)
+  # lant init: 2 x v_fast 3 km/s / longest pair 8.553 km = 0.7015 Hz, x (1 - 0.372), rounded down to 1, 1.5, 2, 3,
+  #   4, 5, 7.5 x 10^k
   fmin_hz: 0.4                # REQUIRED: lower edge of the correlation band (Hz)
   # lant init: Nyquist: 0.4 x clean.fs_hz 250 Hz (anti-alias low-pass at 0.8 x Nyquist); a lower value with a lower
   #   clean.fs_hz saves disk and time

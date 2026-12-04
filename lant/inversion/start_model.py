@@ -84,9 +84,9 @@ def depth_nodes(avg):
     The shortest wavelength limits the thinnest layer the data can resolve and the vertical resolution of surface
     waves decreases with depth; half the longest wavelength is the usual estimate of the investigation depth
     (Foti et al. 2018, sect. 4.2.3).  Round depths: the first step is a quarter of the shortest wavelength rounded to
-    1, 2 or 5 x 10^k, the nodes below five such steps are rounded to the preferred numbers R"10 of ISO 3 (1, 1.2, 1.5,
-    2, 2.5, 3, 4, 5, 6, 8 x 10^k; neighbours 20-33 % apart, as steps of a quarter of the depth)."""
-    from ..geo import ROUNDED, nice_number
+    1, 2 or 5 x 10^k, the nodes below five such steps are a quarter deeper rounded to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k
+    (geo.ROUND, the round numbers of the inversion frequencies; neighbours 25-50 % apart)."""
+    from ..geo import ROUND, nice_number
 
     lam = avg[:, 0] * avg[:, 1]
     dz0, half = nice_number(float(lam.min()) / 4, "nearest", (1.0, 2.0, 5.0)), float(lam.max()) / 2
@@ -95,7 +95,7 @@ def depth_nodes(avg):
         if z[-1] < 4 * dz0 - 1e-9:
             nxt = round(z[-1] + dz0, 6)
         else:
-            nxt = nice_number(1.25 * z[-1], "nearest", ROUNDED)
+            nxt = nice_number(1.25 * z[-1], "nearest", ROUND)
         z.append(float("%.6g" % nxt))
     return np.array(z)
 

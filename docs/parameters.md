@@ -34,7 +34,7 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fmin_hz` | init | lower band edge. Suggested: the longest pair r_max is 2 wavelengths at the fastest velocity, f = 2 v_fast / r_max (two-station far field, Bensen et al. 2007; Luo et al. 2015), lowered by the half-gain width of the Gaussian filter, × (1 − √(ln 2/α)), rounded down to the preferred numbers R″10 (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^k) |
+| `fmin_hz` | init | lower band edge. Suggested: the longest pair r_max is 2 wavelengths at the fastest velocity, f = 2 v_fast / r_max (two-station far field, Bensen et al. 2007; Luo et al. 2015), lowered by the half-gain width of the Gaussian filter, × (1 − √(ln 2/α)), rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (the round numbers of the inversion frequencies) |
 | `fmax_hz` | init | upper band edge; at most 0.4 × `clean.fs_hz` (Nyquist theorem; the anti-alias low-pass is at 0.8 × Nyquist). Suggested: 0.4 × the suggested `clean.fs_hz`. Where the measurements end is set by the data: see the signal-to-noise ratio and the rejections in the figures of `lant disp`, and lower this (with `clean.fs_hz`) to the band that holds data |
 | `maxlag_s` | init | lag window. Suggested: r_max / (0.6 v_slow) + 4 / fmin. 0.6: convention, group velocities in dispersive layers lie well below the phase velocity; 4 periods give the noise window after the arrival |
 | `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin) |
@@ -66,7 +66,7 @@ Every setting of the configuration file, its default and its basis. The template
 | Key | Default | Meaning and basis |
 |---|---|---|
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/dispersion.csv`) |
-| `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 rounded down to R″10 (lateral resolution ≈ one wavelength, at least three nodes sample it) |
+| `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
 | `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`; `null`: 1-D inversion of the median curves of the data used |
 | `iterations` | 6 | iterations of the 3-D inversion |

@@ -244,7 +244,7 @@ def test_a_dense_line_within_half_a_cell_is_a_line_and_its_checkerboard_follows_
 
 def test_round_frequencies_and_depths():
     """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
-    fifth of them; depth nodes 1-2-5 steps and then R"10 values."""
+    fifth of them; depth nodes 1-2-5 steps and then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k."""
     from lant import disp_run
     from lant.config import defaults
     from lant.inversion import project as P
@@ -264,7 +264,7 @@ def test_round_frequencies_and_depths():
     assert np.allclose(grid_freqs(0.12, 0.3), np.r_[np.arange(12, 20), np.arange(20, 31, 2)] / 100)
     assert np.allclose(grid_step(np.array([1.0, 1.9, 2.0, 9.5, 10.0])), [0.1, 0.1, 0.2, 0.5, 1.0])
     z = depth_nodes(np.array([[0.08, 0.8], [1.5, 0.9]]))  # wavelengths 0.064 and 1.35 km
-    assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8]
+    assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75]
 
 
 def test_correlation_figure_bands_and_bins():

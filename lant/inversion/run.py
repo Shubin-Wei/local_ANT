@@ -7,8 +7,8 @@
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
      start_model_file, or the 1-D inversion of the average curves, start_model.invert1d); wavelengths are taken
      from the phase velocities, or from the group velocities when only these are used (velocity x period);
-  3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to R"10 (lateral resolution
-     of surface-wave tomography is about a wavelength; at least three nodes sample it);
+  3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to 1, 1.5, 2, 3, 4, 5,
+     7.5 x 10^k (lateral resolution of surface-wave tomography is about a wavelength; at least three nodes sample it);
   4. the 3-D inversion (Fang et al. 2015, DSurfTomo's method in Python, lant.inversion.dsurf_main): every iteration
      traces the rays in the current model (fast marching), computes the depth kernels, rejects travel times further
      than inv.outlier_mad x 1.4826 MAD from the median residual of their period (phase and group apart), and
@@ -31,7 +31,7 @@ import shutil
 import numpy as np
 
 from .. import resources
-from ..geo import ROUNDED, nice_number
+from ..geo import ROUND, nice_number
 from ..signal import on_grid
 from ..step import Step, need
 from . import project as P
@@ -111,7 +111,7 @@ def run(cfg):
                     [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
                     "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
                     "half the longest wavelength (the last node: fixed half-space), at round depths (first step "
-                    '1, 2 or 5 x 10^k km, then ISO 3 preferred numbers R"10); wavelengths from the %s velocities'
+                    "1, 2 or 5 x 10^k km, then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k km); wavelengths from the %s velocities"
                     % lam_kind,
                 )
             )
@@ -141,9 +141,9 @@ def run(cfg):
             lam = float(np.median(col[ok] * tab["period_s"][ok]))
             spacing = step.derive(
                 "inv.grid_km",
-                nice_number(lam / 3, "down", ROUNDED),
-                'median wavelength of all measured values %.4g km / 3, rounded down to the preferred numbers R"10 (1, 1.2, '
-                "1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^k; at least three nodes per wavelength)" % lam,
+                nice_number(lam / 3, "down", ROUND),
+                "median wavelength of all measured values %.4g km / 3, rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k "
+                "(at least three nodes per wavelength)" % lam,
             )
         inv["vs_min"] = (
             inv["vs_min_kms"]

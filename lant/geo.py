@@ -79,11 +79,12 @@ def nearest_neighbour_km(lon, lat):
     return d[:, 1]
 
 
-ROUNDED = (1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0)  # ISO 3 most rounded preferred numbers, series R"10
+ROUND = (1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.5)  # round numbers: every fifth point of the 1-2-5 grid (signal.grid_freqs),
+# as the inversion frequencies; neighbours 25-50 % apart
 
 
 def nice_number(x, mode="nearest", steps=(1.0, 2.0, 2.5, 5.0)):
-    """Round x > 0 to the steps x 10^k (default 1-2-2.5-5; ROUNDED: R"10) sequence (mode nearest | up | down)."""
+    """Round x > 0 to the steps x 10^k (default 1-2-2.5-5; ROUND: 1-1.5-2-3-4-5-7.5) sequence (mode nearest | up | down)."""
     if not x > 0:
         return float(x)
     e = np.floor(np.log10(x))
