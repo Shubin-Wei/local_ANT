@@ -177,7 +177,7 @@ def test_example_configuration_is_complete_and_valid():
         check(cfg)
 
 
-def test_a_step_that_stops_logs_the_traceback_and_its_errors(tmp_path):
+def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     import sys
 
     from lant.step import Step
@@ -190,6 +190,9 @@ def test_a_step_that_stops_logs_the_traceback_and_its_errors(tmp_path):
     log = (tmp_path / "3_disp" / "log.txt").read_text()
     assert "a warning" in log and "STOPPED" in log and "Traceback" in log and 'float("")' in log
     assert e.value.lant_log == str(tmp_path / "3_disp" / "log.txt")
+    with Step(cfg, "4_inv", ["data"]) as s:
+        s.constant("grid margin (cells)", 3, "nodes beyond the stations")
+    assert "constants:\n  grid margin (cells):\n    value: 3" in (tmp_path / "4_inv" / "params.yaml").read_text()
 
 
 def test_summary_lines_align_their_values():

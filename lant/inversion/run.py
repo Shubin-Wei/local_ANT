@@ -55,6 +55,7 @@ def run(cfg):
     C.check_inv(cfg)
     disp = need(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"), "disp")
     with Step(cfg, DIR, ["data", "inv", "cores"]) as step:
+        constants(step)
         inv = dict(cfg["inv"])
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
@@ -63,7 +64,9 @@ def run(cfg):
             raise RuntimeError("%s has no accepted measurement" % disp)
         recs, periods = P.records(tab, inv["data"])
         sel = on_grid(tab["frequency_hz"], P.INV_EVERY)
-        need_pairs = min_pairs(len(recs))
+        need_pairs = step.derive(
+            "pairs per period, at least", min_pairs(len(recs)), "max(5, min(50, pairs / 4)) of %d pairs" % len(recs)
+        )
         avgs = {
             kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
             for kind in periods
@@ -98,9 +101,7 @@ def run(cfg):
             for kind, a in avgs.items():
                 for t, v, n in a:
                     fh.write("%.6f,%s,%.5f,%d\n" % (t, kind, v, n))
-        step.say(
-            "average curves: median over the pairs, periods with >= %d pairs (max(5, min(50, pairs / 4)))" % need_pairs
-        )
+        step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         if inv["depths_km"] is not None:
             z = np.array(inv["depths_km"], float)
@@ -176,6 +177,37 @@ def run(cfg):
         from ..plotting import inv_figures
 
         inv_figures.make(cfg, step, pdir)
+
+
+def constants(step):
+    """The fixed constants of the inversion, in params.yaml (the values are those of the code)."""
+    from . import dsurf_main
+
+    for key, value, basis in (
+        (
+            "inversion frequencies",
+            "every %d-th of the measurement grid" % P.INV_EVERY,
+            "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz: "
+            "nearly independent values for Gaussian filters of alpha 5 (project.INV_EVERY)",
+        ),
+        ("1-D starting model: smoothing", S.SMOOTH, "weight of the curvature of ln Vs (start_model.SMOOTH)"),
+        ("1-D starting model: damping", S.DAMP, "damping of each Gauss-Newton step (start_model.DAMP)"),
+        (
+            "1-D starting model: iterations",
+            S.ITERATIONS,
+            "at most; stops when no step changes ln Vs by more than %g" % S.CONVERGED,
+        ),
+        ("1-D starting model: largest step", S.MAX_STEP, "of ln Vs per iteration (start_model.MAX_STEP)"),
+        (
+            "1-D starting model: initial Vs",
+            "1.087 x the velocity of the shortest period",
+            "a Poisson half-space has c = U = 0.92 Vs",
+        ),
+        ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
+        ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
+        ("grid margin (cells)", P.MARGIN_CELLS, "nodes beyond the stations on each side (project.MARGIN_CELLS)"),
+    ):
+        step.constant(key, value, basis)
 
 
 def solve(pdir, n_cores, step):

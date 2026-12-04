@@ -1,7 +1,7 @@
 """What every step leaves in its folder besides its results, so that nothing it did is hidden:
 
-params.yaml   the settings it used (the sections of the configuration) and the values it derived, each with the
-              rule that gave it
+params.yaml   the settings it used (the sections of the configuration), the values it derived, each with the
+              rule that gave it, and the fixed constants of its methods with their basis
 log.txt       everything it printed (standard output and errors), with the time; when it stops on an error, the
               full traceback
 summary.txt   the key numbers at the end
@@ -37,7 +37,7 @@ class Step:
     """One step's folder, log, parameters and summary:
 
     with Step(cfg, "1_clean", ["data", "clean"]) as s:
-        s.dir, s.fig(name), s.derive(key, value, rule), s.say(text), s.number(key, value)
+        s.dir, s.fig(name), s.derive(key, value, rule), s.constant(key, value, basis), s.say(text), s.number(key, value)
     """
 
     def __init__(self, cfg, folder, sections):
@@ -46,6 +46,7 @@ class Step:
         self.figures = os.path.join(self.dir, "figures")
         self.sections = sections
         self.derived = {}
+        self.constants = {}
         self.numbers = {}
 
     def __enter__(self):
@@ -93,12 +94,19 @@ class Step:
         self._write_params()
         return value
 
+    def constant(self, key, value, basis):
+        """A fixed constant of the method (not a setting): kept in params.yaml with its basis."""
+        self.constants[key] = dict(value=value, basis=basis)
+        self._write_params()
+
     def number(self, key, value):
         self.numbers[key] = value
 
     def _write_params(self):
         out = {s: self.cfg[s] for s in self.sections}
         out["derived"] = self.derived
+        if self.constants:
+            out["constants"] = self.constants
         out["lant_version"] = __version__
         with open(os.path.join(self.dir, "params.yaml"), "w") as fh:
             yaml.safe_dump(_plain(out), fh, sort_keys=False, allow_unicode=True)
