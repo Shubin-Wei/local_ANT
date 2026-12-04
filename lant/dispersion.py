@@ -309,20 +309,19 @@ def _init(shared):
 
     G.update(shared)
     resources.limit_threads(1)
-    # the day files stay open in the worker, their pair indices read once (not again for every task)
+    # the stack and the day files stay open in the worker, their pair indices read once (not again for every task)
+    G["stack_file"] = h5py.File(G["stack"], "r")
     G["days"] = [h5py.File(f, "r") for f in G["day_files"]]
     G["day_pairs"] = [h["pair"][:] for h in G["days"]]
 
 
 def _chunk(idx):
     """Measure the pairs idx (increasing indices of the stack)."""
-    import h5py
-
     fs, maxlag = G["fs"], G["maxlag"]
-    with h5py.File(G["stack"], "r") as h:
-        x = h["ccf"][idx].astype(np.float64)
-        dist = h["dist_km"][idx]
-        cnt = h["count"][idx]
+    h = G["stack_file"]
+    x = h["ccf"][idx].astype(np.float64)
+    dist = h["dist_km"][idx]
+    cnt = h["count"][idx]
     subs, wts = _substacks(idx)
     total = x * cnt[:, None]
     res = []

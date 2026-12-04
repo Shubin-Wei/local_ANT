@@ -403,7 +403,8 @@ def test_substacks_of_pairs_missing_on_some_days(tmp_path):
             h["ccf"] = np.array([[[10 * p + s] * 3 for p in pairs] for s in range(2)], np.float32)
             h["count"] = np.array([[p + 1 for p in pairs]] * 2, np.int32)
         files.append(f)
-    D._init(dict(day_files=files, nlag=3))
+    h5py.File(str(tmp_path / "stack.h5"), "w").close()
+    D._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
     ccf, cnt = D._substacks(np.array([2, 3, 4]))
     assert ccf.shape == (4, 3, 3) and cnt.shape == (4, 3)
     assert ccf[:, :, 0].tolist() == [[20, 0, 0], [21, 0, 0], [20, 30, 0], [21, 31, 0]]
