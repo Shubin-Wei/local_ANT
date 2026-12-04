@@ -57,7 +57,7 @@ def uniform_kernels(project, phase=2.0):
     c = project.control
     shape = (len(c.periods_rc), c.ny, c.nx)
     sens = np.full(shape + (c.nz,), 0.2)
-    return forward.Kernels(np.full(shape, phase), sens, 0.5 * sens, 0.25 * sens)
+    return forward.Kernels(np.full(shape, phase), sens)
 
 
 @pytest.mark.parametrize("real", [np.float32, np.float64])

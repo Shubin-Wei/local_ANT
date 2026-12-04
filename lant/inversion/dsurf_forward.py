@@ -37,8 +37,6 @@ SYNTHETIC_DICING = 5
 SGDL = 8
 SGS = 8
 EARTH_KM = 6371.0
-# CalSurfG switches the Vp/density relation when the deepest updated node is this deep (km).
-DEEP_RELATION_KM = 35.0
 # Bytes of the receiver derivative fields (fdm) held at one time.  CalSurfG keeps one field per receiver and turns it
 # into its row at once; here the sources are taken in blocks whose fields fit into this, every block's rows are
 # assembled before the next block (sources are independent, so the numbers are those of one block).  Engineering
@@ -215,7 +213,6 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     rx, rz = m.rcx[kk, ss, rr].astype(real), m.rcz[kk, ss, rr].astype(real)
     row_bytes = (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
     blocks = source_blocks(count, row_bytes) if derivatives else [(0, len(first))]
-    deep = project.depths[-2] >= np.float32(DEEP_RELATION_KM)
     pieces = []
     seconds["fields_and_rays"] = seconds["rows"] = 0.0
     previous = numba.get_num_threads()
@@ -258,7 +255,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                 if hasattr(kernels, "ensure"):  # dsurf_kernels.LazyKernels: partials of the columns these rays touch
                     kernels.ensure((np.abs(fdm) >= real(FTOL)).any(axis=0))
                 start = time.perf_counter()
-                pieces.append(assemble(fdm, kk[r0:r1], project.vs, kernels.vs, kernels.vp, kernels.rho, deep, real))
+                pieces.append(assemble(fdm, kk[r0:r1], kernels.vs, real))
                 seconds["rows"] += time.perf_counter() - start
             del fdm
             start = time.perf_counter()

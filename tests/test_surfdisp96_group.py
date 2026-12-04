@@ -60,5 +60,5 @@ def test_a_steep_increase_with_depth_is_solved_again_with_the_fine_step():
     D.surfdisp96(thk, rvp, rvs, rrho, rmax, t, finer, 0, np.float64(0.0001))
     assert np.all(c > 0) and np.allclose(c, finer, rtol=1e-4)
     sen = np.zeros((t.size, z.size))
-    ck = D.column_kernel(z, vs, np.float32(3), t, z.size - 1, sen, sen.copy(), sen.copy())
+    ck = D.column_kernel(z, vs, np.float32(3), t, z.size - 1, sen)
     assert np.allclose(ck, c, rtol=1e-5) and np.all(np.isfinite(sen)) and sen[:, :-1].min() > -0.2 and sen.max() < 1.5

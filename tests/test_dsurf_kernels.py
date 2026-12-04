@@ -31,7 +31,6 @@ def test_native_phase_bit_for_bit_and_its_kernel_combination():
     native = _native_total()
     for p in range(native.shape[0]):
         assert np.abs(k.vs[p] - native[p]).max() <= 1e-3 * np.abs(native[p]).max()
-    assert not k.vp.any() and not k.rho.any()  # the whole derivative is in k.vs
 
 
 def test_interior_only_skips_unused_partials():

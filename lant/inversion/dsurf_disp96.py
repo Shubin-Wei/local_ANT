@@ -567,10 +567,9 @@ def column_phase(dep, vs, minthk, t, igr=0):
 
 
 @njit(cache=True, nogil=True)
-def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr=0):
+def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
-    the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double); sen_vp and sen_rho are set to 0
-    (depthkernel with the same igr).
+    the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double) (depthkernel with the same igr).
 
     lant computes the derivative along the Brocher (2005) relation the model is built with: Vs of node i is perturbed
     by +-0.5 % and Vp, density of that node follow it, two dispersion calculations per node (central difference of
@@ -581,17 +580,17 @@ def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr=0):
     vpz, rhoz = brocher(vsz)
     cg = np.zeros(t.size, F8)
     ddc = root_step(vsz)  # one step for the column and its perturbed copies
-    ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, ddc, cg)
+    ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg)
     for finer in (_DC_FINE, _DC_FINER):  # a root stepped over: smaller steps for the column and its copies
         if ok:
             break
         if finer < ddc:
-            ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, finer, cg)
+            ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, finer, cg)
     return cg
 
 
 @njit(cache=True, nogil=True)
-def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen_rho, igr, ddc, cg):
+def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg):
     """column_kernel with root-search step ddc; False if some velocity was not found (0)."""
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
     surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
@@ -615,6 +614,4 @@ def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, sen_vp, sen
         den = F8(_0P01 * vsz[i])
         for nn in range(t.size):
             sen_vs[nn, i] = (cg2[nn] - cg1[nn]) / den
-            sen_vp[nn, i] = 0.0
-            sen_rho[nn, i] = 0.0
     return ok

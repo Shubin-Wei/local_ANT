@@ -32,12 +32,11 @@ F4 = np.float32
 
 @dataclass
 class Kernels:
-    """Phase velocity (periods, ny, nx) and node partials (periods, ny, nx, nz) in double."""
+    """Phase velocity (periods, ny, nx) and node partials with respect to Vs along the Brocher relation (periods, ny,
+    nx, nz) in double."""
 
     phase: np.ndarray
     vs: np.ndarray
-    vp: np.ndarray
-    rho: np.ndarray
 
 
 def _inputs(depths, vs, periods, minthk, workers):
@@ -77,12 +76,12 @@ def _velocity(z, col, mt, t, nrc):
 
 
 def _kernel(z, col, mt, t, nrc, nodes, s):
-    """Velocities and node partials (into s [3, periods, nz]) of one column: depthkernel with igr 0, then 1."""
+    """Velocities and node partials (into s [periods, nz]) of one column: depthkernel with igr 0, then 1."""
     out = np.empty(t.size)
     if nrc:
-        out[:nrc] = D.column_kernel(z, col, mt, t[:nrc], nodes, s[0][:nrc], s[1][:nrc], s[2][:nrc], 0)
+        out[:nrc] = D.column_kernel(z, col, mt, t[:nrc], nodes, s[:nrc], 0)
     if nrc < t.size:
-        out[nrc:] = D.column_kernel(z, col, mt, t[nrc:], nodes, s[0][nrc:], s[1][nrc:], s[2][nrc:], 1)
+        out[nrc:] = D.column_kernel(z, col, mt, t[nrc:], nodes, s[nrc:], 1)
     return out
 
 
@@ -116,20 +115,20 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
     def job(i):
         col = np.ascontiguousarray(columns[first_of[i]])
         if unique[i, -1]:
-            s = np.zeros((3, len(t), nz))
+            s = np.zeros((len(t), nz))
             return _checked(_kernel(z, col, mt, t, nrc, nodes, s), t), s
         return _checked(_velocity(z, col, mt, t, nrc), t), None
 
     results = _map(job, len(unique), workers)
     phase = np.empty((len(unique), len(t)))
-    partials = np.zeros((len(unique), 3, len(t), nz))
+    partials = np.zeros((len(unique), len(t), nz))
     for i, (c, p) in enumerate(results):
         phase[i] = c
         if p is not None:
             partials[i] = p
     phase = phase[inverse].T.reshape(len(t), ny, nx)
-    partials = partials[inverse].reshape(ny, nx, 3, len(t), nz).transpose(2, 3, 0, 1, 4)
-    return Kernels(phase, *(np.ascontiguousarray(partials[i]) for i in range(3)))
+    partials = partials[inverse].reshape(ny, nx, len(t), nz).transpose(2, 0, 1, 3)
+    return Kernels(phase, np.ascontiguousarray(partials))
 
 
 class LazyKernels(Kernels):
@@ -148,7 +147,7 @@ class LazyKernels(Kernels):
         nz, ny, nx = self._vs.shape
         phase = phase_velocities(depths, vs, periods, minthk, workers, self._nrc)
         shape = (len(self._t), ny, nx, nz)
-        super().__init__(phase, np.zeros(shape), np.zeros(shape), np.zeros(shape))
+        super().__init__(phase, np.zeros(shape))
         self.done = np.zeros((ny, nx), bool)
         self._cache = {}
         self.seconds = 0.0
@@ -169,7 +168,7 @@ class LazyKernels(Kernels):
 
         def job(n):
             col = np.frombuffer(todo[n], np.float32).copy()
-            s = np.zeros((3, len(self._t), nz))
+            s = np.zeros((len(self._t), nz))
             _checked(_kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s), self._t)
             return s
 
@@ -177,8 +176,7 @@ class LazyKernels(Kernels):
             for key, s in zip(todo, _map(job, len(todo), self._workers)):
                 self._cache[key] = s
         for j, i, key in zip(jj, ii, keys):
-            s = self._cache[key]
-            self.vs[:, j, i, :], self.vp[:, j, i, :], self.rho[:, j, i, :] = s[0], s[1], s[2]
+            self.vs[:, j, i, :] = self._cache[key]
         self.done |= want
         self.seconds += time.perf_counter() - start
 

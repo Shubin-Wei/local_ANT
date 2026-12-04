@@ -248,7 +248,7 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
     if directory is not None:
         _velmap(Path(directory) / "velmap2dRc.dat", c, phase)
     truth = dsurf_input.Project(c, project.measurements, project.depths, true_vs)
-    kernels = dsurf_kernels.Kernels(phase, None, None, None)
+    kernels = dsurf_kernels.Kernels(phase, None)
     times = forward(truth, workers=workers, kernels=kernels, derivatives=False, dicing=SYNTHETIC_DICING).times
     obst = project.measurements.observed.copy()
     rng = np.random.default_rng(NOISE_SEED)
