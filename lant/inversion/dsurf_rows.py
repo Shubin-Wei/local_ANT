@@ -68,7 +68,11 @@ def assemble(fdm, knum, sen_vs, real=np.float32):
     real = np.dtype(real).type
     nz = sen_vs.shape[3]
     nparam = (fdm.shape[1] - 2) * (fdm.shape[2] - 2) * (nz - 1)
-    args = (np.ascontiguousarray(fdm, real), np.ascontiguousarray(knum, np.int64), np.ascontiguousarray(sen_vs, np.float64))
+    args = (
+        np.ascontiguousarray(fdm, real),
+        np.ascontiguousarray(knum, np.int64),
+        np.ascontiguousarray(sen_vs, np.float64),
+    )
     ftol = real(FTOL)
     counts = _count(real, *args, ftol, nparam)
     indptr = np.zeros(len(counts) + 1, dtype=np.int64)

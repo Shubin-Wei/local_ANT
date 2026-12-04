@@ -43,7 +43,10 @@ from .signal import analytic_bank, branches, runs_of
 # Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
 # (km) and alpha, linear in between; 5 for the paths of a dense array, narrower filters on longer paths, where the
 # dispersed wave train is longer
-ALPHA_TABLE = ((0.0, 100.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 20000.0), (5.0, 8.0, 12.0, 20.0, 25.0, 35.0, 50.0, 75.0))
+ALPHA_TABLE = (
+    (0.0, 100.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 20000.0),
+    (5.0, 8.0, 12.0, 20.0, 25.0, 35.0, 50.0, 75.0),
+)
 
 
 def alpha_of(dist):
@@ -217,9 +220,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         tg_run = tgu[k0:k1] if g.sum() >= 2 else tg[k0:k1]
         g = np.isfinite(tg_run)
         tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1][g]), tg_run[g])
-        tp0 = matched_phase(
-            np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, alpha
-        )
+        tp0 = matched_phase(np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, alpha)
         tp = track(tp0[0], ffine, tgf, dist, c_ref[k0], p["slip_cycles"])
         at = np.arange(k1 - k0) * FINE  # the measurement frequencies on the fine grid
         c = dist / tp[at]
