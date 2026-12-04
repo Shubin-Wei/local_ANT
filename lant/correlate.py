@@ -295,6 +295,13 @@ def run(cfg):
             )
         )
         opt = _settings(cfg["cc"], fs)
+        nsub = len(sources) * (24 // opt["substack_hours"])
+        if nsub < 3:  # the error estimate of lant disp leaves one sub-stack out at a time
+            step.say(
+                "WARNING: %d sub-stacks (%d days x 24 / cc.substack_hours %d): lant disp's jackknife needs at least 3; "
+                "use a shorter cc.substack_hours now, or set disp.max_jackknife_rel: null"
+                % (nsub, len(sources), opt["substack_hours"])
+            )
         nlag = 2 * int(round(opt["maxlag"] * opt["fs"])) + 1
         nband = int((opt["fmax"] - opt["fmin"]) * opt["segment"]) + 1  # frequencies of the band
         day_bytes = (

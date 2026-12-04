@@ -76,6 +76,12 @@ def run(cfg):
     with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
+        nsub = sum(_n_substacks(f) for f in day_files)
+        if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
+            raise C.ConfigError(
+                "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
+                "lant cc again) or set disp.max_jackknife_rel to null" % nsub
+            )
         freqs = measurement_band(cfg, step)
         step.say("measurement frequencies: %d, %g-%g Hz on the 1-2-5 grid" % (len(freqs), freqs[0], freqs[-1]))
         with h5py.File(stack, "r") as h:
@@ -110,12 +116,6 @@ def run(cfg):
             "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
             "and run `lant disp` again."
         )
-        nsub = sum(_n_substacks(f) for f in day_files)
-        if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
-            raise C.ConfigError(
-                "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
-                "lant cc again) or set disp.max_jackknife_rel to null" % nsub
-            )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
         m = D.measure_all(
