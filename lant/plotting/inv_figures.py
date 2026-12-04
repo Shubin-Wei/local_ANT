@@ -4,16 +4,18 @@ start_model.png  the average curve with the fit of the starting model, and the s
 residuals.png    travel-time residuals of the starting and the final model (kept travel times)
 paths.png        the paths of the shortest, a middle and the longest period (GMT)
 slices.png       Vs at the slice depths (plots.slice_depths_km), each with its own colour range, with the two
-                 section lines (GMT)
-sections.png     Vs along the two principal directions of the station distribution through its centre, with
-                 contours, the relief along the line and the stations near it (GMT)
-checker.png      the input checkerboard and the recovered one at the slice depths (GMT)
+                 section lines (GMT); not for a line array
+sections.png     Vs along the two principal directions of the station distribution through its centre (a line
+                 array: along the line), with contours, the relief along the line and the stations near it (GMT)
+checker.png      the input checkerboard and the recovered one at the slice depths; a line array: along the line
+                 (GMT)
 """
 
 import os
 
 import numpy as np
 
+from .. import geo
 from .. import stations as ST
 from . import maps, style
 from .style import plt
@@ -21,6 +23,13 @@ from .style import plt
 
 def _stations(cfg):
     return ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
+
+
+def cell_km(pdir):
+    """Lateral node spacing of the inversion grid (km)."""
+    from ..inversion import dsurf_input, project
+
+    return float(dsurf_input.read_project(pdir).control.dvxd) * project.KM_PER_DEG
 
 
 def grid_model(rows):
@@ -56,11 +65,14 @@ def make(cfg, step, pdir):
     lon, lat, dep, V = grid_model(a[:, :4])
     inside = _inside(sta, lon, lat, len(dep)) & np.isfinite(V)
     vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
-    lines = maps.section_lines(sta)
-    try:
-        slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
-    except Exception as exc:
-        step.say("  slices not drawn: %s" % exc)
+    lines = maps.section_lines(sta, cell_km(pdir))
+    if len(lines) == 1:
+        step.say("  a line array: the section along the line, no depth slices")
+    else:
+        try:
+            slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
+        except Exception as exc:
+            step.say("  slices not drawn: %s" % exc)
     try:
         maps.sections(
             cfg,
@@ -105,12 +117,18 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
 
 
 def _inside(sta, lon, lat, nz):
-    """Nodes inside the convex hull of the stations [nlon, nlat, nz] (for the colour range)."""
+    """Nodes inside the convex hull of the stations [nlon, nlat, nz] (for the colour range); for a spread too
+    narrow to hold a node (a line array), the nodes within one node spacing of a station."""
     from matplotlib.path import Path
 
-    ring = maps.hull_ring([s["lon"] for s in sta.values()], [s["lat"] for s in sta.values()])
+    slon = np.array([s["lon"] for s in sta.values()])
+    slat = np.array([s["lat"] for s in sta.values()])
     LO, LA = np.meshgrid(lon, lat, indexing="ij")
-    m = Path(ring).contains_points(np.c_[LO.ravel(), LA.ravel()]).reshape(LO.shape)
+    m = Path(maps.hull_ring(slon, slat)).contains_points(np.c_[LO.ravel(), LA.ravel()]).reshape(LO.shape)
+    if not m.any():
+        kx, ky = geo.km_per_degree(float(np.mean(slat)))
+        d = np.hypot((LO[..., None] - slon) * kx, (LA[..., None] - slat) * ky).min(axis=-1)
+        m = d <= min(np.min(np.diff(lon)) * kx, np.min(np.diff(lat)) * ky)  # one node spacing
     return np.repeat(m[:, :, None], nz, axis=2)
 
 
@@ -229,12 +247,37 @@ def checker(cfg, step, pdir, z, vs1d):
         labels.append("%g km" % zk)
     amp = 100 * float(cfg["checker"]["amplitude"])
     r = 5 * np.ceil(amp / 5)
+    sta = _stations(cfg)
+    lines = maps.section_lines(sta, cell_km(pdir))
+    if len(lines) == 1:  # a line array: the input and the recovered checkerboard along the line
+
+        def pct(a):
+            return grid_model(np.c_[a[:, :3], 100 * (a[:, 3] / np.interp(a[:, 2], z, vs1d) - 1)])
+
+        try:
+            maps.sections(
+                cfg,
+                [pct(true), pct(syn)],
+                sta,
+                lines * 2,
+                (-r, r),
+                step.fig("checker"),
+                zmax=dep[-2] if len(dep) > 2 else dep[-1],
+                cpt="polar -I",
+                label="@~D@~Vs (%)",
+                contours=False,
+                titles=["Input", "Recovered"],
+                log=step.say,
+            )
+        except Exception as exc:
+            step.say("  checkerboard sections not drawn: %s" % exc)
+        return
     try:
         maps.panels(
             cfg,
             layers,
             labels,
-            _stations(cfg),
+            sta,
             step.fig("checker"),
             "polar -I",
             "-%g/%g" % (r, r),

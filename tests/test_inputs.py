@@ -165,14 +165,15 @@ def test_summary_lines_align_their_values():
 def test_inversion_records_keep_only_the_given_periods():
     from lant.inversion import project as P
 
-    rows = [(0.5, 1.0, 1.0, 2.0, 2.0, 2.1), (0.5, 1.0, 1.0, 3.0, 3.0, 2.2), (0.25, 1.0, 1.0, 2.0, 2.0, 1.5)]
+    rows = [(2.0, 0.5, 1.0, 1.0, 2.0, 2.0, 2.1), (2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.2)]
+    rows += [(4.0, 0.25, 1.0, 1.0, 2.0, 2.0, 1.5), (2.2, 1 / 2.2, 1.0, 1.0, 2.0, 2.0, 2.0)]
     tab = np.array(
         rows,
-        dtype=[(n, float) for n in ("period_s", "lat1", "lon1", "lat2", "lon2", "c_kms")],
+        dtype=[(n, float) for n in ("frequency_hz", "period_s", "lat1", "lon1", "lat2", "lon2", "c_kms")],
     )
-    recs, periods = P.records(tab, 4)
+    recs, periods = P.records(tab)  # 2.2 Hz is not on the inversion grid
     assert periods == {"phase": [0.25, 0.5]}
-    recs, periods = P.records(tab, 4, only={"phase": {0.5}})
+    recs, periods = P.records(tab, only={"phase": {0.5}})
     assert periods == {"phase": [0.5]} and len(recs) == 2
     assert all(set(r["values"]) == {("phase", 0.5)} for r in recs)
 
@@ -188,3 +189,77 @@ def test_node_model_from_lant_csv_or_two_columns(tmp_path):
     (tmp_path / "c.txt").write_text("0.1 1.5\n0.2 2.0\n")
     with pytest.raises(ValueError):
         read_node_model(str(tmp_path / "c.txt"))
+
+
+def test_sections_of_an_areal_and_a_line_array():
+    """Two sections through an areal array, one along a line array (every station within one spacing of it)."""
+    from lant.plotting import maps
+
+    rng = np.random.default_rng(0)
+    g = np.arange(6) * 0.01
+    X, Y = np.meshgrid(g, g)
+    grid = {"S%d" % k: {"lon": 100 + x, "lat": 30 + y} for k, (x, y) in enumerate(zip(X.ravel(), Y.ravel()))}
+    t = np.arange(40) * 0.001
+    line = {"L%d" % k: {"lon": 100 + v + rng.uniform(-2e-4, 2e-4), "lat": 30 - 0.5 * v} for k, v in enumerate(t)}
+    assert [s[0] for s in maps.section_lines(grid)] == ["A", "B"]
+    ((name, a, b),) = maps.section_lines(line)
+    assert name == "A" and a[0] < b[0] and b[1] < a[1]  # west to east along the line
+
+
+def test_a_dense_line_within_half_a_cell_is_a_line_and_its_checkerboard_follows_it():
+    """Stations 30 m apart up to 70 m off their line: two sections by the station spacing, one along the line with a
+    0.15 km grid (within half a cell); the checkerboard of a line varies along it with the full amplitude."""
+    from lant.inversion import project as P
+    from lant.plotting import maps
+
+    rng = np.random.default_rng(1)
+    v = np.arange(100) * 0.03 / 111.2  # 30 m apart, north-south
+    line = {"L%d" % k: {"lon": 100 + rng.uniform(-7e-4, 7e-4), "lat": 30 + y} for k, y in enumerate(v)}
+    assert len(maps.section_lines(line)) == 2
+    (ln,) = maps.section_lines(line, cell_km=0.15)
+    g = dict(nx=40, ny=6, goxd=30 + v[-1] + 0.002, gozd=100 - 0.004, dvxd=0.15 / P.KM_PER_DEG, dvzd=0.0016)
+    pat = P.checker_pattern(g, 0.5, 0.1, ln)
+    assert pat.shape == (6, 40)
+    assert np.isclose(np.abs(pat).max(), 0.1, atol=0.005)
+    assert np.allclose(pat[0], pat[-1], atol=0.02)  # nearly the same across the line
+
+
+def test_round_frequencies_and_depths():
+    """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
+    fifth of them; depth nodes 1-2-5 steps and then R"10 values."""
+    from lant import disp_run
+    from lant.config import defaults
+    from lant.inversion import project as P
+    from lant.inversion.start_model import depth_nodes
+    from lant.signal import grid_freqs, grid_step, on_grid
+
+    cfg = defaults()
+    cfg["disp"].update(fmin_hz=1.0, fmax_hz=10.0)
+
+    class Quiet:
+        def derive(self, key, value, rule):
+            return value
+
+    f = disp_run.measurement_band(cfg, Quiet())
+    assert len(f) == 36 and list(f[[0, 9, 10, 11, 24, 25, 26, 34, 35]]) == [1, 1.9, 2, 2.2, 4.8, 5, 5.5, 9.5, 10]
+    assert list(f[on_grid(f, P.INV_EVERY)]) == [1, 1.5, 2, 3, 4, 5, 7.5, 10]
+    assert np.allclose(grid_freqs(0.12, 0.3), np.r_[np.arange(12, 20), np.arange(20, 31, 2)] / 100)
+    assert np.allclose(grid_step(np.array([1.0, 1.9, 2.0, 9.5, 10.0])), [0.1, 0.1, 0.2, 0.5, 1.0])
+    z = depth_nodes(np.array([[0.08, 0.8], [1.5, 0.9]]))  # wavelengths 0.064 and 1.35 km
+    assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8]
+
+
+def test_correlation_figure_bands_and_bins():
+    """Sub-bands cut at the periods on 1-2-5 inside the correlation band, periods below 0.5 s in one band (a piece
+    narrower than 1.5 left out); distance bins of the station spacing rounded to 1-2-5, doubled until at most 250;
+    lags to 20 periods or the slowest arrival at the longest distance, distances to where the slowest velocity gets
+    in that lag."""
+    from lant.plotting.cc_figures import bands, bin_width, window
+
+    assert bands(0.1, 20.0) == [(0.1, 0.2), (0.2, 0.5), (0.5, 1), (1, 2), (2, 20)]
+    assert bands(0.5, 20.0) == [(0.5, 1), (1, 2), (2, 20)]
+    assert bands(0.3, 25.0) == [(0.3, 0.5), (0.5, 1), (1, 2), (2, 25)]
+    assert bands(0.45, 8.0) == [(0.5, 1), (1, 2), (2, 8)]
+    assert bin_width(0.13, 15.0) == 0.1 and bin_width(0.018, 3.5) == 0.02 and bin_width(0.01, 15.0) == 0.1
+    assert window((5, 10), 15.6, 1.0, 70) == (5.0, 5.0) and window((1, 2), 15.6, 1.0, 70) == (20.0, 15.6)
+    assert window((0.1, 0.2), 15.6, 1.0, 15) == (15, 15.0)

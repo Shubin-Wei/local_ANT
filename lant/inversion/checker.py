@@ -2,8 +2,8 @@
 inversion.
 
 The true model is the starting model of lant inv times 1 + a sin(pi x / s) sin(pi y / s) (a = checker.amplitude,
-s = the cell size given with --size); with --flip-depth the sign of the pattern changes below that depth, to see
-how anomalies of different depths are separated.  Travel times of the true model are computed for every pair and
+s = the cell size given with --size; a line array: 1 + a sin(pi u / s), u along the line); with --flip-depth the
+sign of the pattern changes below that depth, to see how anomalies of different depths are separated.  Travel times of the true model are computed for every pair and
 period of the inversion (DSurfTomo's synthetic mode), Gaussian noise is added, and the data are inverted with the
 same settings as the real data.  Noise: checker.noise auto takes, per period, the robust standard deviation
 (1.4826 MAD) of the residuals the 3-D model leaves (so the synthetic data are about as noisy as the real data,
@@ -65,7 +65,13 @@ def run(cfg, size, flip=None):
         z = np.asarray(pr.depths, float)
         vs1d = np.asarray(pr.vs[:, 0, 0], float)
         amp = float(cfg["checker"]["amplitude"])
-        pattern = P.checker_pattern(g, float(size), amp)
+        from ..plotting.maps import section_lines
+        from ..stations import read_csv
+
+        lines = section_lines(
+            read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv")), g["dvxd"] * P.KM_PER_DEG
+        )
+        pattern = P.checker_pattern(g, float(size), amp, lines[0] if len(lines) == 1 else None)
         sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
         inv = dict(

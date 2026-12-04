@@ -185,17 +185,21 @@ def line_overlay(lines):
     return cmds
 
 
-def section_lines(stations):
+def section_lines(stations, cell_km=0.0):
     """Two sections through the centre of the stations along the principal directions of their distribution, from
-    the first to the last station projected on each -> [(name, (lon, lat) start, (lon, lat) end)]."""
+    the first to the last station projected on each -> [(name, (lon, lat) start, (lon, lat) end)]; one, along the
+    line, when every station is within one station spacing of it or within half a cell of the model grid (cell_km:
+    the model cannot resolve changes across the line smaller than a cell) (a line array)."""
     lon = np.array([s["lon"] for s in stations.values()])
     lat = np.array([s["lat"] for s in stations.values()])
     lon0, lat0 = float(lon.mean()), float(lat.mean())
     kx, ky = geo.km_per_degree(lat0)
     x, y = (lon - lon0) * kx, (lat - lat0) * ky
     w, v = np.linalg.eigh(np.cov(np.c_[x, y].T))
+    across = np.abs(x * v[0, 0] + y * v[1, 0])
+    line = across.max() <= max(float(np.median(geo.nearest_neighbour_km(lon, lat))), 0.5 * cell_km)
     out = []
-    for name, u in (("A", v[:, 1]), ("B", v[:, 0])):
+    for name, u in (("A", v[:, 1]), ("B", v[:, 0]))[: 1 if line else 2]:
         if u[0] < 0:  # west to east (a north-south line south to north)
             u = -u
         if abs(u[0]) < 1e-6 and u[1] < 0:
@@ -208,13 +212,28 @@ def section_lines(stations):
     return out
 
 
-def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label="Vs (km/s)", contours=True, log=print):
-    """Vertical sections of model (lon, lat, depth, V [nlon, nlat, nz]) along lines (section_lines), Vs in colour with
-    contours, the relief along the line above each when available, the stations within half a station spacing of the
-    line as triangles; no vertical exaggeration unless the section would be flatter than 1:6."""
-    lon, lat, dep, V = model
-    f = RegularGridInterpolator((lon, lat, dep), V, bounds_error=False, fill_value=np.nan)
-    zmax = float(dep[-1]) if zmax is None else float(zmax)
+def sections(
+    cfg,
+    model,
+    stations,
+    lines,
+    vr,
+    out,
+    zmax=None,
+    cpt="seis",
+    label="Vs (km/s)",
+    contours=True,
+    titles=None,
+    log=print,
+):
+    """Vertical sections of model (lon, lat, depth, V [nlon, nlat, nz]; or a list of them, one per line) along lines
+    (section_lines), Vs in colour with contours, the relief along the line above each when available, the stations
+    within half a station spacing of the line as triangles, titles above them if given; no vertical exaggeration
+    unless the section would be flatter than 1:6."""
+    models = model if isinstance(model, list) else [model] * len(lines)
+    fs = [RegularGridInterpolator(m[:3], m[3], bounds_error=False, fill_value=np.nan) for m in models]
+    zmax = float(models[0][2][-1]) if zmax is None else float(zmax)
+    titles = titles or [None] * len(lines)
     slon = np.array([s["lon"] for s in stations.values()])
     slat = np.array([s["lat"] for s in stations.values()])
     lat0 = float(np.mean(slat))
@@ -237,7 +256,7 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
         cmd = ["gmt set FONT_ANNOT_PRIMARY 10p,Helvetica FONT_LABEL 11p,Helvetica"]
         y = 1.6
         heights = []
-        for i, ((nm, a, b), L) in enumerate(reversed(list(zip(lines, lens)))):
+        for i, ((nm, a, b), L, f, title) in enumerate(reversed(list(zip(lines, lens, fs, titles)))):
             w, hgt = L * cm, zmax * cm * ve
             s = np.linspace(0, L, max(60, int(L / 0.02)))
             t = s / L
@@ -290,6 +309,10 @@ def sections(cfg, model, stations, lines, vr, out, zmax=None, cpt="seis", label=
             _write(tag + "_ends.txt", "0 0 %s\n%.4f 0 %s'\n" % (nm, L, nm))
             Pn = "-JX%.3fc/1c -R0/%.4f/0/1 -Xa%.3fc -Ya%.3fc" % (w, L, 2.0, top)
             cmd.append("gmt text %s_ends.txt %s -F+f13p,Helvetica-Bold+jBC -D0/0.12c -N" % (tag, Pn))
+            if title:  # above the station symbols and the end labels
+                _write(tag + "_title.txt", "%.4f 0 %s\n" % (L / 2, title))
+                cmd.append("gmt text %s_title.txt %s -F+f14p,Helvetica-Bold+jBC -D0/0.75c -N" % (tag, Pn))
+                top += 0.65
             heights.append((y, hgt, w))
             y = top + gap
         yb, hb, wb = heights[-1]
