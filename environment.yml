@@ -12,6 +12,7 @@ dependencies:
   - obspy
   - matplotlib-base     # without the Qt GUI (figures are written to files)
   - pyyaml
+  - threadpoolctl
   - gmt>=6.4          # maps, through PyGMT (optional: without them the maps are not drawn)
   - pygmt>=0.19        # Figure.scalebar
   - ghostscript

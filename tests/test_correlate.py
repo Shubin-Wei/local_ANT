@@ -18,3 +18,13 @@ def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
         for _ in range(2):  # two blocks of segments: added to acc
             K.pair_sums(spec, good, nk, iu, ju, acc, threads)
         assert np.allclose(acc, want, rtol=1e-6)
+
+
+def test_worker_blas_threads_are_limited():
+    from threadpoolctl import threadpool_info, threadpool_limits
+
+    from lant import resources
+
+    with threadpool_limits():  # restores the limits afterwards
+        resources.limit_threads(1)
+        assert all(i["num_threads"] == 1 for i in threadpool_info())

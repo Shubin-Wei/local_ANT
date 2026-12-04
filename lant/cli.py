@@ -120,7 +120,7 @@ def check():
     import importlib
 
     ok = True
-    for mod in ("numpy", "scipy", "numba", "h5py", "obspy", "matplotlib", "yaml"):
+    for mod in ("numpy", "scipy", "numba", "h5py", "obspy", "matplotlib", "yaml", "threadpoolctl"):
         try:
             m = importlib.import_module(mod)
             print("  %-10s %s" % (mod, getattr(m, "__version__", "")))

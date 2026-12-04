@@ -59,7 +59,10 @@ def parallel(n_tasks, n_cores, bytes_per_task=None):
 
 
 def limit_threads(n=1):
-    """Worker processes: BLAS libraries use n threads each (the processes share the cores).  Numba's thread count
-    is set with numba.set_num_threads, not through the environment (it may not change once its threads run)."""
-    for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ[k] = str(n)
+    """Worker processes: BLAS and OpenMP libraries use n threads each (the processes share the cores).  Through
+    threadpoolctl: a forked worker has inherited the libraries already loaded, and they no longer read the environment
+    (OPENBLAS_NUM_THREADS set in the worker left a matrix product on 26 of 40 cores).  Numba's thread count is set
+    with numba.set_num_threads."""
+    from threadpoolctl import threadpool_limits
+
+    threadpool_limits(n)
