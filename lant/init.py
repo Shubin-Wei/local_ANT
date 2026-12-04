@@ -116,8 +116,11 @@ def _yaml(v):
     return yaml.safe_dump(v, default_flow_style=True).strip().replace("\n...", "")
 
 
-def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1):
+def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, array="areal"):
     import os
+
+    if array not in ("areal", "line"):
+        raise ValueError("array must be areal or line")
 
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
@@ -139,6 +142,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1):
         "output_dir": os.path.abspath(out_dir),
         "data.raw_dir": os.path.abspath(raw_dir),
         "data.station_file": os.path.abspath(station_file),
+        "data.array": array,
         "data.channel": channel,
         "data.velocity_range_kms": [float(vrange[0]), float(vrange[1])],
     }

@@ -48,9 +48,12 @@ def noise_file(cfg, src, dst):
 
 
 def run(cfg, size, flip=None):
+    from .. import config as C
+
+    C.check_inv(cfg)
     src = os.path.join(cfg["output_dir"], INV_DIR, PROJECT)
     need(os.path.join(src, "DSurfTomo.inMeasure.dat"), "inv")
-    with Step(cfg, folder(size, flip), ["inv", "checker", "cores"]) as step:
+    with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         pdir = step.path(PROJECT)
@@ -68,10 +71,9 @@ def run(cfg, size, flip=None):
         from ..plotting.maps import section_lines
         from ..stations import read_csv
 
-        lines = section_lines(
-            read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv")), g["dvxd"] * P.KM_PER_DEG
-        )
-        pattern = P.checker_pattern(g, float(size), amp, lines[0] if len(lines) == 1 else None)
+        is_line = cfg["data"]["array"] == "line"
+        lines = section_lines(read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv")), line=is_line)
+        pattern = P.checker_pattern(g, float(size), amp, lines[0] if is_line else None)
         sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
         inv = dict(

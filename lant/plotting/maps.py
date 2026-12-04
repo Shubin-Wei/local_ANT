@@ -224,19 +224,16 @@ def line_overlay(lines):
     return draw
 
 
-def section_lines(stations, cell_km=0.0):
+def section_lines(stations, line=False):
     """Two sections through the centre of the stations along the principal directions of their distribution, from
-    the first to the last station projected on each -> [(name, (lon, lat) start, (lon, lat) end)]; one, along the
-    line, when every station is within one station spacing of it or within half a cell of the model grid (cell_km:
-    the model cannot resolve changes across the line smaller than a cell) (a line array)."""
+    the first to the last station projected on each (line=False); or one section along the principal direction
+    (line=True, for data.array: line) -> [(name, (lon, lat) start, (lon, lat) end)]."""
     lon = np.array([s["lon"] for s in stations.values()])
     lat = np.array([s["lat"] for s in stations.values()])
     lon0, lat0 = float(lon.mean()), float(lat.mean())
     kx, ky = geo.km_per_degree(lat0)
     x, y = (lon - lon0) * kx, (lat - lat0) * ky
     w, v = np.linalg.eigh(np.cov(np.c_[x, y].T))
-    across = np.abs(x * v[0, 0] + y * v[1, 0])
-    line = across.max() <= max(float(np.median(geo.nearest_neighbour_km(lon, lat))), 0.5 * cell_km)
     out = []
     for name, u in (("A", v[:, 1]), ("B", v[:, 0]))[: 1 if line else 2]:
         if u[0] < 0:  # west to east (a north-south line south to north)
@@ -295,6 +292,7 @@ def sections(
     topo_h, gap = 1.3, 1.5  # gap: between the end labels and titles of one section and the annotations of the next
     cstep = geo.nice_number((vr[1] - vr[0]) / 8, "nearest")
     zstep = geo.nice_number(zmax / 4, "nearest")
+    is_line = cfg["data"]["array"] == "line"
     x0 = 2.0
 
     def make(cv, relief):
@@ -324,11 +322,12 @@ def sections(
                         region=R,
                         projection=J,
                     )
-            # stations near the line
+            # stations near the line (all stations along the line when data.array is line)
             x, yy = (slon - a[0]) * kx, (slat - a[1]) * ky
             ux, uy = (b[0] - a[0]) * kx / L, (b[1] - a[1]) * ky / L
             along, across = x * ux + yy * uy, np.abs(-x * uy + yy * ux)
-            near = (across <= 0.5 * spacing) & (along >= 0) & (along <= L)
+            on = (along >= -1e-6) & (along <= L + 1e-6)
+            near = on if is_line else (across <= 0.5 * spacing) & on
             if near.any():
                 fig.plot(
                     x=along[near],

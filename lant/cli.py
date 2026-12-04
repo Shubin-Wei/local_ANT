@@ -41,6 +41,12 @@ def main(argv=None):
         help="slowest and fastest Rayleigh phase velocity expected (km/s)",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
+    i.add_argument(
+        "--array",
+        choices=("areal", "line"),
+        default="areal",
+        help="array layout: areal (default) or line",
+    )
     for name, text in (
         ("clean", "step 1: clean the records"),
         ("cc", "step 2: cross-correlation"),
@@ -77,7 +83,7 @@ def _run(a):
     if a.cmd == "init":
         from . import init, resources
 
-        init.run(a.config, a.raw, a.stations, a.out, a.velocity, a.channel, resources.cores()[0])
+        init.run(a.config, a.raw, a.stations, a.out, a.velocity, a.channel, resources.cores()[0], array=a.array)
         return 0
     from . import config
 

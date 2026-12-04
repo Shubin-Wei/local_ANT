@@ -54,7 +54,7 @@ def run(cfg):
 
     C.check_inv(cfg)
     disp = need(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"), "disp")
-    with Step(cfg, DIR, ["inv", "cores"]) as step:
+    with Step(cfg, DIR, ["data", "inv", "cores"]) as step:
         inv = dict(cfg["inv"])
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))

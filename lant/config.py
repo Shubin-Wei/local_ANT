@@ -107,9 +107,15 @@ def check_fs(fs, fmax, where="clean.fs_hz"):
         )
 
 
+def _check_array(cfg):
+    if cfg["data"]["array"] not in ("areal", "line"):
+        raise ConfigError("data.array must be areal or line")
+
+
 def check_clean(cfg):
     """Settings of lant clean; the correlation band is needed only to remove responses (the pre-filter)."""
     require(cfg, "output_dir", "data.raw_dir", "data.station_file", "clean.fs_hz")
+    _check_array(cfg)
     if float(cfg["clean"]["fs_hz"]) <= 0:
         raise ConfigError("clean.fs_hz must be positive")
     if cfg["data"]["response"]:
@@ -166,6 +172,7 @@ def check_disp(cfg):
 
 def check_inv(cfg):
     require(cfg, "output_dir")
+    _check_array(cfg)
     if cfg["inv"]["data"] not in ("phase", "group", "both"):
         raise ConfigError("inv.data must be phase, group or both")
 

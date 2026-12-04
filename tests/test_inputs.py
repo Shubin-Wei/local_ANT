@@ -113,6 +113,12 @@ def test_configuration_rules(tmp_path):
         config.check_clean(cfg)
     cfg["data"].update(raw_dir="r", station_file="s")
     config.check_clean(cfg)  # the band is needed only to remove responses
+    cfg["data"]["array"] = "line"
+    config.check_inv(cfg)
+    cfg["data"]["array"] = "linear"
+    with pytest.raises(config.ConfigError, match="data.array"):
+        config.check_inv(cfg)
+    cfg["data"]["array"] = "areal"
     cfg["data"]["response"] = "resp.xml"
     cfg["cc"].update(fmin_hz=0.5, maxlag_s=20, segment_s=60)
     with pytest.raises(config.ConfigError, match="0.4 x clean.fs_hz"):
@@ -210,7 +216,7 @@ def test_node_model_from_lant_csv_or_two_columns(tmp_path):
 
 
 def test_sections_of_an_areal_and_a_line_array():
-    """Two sections through an areal array, one along a line array (every station within one spacing of it)."""
+    """Two sections for an areal array (line=False), one along the principal direction for a line array."""
     from lant.plotting import maps
 
     rng = np.random.default_rng(0)
@@ -219,22 +225,23 @@ def test_sections_of_an_areal_and_a_line_array():
     grid = {"S%d" % k: {"lon": 100 + x, "lat": 30 + y} for k, (x, y) in enumerate(zip(X.ravel(), Y.ravel()))}
     t = np.arange(40) * 0.001
     line = {"L%d" % k: {"lon": 100 + v + rng.uniform(-2e-4, 2e-4), "lat": 30 - 0.5 * v} for k, v in enumerate(t)}
-    assert [s[0] for s in maps.section_lines(grid)] == ["A", "B"]
-    ((name, a, b),) = maps.section_lines(line)
+    assert [s[0] for s in maps.section_lines(grid, line=False)] == ["A", "B"]
+    assert len(maps.section_lines(line, line=False)) == 2
+    ((name, a, b),) = maps.section_lines(line, line=True)
     assert name == "A" and a[0] < b[0] and b[1] < a[1]  # west to east along the line
 
 
-def test_a_dense_line_within_half_a_cell_is_a_line_and_its_checkerboard_follows_it():
-    """Stations 30 m apart up to 70 m off their line: two sections by the station spacing, one along the line with a
-    0.15 km grid (within half a cell); the checkerboard of a line varies along it with the full amplitude."""
+def test_a_line_array_checkerboard_follows_its_line():
+    """With data.array = line (line=True), even a line with stations offset from it gets one section along the
+    line and a checkerboard varying along it with the full amplitude."""
     from lant.inversion import project as P
     from lant.plotting import maps
 
     rng = np.random.default_rng(1)
     v = np.arange(100) * 0.03 / 111.2  # 30 m apart, north-south
     line = {"L%d" % k: {"lon": 100 + rng.uniform(-7e-4, 7e-4), "lat": 30 + y} for k, y in enumerate(v)}
-    assert len(maps.section_lines(line)) == 2
-    (ln,) = maps.section_lines(line, cell_km=0.15)
+    assert len(maps.section_lines(line, line=False)) == 2
+    (ln,) = maps.section_lines(line, line=True)
     g = dict(nx=40, ny=6, goxd=30 + v[-1] + 0.002, gozd=100 - 0.004, dvxd=0.15 / P.KM_PER_DEG, dvzd=0.0016)
     pat = P.checker_pattern(g, 0.5, 0.1, ln)
     assert pat.shape == (6, 40)

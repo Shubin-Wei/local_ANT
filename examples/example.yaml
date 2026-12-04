@@ -13,6 +13,7 @@ data:
   raw_dir: /data/raw          # REQUIRED: continuous records, any format ObsPy reads, any folder layout
   station_file: /data/stations.txt # REQUIRED: table with a header line: network station longitude latitude [elevation]
                               #   (CSV or whitespace separated; the network column may be left out), or StationXML
+  array: areal                # areal (2-D array: depth slices, two sections, 2-D checkerboard) | line (1-D line: one section along it)
   channel: '*Z'               # channel codes of the vertical component (shell pattern, e.g. "*Z", "DPZ", "*3")
   response: null              # StationXML / RESP / dataless SEED file or folder: the responses are removed
                               #   (pre-filter flat over cc.fmin_hz-cc.fmax_hz).  Leave null only when every

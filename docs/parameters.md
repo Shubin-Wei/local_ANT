@@ -19,6 +19,7 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
+| `array` | `"areal"` | array layout: `areal` (2-D array: depth slices, two sections, 2-D checkerboard) or `line` (1-D line: one section along it, no depth slices, 1-D checkerboard along the line) |
 | `channel` | `"*Z"` | channel codes of the vertical component (shell pattern) |
 | `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `lant clean` needs the band then). Needed when the instruments differ; with one instrument model the cross-coherence makes it unnecessary (methods §2) |
 | `start_date`, `end_date` | `null` | first and last UTC day used (by `lant clean` and `lant cc`: days can be left out of the correlation without cleaning again) |

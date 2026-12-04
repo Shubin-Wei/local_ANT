@@ -19,6 +19,7 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
+| `array` | `"areal"` | 台阵布设形式：`areal`（面状台阵：深度切片、两条剖面、二维棋盘）或 `line`（线状测线：沿测线一条剖面、不画深度切片、沿测线的一维棋盘） |
 | `channel` | `"*Z"` | 垂直分量的通道代码（通配符） |
 | `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `lant clean` 也要用到频带）。仪器不全相同时需要；同一型号时互相干已使其不必要（方法第 2 节） |
 | `start_date`、`end_date` | `null` | 使用的第一天和最后一天（UTC）（`lant clean` 和 `lant cc` 都用：去掉某些天不必重新清洗） |

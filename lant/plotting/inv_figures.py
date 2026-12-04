@@ -25,13 +25,6 @@ def _stations(cfg):
     return ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
 
 
-def cell_km(pdir):
-    """Lateral node spacing of the inversion grid (km)."""
-    from ..inversion import dsurf_input, project
-
-    return float(dsurf_input.read_project(pdir).control.dvxd) * project.KM_PER_DEG
-
-
 def grid_model(rows):
     """rows lon lat depth value -> (lon, lat, depth, V [nlon, nlat, nz])."""
     lon, lat, dep = (np.unique(np.round(rows[:, k], 6)) for k in range(3))
@@ -63,11 +56,12 @@ def make(cfg, step, pdir):
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     sta = _stations(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
-    lines = maps.section_lines(sta, cell_km(pdir))
-    inside = _inside(sta, lon, lat, len(dep), len(lines) == 1) & np.isfinite(V)
+    is_line = cfg["data"]["array"] == "line"
+    lines = maps.section_lines(sta, line=is_line)
+    inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
     vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
-    if len(lines) == 1:
-        step.say("  a line array: the section along the line, no depth slices")
+    if is_line:
+        step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
         try:
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
@@ -247,8 +241,9 @@ def checker(cfg, step, pdir, z, vs1d):
     amp = 100 * float(cfg["checker"]["amplitude"])
     r = 5 * np.ceil(amp / 5)
     sta = _stations(cfg)
-    lines = maps.section_lines(sta, cell_km(pdir))
-    if len(lines) == 1:  # a line array: the input and the recovered checkerboard along the line
+    is_line = cfg["data"]["array"] == "line"
+    lines = maps.section_lines(sta, line=is_line)
+    if is_line:  # a line array: the input and the recovered checkerboard along the line
 
         def pct(a):
             return grid_model(np.c_[a[:, :3], 100 * (a[:, 3] / np.interp(a[:, 2], z, vs1d) - 1)])
