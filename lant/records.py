@@ -9,7 +9,8 @@ Stations: a record belongs to a station of the table when its header network and
 (NET.STA), or, for a table without a network column, when its station code is.  Only channels matching
 data.channel (default "*Z", the vertical component) are used; a station with records on several location / channel
 / rate combinations uses the one with most data (the log lists the others).  Names that do not match are reported,
-never guessed.
+never guessed.  When the table gives a station's start and end (an instrument moved during the survey), only its
+records within them are used, cut at those times; the log gives the hours outside.
 
 Station-day (read_day): a UTC day 00:00-24:00, on the exact sample grid of the raw rate; gaps stay gaps (no
 interpolation, no zero filling); the median is removed; the response is removed when data.response is given (to
@@ -147,7 +148,7 @@ def match(rows, table, channel="*Z", exclude=()):
     for r in rows:
         if fnmatch.fnmatch(r["channel"], channel):
             by_code[(r["network"], r["station"])].append(r)
-    found = {}
+    found, all_time, used_time = {}, {}, defaultdict(float)
     for name, s in table.items():
         if name in exclude:
             continue
@@ -162,9 +163,22 @@ def match(rows, table, channel="*Z", exclude=()):
                 )
                 continue
             got = by_code.get((nets[0], s["station"]), []) if nets else []
+        if got and "start" in s:  # the records within the station's time at this place (lant.stations: moved)
+            code = "%s.%s" % (got[0]["network"], got[0]["station"])
+            on, off = s["start"], s["end"]
+            all_time[code] = sum(r["end"] - r["start"] for r in got)
+            got = [dict(r, start=max(r["start"], on), end=min(r["end"], off), on=on, off=off) for r in got]
+            got = [r for r in got if r["end"] > r["start"]]
+            used_time[code] += sum(r["end"] - r["start"] for r in got)
         if not got:
             continue
         found[name] = _one_sensor(name, got, notes)
+    for code in sorted(all_time):
+        if all_time[code] > used_time[code]:
+            notes.append(
+                "%s: %.2f h of records outside the start and end times of the table (not used)"
+                % (code, (all_time[code] - used_time[code]) / 3600)
+            )
     table_codes = {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
     extra = sorted({"%s.%s" % k for k in by_code if k not in table_codes and k[1] not in table_codes})
     if extra:
@@ -329,6 +343,10 @@ def read_day(rows, t0, fs, inv=None, band=None):
                 remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
             pieces.append((k0, np.asarray(p.data, np.float64) * polarity))
+    lo = np.ceil((rows[0].get("on", -np.inf) - t0) * raw_fs)  # the raw samples within the station's time at
+    hi = np.ceil((rows[0].get("off", np.inf) - t0) * raw_fs)  # this place (lant.stations: moved), [lo, hi)
+    cut = [(int(max(a, lo)), int(min(a + d.size, hi))) for a, d in pieces]
+    pieces = [(b0, d[b0 - a : b1 - a]) for (a, d), (b0, b1) in zip(pieces, cut) if b1 > b0]
     pieces = [(a, d) for a, d in pieces if a + d.size > 0 and a < nout * q]
     if not pieces:
         return None, None

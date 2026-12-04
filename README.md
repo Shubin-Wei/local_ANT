@@ -39,7 +39,7 @@ GMT through PyGMT (both installed by the environment) draws the maps; without th
 You need:
 
 - continuous records in any format ObsPy reads (miniSEED, SAC, ...), in any folder layout;
-- a station table with a header line, `network station longitude latitude elevation` (the network column may be left out), or StationXML; the names must be those in the record headers;
+- a station table with a header line, `network station longitude latitude elevation` (the network column may be left out; optional `start end` columns for instruments moved during the survey), or StationXML; the names must be those in the record headers;
 - the slowest and fastest Rayleigh phase velocity you expect in the area (km/s).
 
 ```bash

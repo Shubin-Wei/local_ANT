@@ -39,7 +39,7 @@ lant check
 需要：
 
 - 连续记录，ObsPy 能读的任何格式（miniSEED、SAC 等），任何目录结构；
-- 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列），或 StationXML；台站名须与记录头里的一致；
+- 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列；仪器搬过时可加 `start end` 两列），或 StationXML；台站名须与记录头里的一致；
 - 本区 Rayleigh 波相速度大致的最慢和最快值（km/s）。
 
 ```bash

@@ -25,7 +25,9 @@ You need:
   XX S001 100.12345 30.12345 1520
   ```
 
-  (CSV or whitespace separated; the network column may be left out; or a StationXML file). The names must be the codes in the record headers: lant matches them exactly and lists what does not match;
+  (CSV or whitespace separated; the network column may be left out; or a StationXML file). The names must be the codes in the record headers: lant matches them exactly and lists what does not match.
+
+  Instruments moved during the survey (lines deployed one after another with the same nodes): add the columns `start` and `end` (UTC, `2026-09-15` or `2026-09-15T08:30:00`; empty: open), one row per place, as the epochs of a StationXML station. Only the records within a row's times are used, and every row becomes a station of its own, `XX.S001@1`, `XX.S001@2` ... in time order, so one project holds all the lines and the pairs between them that recorded at the same time;
 - the slowest and fastest Rayleigh phase velocity you expect in the area (km/s), e.g. 0.2–1.5 on soft sediments, 1.5–3.5 on hard rock.
 
 ```bash

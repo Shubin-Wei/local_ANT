@@ -353,6 +353,44 @@ def test_correlation_figure_bands_and_bins():
     assert window((0.1, 0.2), 15.6, 1.0, 15) == (15, 15.0)
 
 
+def test_moved_instruments_are_one_station_per_place_and_time(tmp_path):
+    p = tmp_path / "a.csv"
+    p.write_text(
+        "net,sta,lon,lat,start,end\n"
+        "XX,A,100.0,30.0,2026-09-20,\n"
+        "XX,A,100.1,30.0,2026-09-15,2026-09-18T12:00:00\n"
+        "XX,B,100.0,30.1,,\n"
+    )
+    t = stations.read_table(str(p))
+    assert sorted(t) == ["XX.A@1", "XX.A@2", "XX.B"]  # @1, @2 in time order
+    assert t["XX.A@1"]["lon"] == 100.1 and t["XX.A@2"]["end"] == np.inf and t["XX.B"]["start"] == -np.inf
+    p.write_text("net,sta,lon,lat,start,end\nXX,A,100,30,2026-09-15,2026-09-18\nXX,A,100.1,30,2026-09-17,\n")
+    with pytest.raises(stations.StationError, match="overlap"):
+        stations.read_table(str(p))
+
+    day = 86400.0
+    rows = [_row("XX", "A", start=0.0, end=10 * day), _row("XX", "B", start=0.0, end=10 * day)]
+    table = {
+        "XX.A@1": dict(network="XX", station="A", start=day, end=3 * day),
+        "XX.A@2": dict(network="XX", station="A", start=5 * day, end=np.inf),
+        "XX.B": dict(network="XX", station="B"),
+    }
+    found, notes = records.match(rows, table, "*Z")
+    assert [(r["start"], r["end"]) for r in found["XX.A@1"]] == [(day, 3 * day)]
+    assert [(r["start"], r["end"]) for r in found["XX.A@2"]] == [(5 * day, 10 * day)]
+    assert found["XX.B"] == [rows[1]] and "XX.A: 72.00 h of records outside" in " ".join(notes)
+
+
+def test_station_day_only_within_the_station_time(tmp_path):
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    _mseed(tmp_path / "a.mseed", "A", np.random.default_rng(0).standard_normal(int(7200 * fs)), fs, t0)
+    rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + 3600, end=np.inf)}, "*Z")
+    y, ok = records.read_day(found["XX.A"], t0, 5.0)
+    assert not ok[: 3600 * 5].any() and (y[: 3600 * 5] == 0).all()  # before the start: nothing
+    assert ok[(3600 + 10) * 5 : (7200 - 10) * 5].all() and not ok[(3600 + 9) * 5]  # the guard of 10 s at the start
+
+
 def test_init_substack_from_the_hours_pairs_recorded_together():
     h = 3600.0
     recs = {

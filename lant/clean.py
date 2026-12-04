@@ -7,7 +7,8 @@ Nothing is discarded here for its amplitude: lant cc leaves out the segments wit
 
 Results in OUTPUT/1_clean:
   record_index.csv     every raw record found (headers)
-  stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data
+  stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data (and start, end: the
+                       station's time at its place, when the table gives it)
   availability.csv     hours of cleaned data per station (rows) and day (columns)
   days/YYYY-MM-DD.h5   data [station, sample] float32 at fs, NaN where there is no valid sample; stations (names);
                        attributes t0 (UTC timestamp of 00:00), fs, response, prefilter_hz, made (when written).
@@ -62,10 +63,11 @@ def load_day(path, names=None):
 
 
 def _sources(recs, names, t0):
-    """Fingerprint of the raw files of a day (path, size, modification time): a changed file is cleaned again."""
+    """Fingerprint of the raw files of a day (path, size, modification time, and the station's time at its place when
+    the table gives one): a changed file or time is cleaned again."""
     rows = sorted(
         {
-            (r["file"], r["size"], r["mtime"])
+            (r["file"], r["size"], r["mtime"]) + ((s, r["on"], r["off"]) if "on" in r else ())
             for s in names
             for r in recs[s]
             if r["end"] > t0 and r["start"] < t0 + R.DAY
@@ -134,6 +136,12 @@ def _one_day(t0):
     save_day(path, have, X[: len(have)], OK[: len(have)], dict(opt, t0=t0, sources=src))
     hours = dict(zip(have, (OK[: len(have)].sum(axis=1) / opt["fs"] / 3600).tolist()))
     return name, "%d stations, %.0f s" % (len(have), time.time() - start), hours
+
+
+def _utc(t):
+    import obspy
+
+    return obspy.UTCDateTime(t).strftime("%Y-%m-%dT%H:%M:%S") if np.isfinite(t) else ""
 
 
 def settings(cfg):
@@ -211,6 +219,9 @@ def run(cfg):
             )
             for s in used
         }
+        for s in used:  # the station's time at its place, when the table gives one (lant.stations: moved)
+            if "on" in recs[s][0]:
+                extra[s].update(start=_utc(recs[s][0]["on"]), end=_utc(recs[s][0]["off"]))
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
         step.number("stations with data", len(used))

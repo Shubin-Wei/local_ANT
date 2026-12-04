@@ -10,7 +10,7 @@ Every setting of the configuration file, its default and its basis. The template
 |---|---|
 | `output_dir` | folder for all results, one sub-folder per step |
 | `data.raw_dir` | folder of continuous records (any format ObsPy reads, any layout) |
-| `data.station_file` | station table with a header line (`network station longitude latitude [elevation]`), or StationXML |
+| `data.station_file` | station table with a header line (`network station longitude latitude [elevation] [start end]`), or StationXML. `start`, `end`: the time a row was at its place (instruments moved); a code on several rows becomes `NET.STA@1`, `@2` ... (tutorial, section 0) |
 | `data.velocity_range_kms` | slowest and fastest Rayleigh phase velocity expected (km/s) |
 | `clean.fs_hz` | sampling rate after decimation; `lant init` suggests it (rule below) |
 | `cc.fmin_hz`, `cc.fmax_hz`, `cc.maxlag_s`, `cc.segment_s` | correlation settings; `lant init` suggests them (rules below) |

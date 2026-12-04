@@ -10,7 +10,7 @@
 |---|---|
 | `output_dir` | 全部结果的文件夹，每步一个子文件夹 |
 | `data.raw_dir` | 连续记录的文件夹（ObsPy 能读的任何格式、任何目录结构） |
-| `data.station_file` | 带表头的台站表（`network station longitude latitude [elevation]`），或 StationXML |
+| `data.station_file` | 带表头的台站表（`network station longitude latitude [elevation] [start end]`），或 StationXML。`start`、`end`：该行仪器在该位置的时间（仪器搬过）；同一代码多行时命名为 `NET.STA@1`、`@2`……（教程第 0 节） |
 | `data.velocity_range_kms` | 本区 Rayleigh 波相速度的最慢和最快值（km/s） |
 | `clean.fs_hz` | 降采样后的采样率；`lant init` 给建议值（规则见下） |
 | `cc.fmin_hz`、`cc.fmax_hz`、`cc.maxlag_s`、`cc.segment_s` | 互相关设置；`lant init` 给建议值（规则见下） |

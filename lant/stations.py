@@ -7,9 +7,15 @@ Accepted forms
   * a StationXML file (.xml), read with ObsPy.
 Every station is called NET.STA from then on.  When the table has no network column, the network is taken from the
 record headers (lant.records matches the station code alone and refuses codes that two networks share).
+
+Instruments moved during the survey (rolling deployments): the optional columns start and end (UTC, e.g. 2026-09-15
+or 2026-09-15T08:30:00; empty: open) give the time a row was at its place, like the epochs of a StationXML station.
+Only the records within it are used.  A station code may then appear on several rows whose times do not overlap;
+each row becomes a station of its own, NET.STA@1, NET.STA@2 ... in time order.
 """
 
 import csv
+import math
 import os
 
 COLUMNS = {
@@ -18,6 +24,8 @@ COLUMNS = {
     "longitude": ("longitude", "lon"),
     "latitude": ("latitude", "lat"),
     "elevation": ("elevation", "elev", "ele"),
+    "start": ("start", "starttime", "start_time", "start_date"),
+    "end": ("end", "endtime", "end_time", "end_date"),
 }
 
 
@@ -58,12 +66,17 @@ def read_table(path):
         raise StationError(
             "%s: the header line must name the columns %s (found: %s)" % (path, ", ".join(missing), " ".join(rows[0]))
         )
-    out = {}
+    import obspy
+
+    epochs = {}
     for n, r in enumerate(rows[1:], start=2):
         try:
             lon, lat = float(r[col["longitude"]]), float(r[col["latitude"]])
             elev = float(r[col["elevation"]]) if "elevation" in col and r[col["elevation"]] else float("nan")
-        except (ValueError, IndexError) as exc:
+            t = {
+                k: obspy.UTCDateTime(r[col[k]]).timestamp if k in col and r[col[k]] else None for k in ("start", "end")
+            }
+        except (ValueError, IndexError, TypeError) as exc:
             raise StationError("%s line %d: %s" % (path, n, exc)) from exc
         if not (-180 <= lon <= 360 and -90 <= lat <= 90):
             raise StationError("%s line %d: longitude %g / latitude %g out of range" % (path, n, lon, lat))
@@ -71,9 +84,33 @@ def read_table(path):
         net = r[col["network"]] if "network" in col else ""
         sta = r[col["station"]]
         name = "%s.%s" % (net, sta) if net else sta
-        if name in out:
-            raise StationError("%s: station %s appears twice" % (path, name))
-        out[name] = dict(network=net, station=sta, lon=lon, lat=lat, elev=elev)
+        s = dict(network=net, station=sta, lon=lon, lat=lat, elev=elev, line="line %d" % n)
+        if "start" in col or "end" in col:
+            s.update(start=t["start"] or -math.inf, end=t["end"] or math.inf)
+        epochs.setdefault(name, []).append(s)
+    return _named(epochs, path)
+
+
+def _named(epochs, path):
+    """{name: [rows of that code]} -> {name: station}; a code on several rows (moved): NAME@1, NAME@2 ... by time."""
+    out = {}
+    for name, rows in epochs.items():
+        if len(rows) == 1:
+            out[name] = rows[0]
+            continue
+        if "start" not in rows[0]:
+            raise StationError(
+                "%s: station %s appears twice (moved? give the start and end of each row)" % (path, name)
+            )
+        rows = sorted(rows, key=lambda s: s["start"])
+        for a, b in zip(rows, rows[1:]):
+            if b["start"] < a["end"]:
+                raise StationError(
+                    "%s: the times of station %s overlap (%s and %s)" % (path, name, a["line"], b["line"])
+                )
+        out.update(("%s@%d" % (name, k), s) for k, s in enumerate(rows, start=1))
+    for s in out.values():
+        del s["line"]
     if len(out) < 2:
         raise StationError("%s: fewer than two stations" % path)
     return out
@@ -83,16 +120,22 @@ def _read_stationxml(path):
     import obspy
 
     inv = obspy.read_inventory(path)
-    out = {}
+    epochs = {}
     for net in inv:
         for sta in net:
-            name = "%s.%s" % (net.code, sta.code)
-            out[name] = dict(
-                network=net.code, station=sta.code, lon=sta.longitude, lat=sta.latitude, elev=sta.elevation
+            epochs.setdefault("%s.%s" % (net.code, sta.code), []).append(
+                dict(
+                    network=net.code,
+                    station=sta.code,
+                    lon=sta.longitude,
+                    lat=sta.latitude,
+                    elev=sta.elevation,
+                    line="the epoch from %s" % sta.start_date,
+                    start=sta.start_date.timestamp if sta.start_date else -math.inf,
+                    end=sta.end_date.timestamp if sta.end_date else math.inf,
+                )
             )
-    if len(out) < 2:
-        raise StationError("%s: fewer than two stations" % path)
-    return out
+    return _named(epochs, path)
 
 
 def write_csv(path, stations, extra=None):
