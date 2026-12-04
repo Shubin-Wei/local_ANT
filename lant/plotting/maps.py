@@ -63,10 +63,15 @@ def station_map(cfg, stations, out, log=print):
 
 def hull_ring(lon, lat):
     """Closed convex hull [n + 1, 2] of the points (an areal spread; a line has no hull)."""
-    from scipy.spatial import ConvexHull
+    from scipy.spatial import ConvexHull, QhullError
+
+    from ..config import ConfigError
 
     xy = np.c_[lon, lat]
-    h = ConvexHull(xy)
+    try:
+        h = ConvexHull(xy)
+    except QhullError:
+        raise ConfigError("the stations lie on a straight line: set data.array: line") from None
     return xy[np.r_[h.vertices, h.vertices[:1]]]
 
 

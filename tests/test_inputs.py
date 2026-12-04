@@ -268,6 +268,13 @@ def test_sections_of_an_areal_and_a_line_array():
     assert name == "A" and a[0] < b[0] and b[1] < a[1]  # west to east along the line
 
 
+def test_stations_on_a_straight_line_have_no_hull():
+    from lant.plotting import maps
+
+    with pytest.raises(config.ConfigError, match="data.array: line"):
+        maps.hull_ring([100.0, 100.01, 100.02], [30.0, 30.01, 30.02])
+
+
 def test_a_line_array_checkerboard_follows_its_line():
     """With data.array = line (line=True), even a line with stations offset from it gets one section along the
     line and a checkerboard varying along it with the full amplitude."""
