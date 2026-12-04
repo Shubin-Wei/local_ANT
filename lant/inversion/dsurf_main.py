@@ -10,7 +10,7 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
 2. DSurfTomo.in (134-210): data file, grid, weight0/damp, minthk, velocity
    bounds, maxiter, spfra, the four period lists, ifsyn, noiselevel,
    threshold0 (``dsurf_input.read_control``); the log file ``<input>.log`` and
-   its header (155-207). Only Rayleigh phase (kmaxRg = kmaxLc = kmaxLg = 0).
+   its header (155-207). Rayleigh phase and group velocities (kmaxLc = kmaxLg = 0).
 3. Measurements (217-285): grouping by period block, colatitude/longitude in
    REAL radians, REAL delsph distance and obst = dist / velocity, file order
    (``dsurf_input.read_measurements``).
@@ -20,9 +20,9 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
 5. MOD (314-323): nz depths, then nz x ny records of nx Vs.
 6. Synthetic test, ifsyn = 1 (326-343 and CalSurfG.f90 ``synthetic``):
    MOD.true without depth record; phase velocities of the true model
-   (caldespersion) written to velmap2dRc.dat with the Fortran's index
-   ``pvRc((j+1)*nx+i+1)``, which labels each value with the node one row of
-   longitude before it; then the receiver times of every CalSurfG row, on a
+   (caldespersion) written to velmap2dRc.dat at the nodes of their
+   coordinates (lant; the Fortran's index ``pvRc((j+1)*nx+i+1)`` labels each
+   value with the node one row of longitude before it); then the receiver times of every CalSurfG row, on a
    propagation grid diced 5 x 5 instead of 8 x 8 (gdx = gdz = 5), replace
    obst in CalSurfG order: obst = t + t * gaussian() * noiselevel. gaussian()
    draws from gfortran's random_number; that stream is NOT reproduced here
@@ -65,8 +65,11 @@ node in the last iteration (the column sums of step 7d), in the node order of
 the model file, so that lant can tell which nodes have nonzero post-rejection data sensitivity.
 
 Not reproduced: the boundary-ray warning that CalSurfG prints after each source
-once a ray has touched the model edge (screen only), group and Love data, and
-gfortran's random stream (step 6).
+once a ray has touched the model edge (screen only), Love data, and gfortran's
+random stream (step 6).  Corrected (lant): velmap2dRc.dat (ifsyn = 1) is
+written at the nodes of its coordinates (the Fortran's index is one node off
+in longitude); the rms of the iteration line is over the kept rows only (the
+Fortran divides by all rows, the rejected ones counted as zero residuals).
 
 Depth kernels come from ``dsurf_kernels`` (DSurfTomo's own surfdisp96 and
 depthkernel, ported in ``dsurf_disp96``) unless ``kernels`` supplies a function
@@ -201,8 +204,9 @@ def _velmap(path, c, phase):
             lon = F(c.gozd) + F(j - 1) * F(c.dvzd)
             for i in range(1, nx - 1):
                 lat = F(c.goxd) - F(i - 1) * F(c.dvxd)
-                # pvRc((j+1)*nx+i+1, k) of the Fortran: column (j+2, i+1), 1-based (longitude, latitude).
-                lines.append(fmt.fixed_record((lon, lat, c.periods_rc[k], phase[k, j + 1, i]), 8, 4))
+                # lant: the node of the label, (j+1, i+1) 1-based (longitude, latitude); the Fortran's
+                # pvRc((j+1)*nx+i+1, k) takes the longitude one node further, (j+2, i+1)
+                lines.append(fmt.fixed_record((lon, lat, c.periods_rc[k], phase[k, j, i]), 8, 4))
     _write_lines(path, lines)
 
 
@@ -327,7 +331,8 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     c, m = project.control, project.measurements
     dall = len(obst)
     seconds = {}
-    out.say(" computing sensitivity matrix...", " Rayleigh wave phase velocity depth kernel")
+    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
+    out.say(" computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind)
     start = time.perf_counter()
     if kernels is None:  # partials only of the columns the rays touch (the same G)
         k = dsurf_kernels.LazyKernels(project.depths, project.vs, c.periods_all, c.minthk, workers, len(c.periods_rc))
@@ -368,7 +373,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     seconds["lsmr_istop"] = int(solution.istop)
     seconds["rejected"] = int((weight == 0).sum())
     start = time.perf_counter()
-    mean, std, rms = dsurf_system.residual_statistics(cbst)
+    mean, std, rms = dsurf_system.residual_statistics(cbst[weight > 0])  # lant: the kept rows
     numbers = fmt.fixed(mean * F(1000), 8, 1) + "ms " + fmt.fixed(F(1000) * std, 8, 2) + "ms " + fmt.fixed(rms, 8, 3)
     dv = solution.x.astype(F)
     variation = fmt.fixed(dv.min(), 7, 4) + fmt.fixed(dv.max(), 7, 4)

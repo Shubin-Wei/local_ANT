@@ -3,16 +3,17 @@
 Numba kernel mirroring DSurfTomo a651faf (MIT), CalSurfG.f90 subroutine
 ``rpaths`` with asgr=1. The ray steps from the receiver down the first-order
 traveltime gradient (refined-grid gradient while all four refined nodes are
-alive) with step dpl = half the smallest coarse node spacing. Behaviour kept
-from the Fortran, including what may look like defects:
+alive) with step dpl = half the smallest coarse node spacing.  Kept from the Fortran:
+the step rule, the trapezoidal 1/v^2 weights and the clamping of end points
+that leave the model to its edge.  Three defects of the Fortran are corrected
+(lant), so that each row is the derivative of the time along the whole ray:
 
-* if the receiver is within 2*dpl of the source, or the ray starts in the
-  refined source cell, the loop exits before any derivative is added (zero row);
-* the closing segment from the last ray point to the source is not integrated;
-* a segment is split at B-spline cell faces (vrat/chp); on a later sub-segment
-  the previous point's basis values, computed in the old cell, are added to the
-  new cell's vertices;
-* end points leaving the model are clamped to its edge after the source test.
+* the ray stops within 2*dpl of the source or in the refined source cell; the
+  remaining straight segment to the source is integrated (the Fortran drops it,
+  and gives a zero row when the receiver itself is that close);
+* a step split at B-spline cell faces (vrat/chp): each sub-segment takes the
+  basis values of both its ends in its own cell (the Fortran adds the previous
+  point's values, computed in the old cell, to the new cell's vertices).
 
 ``fdm`` is (nvz + 2, nvx + 2), indices 0..nvz+1 as in the Fortran.
 """
@@ -202,6 +203,43 @@ def rpaths(
         )
         rgx = nx_
         rgz = nz_
+    # lant: the straight segment from the last ray point (or the receiver) to the source, once the ray has reached
+    # it (within 2 dpl or in the source cell: at most one B-spline cell face per direction); the cells as clamped in
+    # the loop for the ray end, the source's clamped the same way (it may lie on the last node)
+    seg = F(_distance(F, scx, scz, rgx, rgz, earth))
+    if sw == 1 and seg > F(0.0):
+        jsx = min(max(int((scx - gox) / dnx) + 1, 1), nnx - 1)
+        jsz = min(max(int((scz - goz) / dnz) + 1, 1), nnz - 1)
+        _segment(
+            F,
+            rgx,
+            rgz,
+            scx,
+            scz,
+            jsx,
+            jsz,
+            ipx,
+            ipz,
+            fdm,
+            veln,
+            nnx,
+            nnz,
+            gox,
+            goz,
+            dnx,
+            dnz,
+            dvx,
+            dvz,
+            gdx,
+            gdz,
+            seg,
+            vrat,
+            chp,
+            vi,
+            wi,
+            vio,
+            wio,
+        )
     return 0
 
 
@@ -236,7 +274,7 @@ def _segment(
     vio,
     wio,
 ):
-    """Trapezoidal 1/v^2 B-spline weights of one ray step, split at B-spline cell faces."""
+    """Trapezoidal 1/v^2 B-spline weights of one straight step of length dpl, split at B-spline cell faces."""
     ivx = (ipx - 1) // gdx + 1
     ivz = (ipz - 1) // gdz + 1
     ivxo = (ipxo - 1) // gdx + 1
@@ -272,21 +310,22 @@ def _segment(
     vrat[nhp] = F(1.0)
     chp[nhp] = 0
     vel = _velocity(F, rx0, rz0, ipxo, ipzo, veln, nnx, nnz, gox, goz, dnx, dnz)
-    v = ((rx0 - gox) - F(ivxo - 1) * dvx) / dvx
-    w = ((rz0 - goz) - F(ivzo - 1) * dvz) / dvz
-    basis(F, v, vi)
-    basis(F, w, wi)
     ivxt = ivxo
     ivzt = ivzo
+    pgx = rx0
+    pgz = rz0
     for k in range(1, nhp + 1):
         velo = vel
-        vio[:] = vi
-        wio[:] = wi
         if k > 1:
             if chp[k - 1] == 1:
                 ivxt = ivx
             elif chp[k - 1] == 2:
                 ivzt = ivz
+        # lant: the start of the sub-segment in the cell of the sub-segment (the Fortran keeps the old cell's)
+        v = ((pgx - gox) - F(ivxt - 1) * dvx) / dvx
+        w = ((pgz - goz) - F(ivzt - 1) * dvz) / dvz
+        basis(F, v, vio)
+        basis(F, w, wio)
         rigz = rz0 + vrat[k] * (rz1 - rz0)
         rigx = rx0 + vrat[k] * (rx1 - rx0)
         ipxt = int((rigx - gox) / dnx) + 1
@@ -306,3 +345,5 @@ def _segment(
                 rd2 = vio[m - 1] * wio[l - 1] / (velo * velo)
                 rd1 = -(rd1 + rd2) * dinc / F(2.0)
                 fdm[ivzt - 2 + l, ivxt - 2 + m] = rd1 + fdm[ivzt - 2 + l, ivxt - 2 + m]
+        pgx = rigx
+        pgz = rigz
