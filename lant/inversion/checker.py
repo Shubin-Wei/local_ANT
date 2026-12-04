@@ -69,10 +69,10 @@ def run(cfg, size, flip=None):
         vs1d = np.asarray(pr.vs[:, 0, 0], float)
         amp = float(cfg["checker"]["amplitude"])
         from ..plotting.maps import section_lines
-        from ..stations import read_csv
+        from ..stations import used
 
         is_line = cfg["data"]["array"] == "line"
-        lines = section_lines(read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv")), line=is_line)
+        lines = section_lines(used(cfg), line=is_line)
         pattern = P.checker_pattern(g, float(size), amp, lines[0] if is_line else None)
         sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)

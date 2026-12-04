@@ -21,10 +21,6 @@ from . import maps, style
 from .style import plt
 
 
-def _stations(cfg):
-    return ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
-
-
 def grid_model(rows):
     """rows lon lat depth value -> (lon, lat, depth, V [nlon, nlat, nz])."""
     lon, lat, dep = (np.unique(np.round(rows[:, k], 6)) for k in range(3))
@@ -50,11 +46,11 @@ def make(cfg, step, pdir):
     start_model(step, dpi)
     residuals(pdir, step.fig("residuals"), dpi)
     try:
-        paths(cfg, pdir, _stations(cfg), step.fig("paths"), step.say)
+        paths(cfg, pdir, ST.used(cfg), step.fig("paths"), step.say)
     except Exception as exc:
         step.say("  paths not drawn: %s" % exc)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
-    sta = _stations(cfg)
+    sta = ST.used(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
     lines = maps.section_lines(sta, line=is_line)
@@ -240,7 +236,7 @@ def checker(cfg, step, pdir, z, vs1d):
         labels.append("%g km" % zk)
     amp = 100 * float(cfg["checker"]["amplitude"])
     r = 5 * np.ceil(amp / 5)
-    sta = _stations(cfg)
+    sta = ST.used(cfg)
     is_line = cfg["data"]["array"] == "line"
     lines = maps.section_lines(sta, line=is_line)
     if is_line:  # a line array: the input and the recovered checkerboard along the line

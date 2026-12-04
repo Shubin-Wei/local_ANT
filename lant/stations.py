@@ -120,3 +120,10 @@ def read_csv(path):
                 elev=float(r["elevation"]) if r["elevation"] else float("nan"),
             )
     return out
+
+
+def used(cfg):
+    """The stations of lant cc and the steps after it: those of the cleaned days (1_clean/stations_used.csv) without
+    data.exclude_stations."""
+    sta = read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
+    return {k: v for k, v in sta.items() if k not in set(cfg["data"]["exclude_stations"])}

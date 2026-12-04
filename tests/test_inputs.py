@@ -6,6 +6,16 @@ import pytest
 from lant import clean, config, init, records, stations
 
 
+def test_stations_after_lant_cc_leave_out_the_excluded(tmp_path):
+    (tmp_path / "1_clean").mkdir()
+    stations.write_csv(
+        str(tmp_path / "1_clean" / "stations_used.csv"),
+        {n: dict(lon=100.0 + k, lat=30.0, elev=0.0) for k, n in enumerate(("XX.A1", "XX.A2", "XX.A3"))},
+    )
+    cfg = {"output_dir": str(tmp_path), "data": {"exclude_stations": ["XX.A2"]}}
+    assert sorted(stations.used(cfg)) == ["XX.A1", "XX.A3"]
+
+
 def test_station_table_forms(tmp_path):
     p = tmp_path / "a.csv"
     p.write_text("network,station,longitude,latitude,elevation\nXX,A1,100.0,30.0,12\nXX,A2,100.01,30.01,\n")
