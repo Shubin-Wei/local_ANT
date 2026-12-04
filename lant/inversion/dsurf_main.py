@@ -364,6 +364,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     r_rows, r_cols, r_values, r_rhs = reg.rows(project.vs[:-1, 1:-1, 1:-1], dall)
     rhs = np.r_[cbst * scale, r_rhs]
     seconds["assembly"] = time.perf_counter() - start
+    out.say(" solving the linear system (LSMR)...")  # lant: a stage line between the rays and the result
     start = time.perf_counter()
     solution = solve(
         np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values], dall + reg.row_count(), maxvp, rhs

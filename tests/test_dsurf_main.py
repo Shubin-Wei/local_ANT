@@ -87,3 +87,20 @@ def test_noise_per_period_in_seconds(tmp_path):
     np.savetxt(d / dsurf_main.NOISE_FILE, np.c_[[99.0], [0.01]])
     with pytest.raises(ValueError, match="no noise"):
         dsurf_main.synthetic_data(p, true_vs, 1, None, k, noise_file=d / dsurf_main.NOISE_FILE)
+
+
+def test_progress_shows_the_stages_of_every_iteration():
+    from lant.inversion.run import Progress
+
+    said = []
+    p = Progress(said.append)
+    for it in (1, 2):
+        p.write(" computing sensitivity matrix...\n Rayleigh wave phase velocity depth kernel\n")
+        p.write(" solving the linear system (LSMR)...\n")
+        p.write(" %dth iteration...\n mean,std_devs and rms of residual after weighting:   -2.4 33.5 0.034\n" % it)
+    assert said[:3] == [
+        "  iteration 1: depth kernels and ray tracing",
+        "  iteration 1: solving the linear system (LSMR)",
+        "  iteration 1: residuals after weighting, mean -2.4, standard deviation 33.5",
+    ]
+    assert said[3] == "  iteration 2: depth kernels and ray tracing" and len(said) == 6

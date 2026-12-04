@@ -198,7 +198,8 @@ def solve(pdir, n_cores, step):
 
 
 class Progress:
-    """Screen of dsurf_main for lant: one line per iteration (the full screen output is in DSurfTomo.in.log)."""
+    """Screen of dsurf_main for lant: the stages of every iteration (depth kernels and rays, solution) and its
+    residuals (the full screen output is in DSurfTomo.in.log)."""
 
     def __init__(self, say):
         self.say, self.buf, self.it = say, "", 0
@@ -207,7 +208,12 @@ class Progress:
         self.buf += text
         while "\n" in self.buf:
             line, self.buf = self.buf.split("\n", 1)
-            if "th iteration" in line:
+            if "computing sensitivity matrix" in line:
+                self.it += 1
+                self.say("  iteration %d: depth kernels and ray tracing" % self.it)
+            elif "solving the linear system" in line:
+                self.say("  iteration %d: solving the linear system (LSMR)" % self.it)
+            elif "th iteration" in line:
                 self.it = int(line.split("th")[0])
             elif "rms of residual" in line:
                 mean, std = line.split(":")[1].split()[:2]
