@@ -20,8 +20,13 @@ from . import __version__
 
 
 class _Tee:
+    """A stream that also writes into the log; everything else (encoding, isatty, fileno ...) is the stream's."""
+
     def __init__(self, stream, fh):
         self.stream, self.fh = stream, fh
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
 
     def write(self, text):
         self.stream.write(text)
