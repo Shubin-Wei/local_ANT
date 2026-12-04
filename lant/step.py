@@ -60,10 +60,15 @@ class Step:
             if name.endswith((".png", ".pdf")):
                 os.remove(os.path.join(self.figures, name))
         self._log = open(os.path.join(self.dir, "log.txt"), "a")
+        if self._log.tell():  # the runs before this one stay above a dividing line
+            self._log.write("\n%s\n" % ("=" * 116))
         self._out, self._err = sys.stdout, sys.stderr
         sys.stdout, sys.stderr = _Tee(sys.stdout, self._log), _Tee(sys.stderr, self._log)
         self.t0 = time.time()
-        self.say("lant %s %s  (configuration %s)" % (__version__, os.path.basename(self.dir), self.cfg["_file"]))
+        self.say(
+            "lant %s %s, %s  (configuration %s)"
+            % (__version__, os.path.basename(self.dir), datetime.date.today().isoformat(), self.cfg["_file"])
+        )
         self._write_params()
         return self
 
