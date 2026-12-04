@@ -41,16 +41,16 @@ class Step:
     def __init__(self, cfg, folder, sections):
         self.cfg = cfg
         self.dir = os.path.join(cfg["output_dir"], folder)
+        self.figures = os.path.join(self.dir, "figures")
         self.sections = sections
         self.derived = {}
         self.numbers = {}
 
     def __enter__(self):
-        figures = os.path.join(self.dir, "figures")
-        os.makedirs(figures, exist_ok=True)
-        for name in os.listdir(figures):  # the figures of an earlier run of this step
+        os.makedirs(self.figures, exist_ok=True)
+        for name in os.listdir(self.figures):  # the figures of an earlier run of this step
             if name.endswith((".png", ".pdf")):
-                os.remove(os.path.join(figures, name))
+                os.remove(os.path.join(self.figures, name))
         self._log = open(os.path.join(self.dir, "log.txt"), "a")
         self._out = sys.stdout
         sys.stdout = _Tee(sys.stdout, self._log)
@@ -77,7 +77,7 @@ class Step:
         print("[%s] %s" % (stamp, text), flush=True)
 
     def fig(self, name):
-        return os.path.join(self.dir, "figures", name)
+        return os.path.join(self.figures, name)
 
     def path(self, *parts):
         return os.path.join(self.dir, *parts)

@@ -1,17 +1,30 @@
 """Figures of step 2 (2_cc/figures):
 
-ccf_<band>Hz.png    the stacked correlations against distance in sub-bands of the correlation band (at most a factor 4
-                    wide each): above, an image of the traces averaged in narrow distance bins; below, wiggles averaged
-                    in wider bins.  Dashed lines: the fastest and slowest velocity of data.velocity_range_kms.  Surface
-                    waves appear as a moveout between them, on both sides when the noise comes from all directions.
+ccf_<band>Hz.png    the stacked correlations against distance in sub-bands of the correlation band, with edges at
+                    periods on the 1-2-5 sequence (... 0.5, 1, 2, 5, 10 s), all periods below SHORT_S (0.5 s) in one
+                    band (a correlation band edge off the sequence runs to the next value, a piece narrower than a
+                    factor 1.5 is left out; a filtered trace of a narrower period range is close to a single period):
+                    named by frequency, labelled with frequencies and periods; above, an image, below,
+                    wiggles (panels of equal height) of the traces averaged in distance bins as wide as the median
+                    station spacing, rounded to 1-2-5 (doubled until there are at most 250 bins), each pair normalised
+                    to its largest value; every bin with a pair is drawn.  Lags of each band to the shorter of
+                    PERIODS periods of its lowest frequency and 1.1 x the slowest velocity's arrival at the longest
+                    distance, rounded up to 1-2-5 (at most cc.maxlag_s); distances to where the slowest velocity
+                    arrives at that lag (at most the longest distance), so high bands show the short offsets their
+                    signal reaches.  Dashed lines: the fastest and slowest velocity of data.velocity_range_kms.
+                    Surface waves appear as a moveout between them, on both sides when the noise comes from all
+                    directions.
 ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-band: the stack with its signal window
                     (between the two velocities) and noise window, the sub-stacks in time order below it (a stable
                     arrival means a stable correlation; a sub-stack that differs points at a problem of a station on
                     that day or at a strong local source), and the signal-to-noise ratio of the symmetric component of
                     the stack of the first n sub-stacks.
-The lag axis ends a little after the slowest velocity reaches the longest distance shown.
+In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
+
+Redraw them from an existing 2_cc:  python -m lant.plotting.cc_figures -c config.yaml [-o folder]
 """
 
+import argparse
 import math
 import os
 
@@ -19,17 +32,42 @@ import h5py
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
+from ..geo import nearest_neighbour_km, nice_number
 from . import style
 from .style import plt
 
 CHUNK = 2000  # pairs read and filtered at a time
+STEPS = (1.0, 2.0, 5.0)
+MAX_BINS = 250
+SHORT_S = 0.5  # periods below this go into one band
+PERIODS = 20  # lag shown: at most this many periods of a band's lowest frequency (display choice)
 
 
-def bands(fmin, fmax, ratio=4.0):
-    """The correlation band cut into geometrically equal sub-bands at most `ratio` wide."""
-    n = max(1, math.ceil(math.log(fmax / fmin) / math.log(ratio) - 1e-9))
-    e = fmin * (fmax / fmin) ** (np.arange(n + 1) / n)
-    return [(float("%.3g" % e[k]), float("%.3g" % e[k + 1])) for k in range(n)]
+def bands(fmin, fmax):
+    """Frequency bands (low, high) of the correlation band cut at the periods on 1-2-5 inside it, those below SHORT_S
+    left out (the shortest periods in one band); pieces narrower than a factor 1.5 left out."""
+    t0, t1 = 1 / fmax, 1 / fmin
+    k0, k1 = math.floor(math.log10(t0)), math.ceil(math.log10(t1))
+    p = [float("%.6g" % (s * 10.0**k)) for k in range(k0, k1 + 1) for s in STEPS]
+    e = [t0] + sorted(v for v in p if t0 < v < t1 and v >= SHORT_S) + [t1]
+    pieces = [(a, b) for a, b in zip(e[:-1], e[1:]) if b / a >= 1.5]
+    return [(float("%.6g" % (1 / b)), float("%.6g" % (1 / a))) for a, b in reversed(pieces)]
+
+
+def bin_width(spacing, dmax):
+    """Distance bins: the station spacing rounded to 1-2-5, doubled (on 1-2-5) until at most MAX_BINS cover dmax."""
+    w = nice_number(spacing, "nearest", STEPS)
+    while dmax / w >= MAX_BINS:
+        w = nice_number(2 * w, "up", STEPS)
+    return w
+
+
+def window(band, dmax, v_slow, maxlag):
+    """Lag and distance shown for a band: PERIODS periods of its lowest frequency or 1.1 x the slowest velocity's
+    arrival at dmax, whichever is shorter, rounded up to 1-2-5 (at most maxlag); the distance the slowest velocity
+    covers in that lag (at most dmax)."""
+    tm = min(maxlag, nice_number(min(PERIODS / band[0], 1.1 * dmax / v_slow), "up", STEPS))
+    return tm, min(dmax, tm * v_slow)
 
 
 def lag_window(dist, v_slow, maxlag, extra=1.1):
@@ -67,44 +105,42 @@ def make(cfg, step):
         xy = np.c_[np.r_[h["lon1"][:], h["lon2"][:]], np.r_[h["lat1"][:], h["lat2"][:]]]
         v_slow, v_fast = (float(v) for v in cfg["data"]["velocity_range_kms"])
         dmax = float(dist[idx].max())
-        tmax = lag_window(dmax, v_slow, maxlag)
-        bs = bands(fmin, fmax)
+        u = np.unique(xy, axis=0)
+        spacing = float(np.median(nearest_neighbour_km(u[:, 0], u[:, 1])))
         nlag = h["ccf"].shape[1]
         lag = (np.arange(nlag) - nlag // 2) / fs
-        keep = np.abs(lag) <= tmax + 0.5 / fs
-        few = idx.size < 2000
-        img_e = np.linspace(0, dmax * 1.0001, 251 if not few else 101)
-        wig_e = np.linspace(0, dmax * 1.0001, 51 if not few else 31)
+        view = {}  # band -> (lags kept, distance shown, bin edges)
+        for b in bands(fmin, fmax):
+            tm, dm = window(b, dmax, v_slow, maxlag)
+            w = bin_width(spacing, dm)
+            view[b] = (np.abs(lag) <= tm + 0.5 / fs, dm, w * np.arange(math.floor(dm / w) + 2))
+            step.say(
+                "  %g-%g Hz (%g-%g s): lags to %g s, distances to %.3g km, bins %g km"
+                % (*b, 1 / b[1], 1 / b[0], tm, dm, w)
+            )
+        bs = list(view)
         acc = {
-            b: [
-                np.zeros((len(img_e) - 1, keep.sum())),
-                np.zeros(len(img_e) - 1),
-                np.zeros((len(wig_e) - 1, keep.sum())),
-                np.zeros(len(wig_e) - 1),
-                np.zeros(len(wig_e) - 1),
-            ]
-            for b in bs
+            b: [np.zeros((len(e) - 1, k.sum())), np.zeros(len(e) - 1), np.zeros(len(e) - 1)]
+            for b, (k, _, e) in view.items()
         }
         order = idx[np.argsort(dist[idx])]
         for c0 in range(0, order.size, CHUNK):
             sel = np.sort(order[c0 : c0 + CHUNK])
             x = h["ccf"][sel].astype(np.float64)
             d = dist[sel]
-            for b in bs:
-                y = sosfiltfilt(_sos(fs, b), x - x.mean(axis=1, keepdims=True), axis=1)[:, keep]
+            for b, (keep, dm, edges) in view.items():
+                n = d <= dm
+                if not n.any():
+                    continue
+                y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)[:, keep]
                 y /= np.abs(y).max(axis=1, keepdims=True) + 1e-30
+                i = np.digitize(d[n], edges) - 1
                 a = acc[b]
-                i = np.clip(np.digitize(d, img_e) - 1, 0, len(img_e) - 2)
                 np.add.at(a[0], i, y)
                 np.add.at(a[1], i, 1)
-                j = np.clip(np.digitize(d, wig_e) - 1, 0, len(wig_e) - 2)
-                np.add.at(a[2], j, y)
-                np.add.at(a[3], j, 1)
-                np.add.at(a[4], j, d)
-    t = lag[keep]
-    minpairs = 3 if few else 10
-    for b in bs:
-        section(acc[b], img_e, wig_e, t, b, (v_fast, v_slow), minpairs, step.fig("ccf_%g-%gHz" % b), dpi)
+                np.add.at(a[2], i, d[n])
+    for b, (keep, dm, edges) in view.items():
+        section(acc[b], edges, dm, lag[keep], b, (v_fast, v_slow), step.fig("ccf_%g-%gHz" % b), dpi)
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones
@@ -122,22 +158,26 @@ def make(cfg, step):
             step.say("  figure of %s not drawn: %s" % (names[p], exc))
 
 
-def section(a, img_e, wig_e, t, band, vel, minpairs, out, dpi):
-    img = np.where(a[1][:, None] > 0, a[0] / np.maximum(a[1], 1)[:, None], np.nan)
-    img /= np.nanmax(np.abs(img), axis=1, keepdims=True) + 1e-30
-    ok = a[3] >= minpairs
-    wig = a[2][ok] / a[3][ok][:, None]
-    wig /= np.abs(wig).max(axis=1, keepdims=True) + 1e-30
-    dw = a[4][ok] / a[3][ok]
-    h = wig_e[1] - wig_e[0]
-    fig, (a1, a2) = plt.subplots(2, 1, figsize=(7.6, 8.0), sharex=True, gridspec_kw={"hspace": 0.06})
-    clip = np.nanpercentile(np.abs(img), 98) if np.isfinite(img).any() else 1.0
+def section(a, edges, dm, t, band, vel, out, dpi):
+    """Image (above) and wiggles (below) of the bin averages a = [sum of traces, pairs, sum of distances]."""
+    ok = a[1] > 0
+    avg = a[0][ok] / a[1][ok][:, None]
+    avg /= np.abs(avg).max(axis=1, keepdims=True) + 1e-30
+    img = np.full(a[0].shape, np.nan)
+    img[ok] = avg
+    dw = a[2][ok] / a[1][ok]
+    h = edges[1] - edges[0]
+    fig, (a1, a2) = plt.subplots(
+        2, 1, figsize=(7.6, 12.0), sharex=True, gridspec_kw={"hspace": 0.04, "height_ratios": [1, 1]}
+    )
+    clip = np.percentile(np.abs(avg), 98)
     a1.set_facecolor("0.5")
-    a1.pcolormesh(_edges(t), img_e, img, cmap="gray_r", vmin=-clip, vmax=clip, shading="flat", rasterized=True)
-    for c, y in zip(dw, wig):
+    a1.pcolormesh(_edges(t), edges, img, cmap="gray_r", vmin=-clip, vmax=clip, shading="flat", rasterized=True)
+    lw = 0.5 if ok.sum() <= 100 else 0.3
+    for c, y in zip(dw, avg):
         a2.fill_between(t, c, c + y * h, where=y > 0, color="0.35", lw=0)
-        a2.plot(t, c + y * h, color="k", lw=0.4)
-    ylim = (0, img_e[-1] + h)
+        a2.plot(t, c + y * h, color="k", lw=lw)
+    ylim = (0, dm + h)
     for ax in (a1, a2):
         ax.set_xlim(t[0], t[-1])
         ax.set_ylim(*ylim)
@@ -148,7 +188,7 @@ def section(a, img_e, wig_e, t, band, vel, minpairs, out, dpi):
     a1.text(
         0.015,
         0.03,
-        "%g–%g Hz" % band,
+        "%g–%g Hz (%g–%g s)" % (*band, 1 / band[1], 1 / band[0]),
         transform=a1.transAxes,
         ha="left",
         va="bottom",
@@ -160,7 +200,7 @@ def section(a, img_e, wig_e, t, band, vel, minpairs, out, dpi):
     for i, (v, col) in enumerate(zip(vel, (style.FAST, style.SLOW))):
         a2.text(
             0.985,
-            0.03 + 0.07 * (1 - i),
+            0.03 + 0.05 * (1 - i),
             "%g km/s" % v,
             transform=a2.transAxes,
             ha="right",
@@ -275,3 +315,27 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
     style.plain_log(ax2.yaxis)
     ax2.legend(loc="upper left")
     style.save(fig, step.fig("ccf_time_" + name), dpi)
+
+
+def main(argv=None):
+    """Redraw the figures of an existing 2_cc (into 2_cc/figures, or the folder given)."""
+    from .. import config
+    from ..step import Step
+
+    p = argparse.ArgumentParser(prog="python -m lant.plotting.cc_figures", description=main.__doc__)
+    p.add_argument("-c", "--config", required=True)
+    p.add_argument("-o", "--out", help="folder of the figures (default: 2_cc/figures)")
+    a = p.parse_args(argv)
+    cfg = config.load(a.config)
+    step = Step(cfg, "2_cc", [])
+    if a.out:
+        step.figures = os.path.abspath(a.out)
+    os.makedirs(step.figures, exist_ok=True)
+    for name in os.listdir(step.figures):  # band names may differ from the earlier drawing
+        if name.startswith("ccf_") and name.endswith(".png"):
+            os.remove(os.path.join(step.figures, name))
+    make(cfg, step)
+
+
+if __name__ == "__main__":
+    main()
