@@ -45,15 +45,20 @@ def save_day(path, names, data, ok, attrs):
 
 
 def load_day(path, names=None):
-    """-> (names, data [station, sample] float32 with 0 in gaps, valid mask, attrs); names: only these stations."""
+    """-> (names, data [station, sample] float32 with 0 in gaps, valid mask, attrs); names: only these stations.
+
+    The stations come in alphabetical order whatever their order in the file (lant cc numbers the pairs of the
+    sorted names; a file assembled by hand need not be sorted)."""
     with h5py.File(path, "r") as h:
         have = [s.decode() for s in h["stations"][:]]
-        rows = list(range(len(have))) if names is None else [k for k, s in enumerate(have) if s in set(names)]
+        rows = [k for k, s in enumerate(have) if names is None or s in set(names)]
         x = h["data"][rows] if rows else np.zeros((0, h["data"].shape[1]), np.float32)
         attrs = dict(h.attrs)
+    order = np.argsort([have[k] for k in rows], kind="stable")
+    x = x[order]
     ok = np.isfinite(x)
     x[~ok] = 0.0
-    return [have[k] for k in rows], x, ok, attrs
+    return [have[rows[i]] for i in order], x, ok, attrs
 
 
 def _sources(recs, names, t0):

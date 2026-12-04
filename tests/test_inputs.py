@@ -175,6 +175,9 @@ def test_cleaned_day_file(tmp_path):
     assert attrs["fs"] == 10.0 and clean._reusable(path, opt, "abc")  # same settings and raw files: reused
     assert not clean._reusable(path, opt, "abd") and not clean._reusable(path, dict(opt, fs=20.0), "abc")
     assert not clean._reusable(path, dict(opt, prefilter_hz=[0.5, 10.0]), "abc")
+    clean.save_day(path, ["C", "A", "B"], x, ok, dict(opt, sources="abc"))  # not in alphabetical order (by hand)
+    names, y, ok2, _ = clean.load_day(path)
+    assert names == ["A", "B", "C"] and (ok2 == ok[[1, 2, 0]]).all() and (y[ok2] == x[[1, 2, 0]][ok2]).all()
 
 
 def test_init_suggestions_and_written_file(tmp_path):
