@@ -385,3 +385,22 @@ def test_run_against_the_previous_dispersion_table(tmp_path):
     c2[0, 1] *= 1.01
     ok2 = np.array([[True, True], [False, True]])
     assert disp_run.against_previous(path, ok2, c2, freqs, sta1, sta2, dist) == (2, 1, 1, 1)
+
+
+def test_substacks_of_pairs_missing_on_some_days(tmp_path):
+    """Day files hold their own pairs (by stack index); a pair absent from a day has zeros and count 0 there."""
+    import h5py
+
+    files = []
+    for d, pairs in enumerate(([0, 2, 5], [2, 3])):
+        f = str(tmp_path / ("day%d.h5" % d))
+        with h5py.File(f, "w") as h:
+            h["pair"] = np.array(pairs)
+            h["ccf"] = np.array([[[10 * p + s] * 3 for p in pairs] for s in range(2)], np.float32)
+            h["count"] = np.array([[p + 1 for p in pairs]] * 2, np.int32)
+        files.append(f)
+    D._init(dict(day_files=files, nlag=3))
+    ccf, cnt = D._substacks(np.array([2, 3, 4]))
+    assert ccf.shape == (4, 3, 3) and cnt.shape == (4, 3)
+    assert ccf[:, :, 0].tolist() == [[20, 0, 0], [21, 0, 0], [20, 30, 0], [21, 31, 0]]
+    assert cnt.tolist() == [[3, 0, 0], [3, 0, 0], [3, 4, 0], [3, 4, 0]]

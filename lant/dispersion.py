@@ -302,10 +302,15 @@ G = {}
 
 
 def _init(shared):
+    import h5py
+
     from . import resources
 
     G.update(shared)
     resources.limit_threads(1)
+    # the day files stay open in the worker, their pair indices read once (not again for every task)
+    G["days"] = [h5py.File(f, "r") for f in G["day_files"]]
+    G["day_pairs"] = [h["pair"][:] for h in G["days"]]
 
 
 def _chunk(idx):
@@ -347,27 +352,19 @@ def delete_one_stacks(total, count, subs, wts, fs, maxlag, nt):
 
 def _substacks(idx):
     """Sub-stacks of the pairs idx from the day files -> (ccf [s, n, nlag], count [s, n])."""
-    import h5py
-
     out, wts = [], []
-    for f in G["day_files"]:
-        with h5py.File(f, "r") as h:
-            gp = h["pair"][:]
-            pos = np.searchsorted(gp, idx)
-            pos = np.clip(pos, 0, max(0, gp.size - 1))
-            hit = (gp.size > 0) & (gp[pos] == idx) if gp.size else np.zeros(len(idx), bool)
-            for s in range(h["count"].shape[0]):
-                a = np.zeros((len(idx), G["nlag"]))
-                c = np.zeros(len(idx))
-                if hit.any():
-                    rows = np.unique(pos[hit])
-                    blk = h["ccf"][s, rows, :].astype(np.float64)
-                    cc = h["count"][s, rows].astype(np.float64)
-                    where = {r: k for k, r in enumerate(rows)}
-                    for q in np.where(hit)[0]:
-                        a[q], c[q] = blk[where[pos[q]]], cc[where[pos[q]]]
-                out.append(a)
-                wts.append(c)
+    for h, gp in zip(G["days"], G["day_pairs"]):
+        pos = np.clip(np.searchsorted(gp, idx), 0, max(0, gp.size - 1))
+        hit = (gp[pos] == idx) if gp.size else np.zeros(len(idx), bool)
+        for s in range(h["count"].shape[0]):
+            a = np.zeros((len(idx), G["nlag"]))
+            c = np.zeros(len(idx))
+            if hit.any():
+                rows, at = np.unique(pos[hit], return_inverse=True)
+                a[hit] = h["ccf"][s, rows, :][at]
+                c[hit] = h["count"][s, rows][at]
+            out.append(a)
+            wts.append(c)
     return np.array(out).reshape(len(out), len(idx), G["nlag"]), np.array(wts).reshape(len(wts), len(idx))
 
 
