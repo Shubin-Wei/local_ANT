@@ -353,12 +353,12 @@ def test_pair_references_of_a_3d_model(tmp_path):
 
 def test_run_against_the_previous_dispersion_table(tmp_path):
     """A value moved by one cycle (r / c changed by a period) counts as moved, one changed by 1 % not; values only
-    in one of the two runs are new or no longer accepted."""
+    in one of the two runs are new or no longer accepted.  Node names such as 001 stay text."""
     from lant import disp_run
 
     freqs = np.array([2.0, 4.0])
     dist = np.array([3.0, 5.0])
-    sta1, sta2 = ["A", "A"], ["B", "C"]
+    sta1, sta2 = ["001", "001"], ["002", "003"]
     coords = {k: np.zeros(2) for k in ("lon1", "lat1", "lon2", "lat2")}
     c = np.array([[1.5, 1.2], [1.5, 1.2]])
     m = {"c": c, "sigma": np.zeros((2, 2)), "u": np.full((2, 2), np.nan), "u_sigma": np.zeros((2, 2))}

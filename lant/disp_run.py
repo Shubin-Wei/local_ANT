@@ -11,6 +11,7 @@ Results in OUTPUT/3_disp:
 The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
 """
 
+import csv
 import glob
 import json
 import math
@@ -171,16 +172,12 @@ def against_previous(path, ok, c, freqs, sta1, sta2, dist):
     of the previous pass, the passes are repeated until few values move."""
     if not os.path.exists(path):
         return None
-    try:
-        prev = np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8", usecols=(0, 1, 7, 9))
-    except (ValueError, IndexError):
-        return None
-    prev = np.atleast_1d(prev)
-    old = {
-        (a, b, round(float(f), 4)): float(v)
-        for a, b, f, v in zip(prev["sta1"], prev["sta2"], prev["frequency_hz"], prev["c_kms"])
-        if np.isfinite(v)
-    }
+    with open(path, newline="") as fh:  # station names stay text (001 is not 1)
+        old = {
+            (r["sta1"], r["sta2"], round(float(r["frequency_hz"]), 4)): float(r["c_kms"])
+            for r in csv.DictReader(fh)
+            if np.isfinite(float(r["c_kms"]))
+        }
     both = moved = new = 0
     for q, k in zip(*np.where(ok)):
         v = old.pop((sta1[q], sta2[q], round(float(freqs[k]), 4)), None)
