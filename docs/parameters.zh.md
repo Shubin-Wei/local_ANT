@@ -67,6 +67,7 @@
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
 | `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/dispersion.csv` 里的 Rayleigh 波相速度和/或群速度） |
+| `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `average_curve.csv` 和棋盘测试）；`null`：全部 |
 | `grid_km` | `null` | 水平节点间距；`null`：实测波长中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`；`null`：对所用数据的中位数曲线做一维反演 |

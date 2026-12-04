@@ -67,6 +67,7 @@ Every setting of the configuration file, its default and its basis. The template
 | Key | Default | Meaning and basis |
 |---|---|---|
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/dispersion.csv`) |
+| `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check `average_curve.csv` and the checkerboard); `null`: all |
 | `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
 | `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`; `null`: 1-D inversion of the median curves of the data used |

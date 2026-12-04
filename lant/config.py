@@ -186,6 +186,9 @@ def check_inv(cfg):
         raise ConfigError("inv.weight and inv.damping must be >= 0 (0: no smoothing / no damping)")
     if float(v["outlier_mad"]) <= 0:
         raise ConfigError("inv.outlier_mad must be positive")
+    b = v["band_hz"]
+    if b is not None and not (isinstance(b, (list, tuple)) and len(b) == 2 and 0 < float(b[0]) < float(b[1])):
+        raise ConfigError("inv.band_hz must be [lowest, highest] frequency in Hz (or null: all measurements)")
     if v["grid_km"] is not None and float(v["grid_km"]) <= 0:
         raise ConfigError("inv.grid_km must be positive (or null: from the wavelengths)")
     z = v["depths_km"]

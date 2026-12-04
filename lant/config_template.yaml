@@ -60,6 +60,7 @@ disp:                         # step 3: phase and group velocities (lant disp)
 
 inv:                          # step 4: 3-D inversion (lant inv)
   data: phase                 # travel times inverted: phase | group | both (Rayleigh phase and/or group velocity)
+  band_hz: null               # [lo, hi] Hz: only the measurements in this band are inverted (null: all)
   grid_km: null               # horizontal node spacing (null: median wavelength / 3, rounded down)
   depths_km: null             # depth nodes, from 0 (null: rule from the average curve, see the log)
   start_model_file: null      # two columns depth_km Vs_km/s (null: 1-D inversion of the median curve)

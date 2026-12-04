@@ -1,6 +1,6 @@
 """Step 4 (lant inv): 1-D starting model and 3-D direct inversion of the travel times.
 
-  0. data: inv.data = phase (the phase travel times), group (the group travel times) or both;
+  0. data: inv.data = phase (the phase travel times), group (the group travel times) or both; within inv.band_hz;
   1. average curves: the median velocity of each inversion period over the pairs (the measured frequencies on every
      fifth point of the 1-2-5 measurement grid, project.INV_EVERY; a period needs max(5, min(50, a quarter of the
      pairs)) pairs, in the average curves and in the 3-D inversion);
@@ -67,8 +67,12 @@ def run(cfg):
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         tab = read_dispersion(disp)
+        if inv["band_hz"] is not None:
+            lo, hi = (float(f) for f in inv["band_hz"])
+            tab = tab[(tab["frequency_hz"] >= lo) & (tab["frequency_hz"] <= hi)]
+            step.say("inv.band_hz: the measurements at %g-%g Hz" % (lo, hi))
         if tab.size == 0:
-            raise RuntimeError("%s has no accepted measurement" % disp)
+            raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
         recs, periods = P.records(tab, inv["data"])
         sel = on_grid(tab["frequency_hz"], P.INV_EVERY)
         need_pairs = step.derive(
