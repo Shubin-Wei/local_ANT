@@ -32,7 +32,7 @@ conda activate lant
 lant check
 ```
 
-地图由 GMT 6 绘制（环境里已包含）；没有 GMT 时其余功能照常。
+地图由 GMT 通过 PyGMT 绘制（环境里已包含两者）；没有它们时其余功能照常。
 
 ## 快速开始
 

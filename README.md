@@ -32,7 +32,7 @@ conda activate lant
 lant check
 ```
 
-GMT 6 (installed by the environment) draws the maps; without it everything else works.
+GMT through PyGMT (both installed by the environment) draws the maps; without them everything else works.
 
 ## Quick start
 

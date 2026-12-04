@@ -1,75 +1,90 @@
-"""GMT 6 (modern mode) for the map figures.
+"""GMT through PyGMT for the map figures: theme, relief, placing panels, saving.
 
-A figure is one shell script run in a temporary folder.  Relief (plots.relief): auto uses GMT's remote
-@earth_relief_03s (downloaded and cached by GMT; needs internet), a file name uses that grid, null draws no relief.
-When the relief cannot be had the map is drawn without it and the log says so.  Set LANT_KEEP_GMT=1 to keep the
-scripts.
+Relief (plots.relief): auto uses GMT's remote @earth_relief_03s (downloaded and cached by GMT; needs internet), a file
+name uses that grid, null draws no relief.  When the relief cannot be had the map is drawn without it and the log
+says so.
 """
 
 import functools
 import math
 import os
-import shlex
-import shutil
-import subprocess
 import tempfile
 
 import numpy as np
 
-SET = (
-    "gmt set FORMAT_GEO_MAP ddd.xxF FONT_ANNOT_PRIMARY 9p,Helvetica FONT_LABEL 10p,Helvetica "
-    "FONT_TITLE 11p,Helvetica MAP_FRAME_TYPE plain MAP_FRAME_PEN 0.5p MAP_TICK_LENGTH_PRIMARY 0.07c "
-    "MAP_ANNOT_OFFSET_PRIMARY 0.06c PS_LINE_JOIN round"
+FONT = "Times-Roman"  # the serif type of the other figures (matplotlib STIX), as journals print figures
+BOLD = "Times-Bold"
+THEME = dict(
+    FONT_ANNOT_PRIMARY="9p,%s" % FONT,
+    FONT_LABEL="10p,%s" % FONT,
+    FONT_TITLE="11p,%s" % FONT,
+    MAP_FRAME_TYPE="plain",
+    MAP_FRAME_PEN="0.5p",
+    MAP_TICK_LENGTH_PRIMARY="0.07c",
+    MAP_ANNOT_OFFSET_PRIMARY="0.06c",
+    PS_LINE_JOIN="round",
 )
-CHECK_CPT = "polar -I"  # red (slow) - white - blue (fast)
-
-
-class GMTError(RuntimeError):
-    pass
+CHECK_CPT = "polar"  # blue - white - red; reversed (reverse=True) for perturbations: red slow, blue fast
 
 
 @functools.lru_cache(maxsize=None)
 def available():
-    exe = shutil.which("gmt")
-    if not exe:
-        return None
+    """'PyGMT x, GMT y' or None when PyGMT (or the GMT library it needs) is missing."""
     try:
-        return subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+        import pygmt
+
+        with pygmt.clib.Session() as lib:
+            return "PyGMT %s, GMT %s" % (pygmt.__version__, lib.info["version"])
     except Exception:
         return None
 
 
+def gmt_version():
+    v = (available() or "GMT 0.0").split("GMT ")[-1]
+    return tuple(int(x) for x in v.split(".")[:2])
+
+
 def colorbar_fonts(length_cm, annot=9, label=10):
-    """Options of gmt colorbar for annotations and label of these sizes (points).  In modern mode GMT 6.5 and 6.6
-    scale a colour bar's fonts by sqrt(length / 15 cm); the remedy the GMT developers give is to set the sizes
-    divided by that factor, and GMT 6.7 adds -H, which turns the scaling off (GMT forum, "Multiple colorbars changes
-    the annotation fontsize", 2024-2026)."""
-    v = tuple(int(x) for x in ((available() or "0.0").split(".") + ["0"])[:2] if x.isdigit())
-    if v >= (6, 7):
-        return "-H --FONT_ANNOT_PRIMARY=%gp --FONT_LABEL=%gp" % (annot, label)
-    k = math.sqrt(length_cm / 15.0) if v >= (6, 5) else 1.0
-    return "--FONT_ANNOT_PRIMARY=%.3gp --FONT_LABEL=%.3gp" % (annot / k, label / k)
+    """(GMT settings, extra colorbar options) for annotations and label of these sizes (points).  In modern mode GMT
+    6.5 and 6.6 scale a colour bar's fonts by sqrt(length / 15 cm); the remedy the GMT developers give is to set the
+    sizes divided by that factor, and GMT 6.7 adds -H, which turns the scaling off (GMT forum, "Multiple colorbars
+    changes the annotation fontsize", 2024-2026)."""
+    v = gmt_version()
+    k = math.sqrt(length_cm / 15.0) if (6, 5) <= v < (6, 7) else 1.0
+    fonts = dict(FONT_ANNOT_PRIMARY="%.3gp,%s" % (annot / k, FONT), FONT_LABEL="%.3gp,%s" % (label / k, FONT))
+    return fonts, ({"H": True} if v >= (6, 7) else {})
 
 
-def run(tmp, pre, cmd, out, dpi=300):
-    """Run the commands `pre` (before the session) and `cmd` (inside it) -> out.png."""
-    if not available():
-        raise GMTError("GMT 6 is not installed (conda install -c conda-forge gmt): map not drawn")
-    q = shlex.quote
-    script = os.path.join(tmp, "draw.sh")
-    with open(script, "w") as f:
-        f.write(
-            "set -e\nexport GMT_TMPDIR=%s GMT_USERDIR=%s\ncd %s\n%s\ngmt begin figure png A+m0.25c,E%d\n%s\n%s\n"
-            "gmt end\n" % (q(tmp), q(tmp), q(tmp), "\n".join(pre), dpi, SET, "\n".join(cmd))
-        )
-    r = subprocess.run(["bash", script], capture_output=True, text=True)
-    if r.returncode != 0 or "ERROR" in r.stderr:
-        raise GMTError("GMT failed for %s:\n%s\n(script: %s)" % (out, r.stderr[-2000:], script))
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    shutil.move(os.path.join(tmp, "figure.png"), out + ".png")
-    if not os.environ.get("LANT_KEEP_GMT"):
-        shutil.rmtree(tmp, ignore_errors=True)
-    return out + ".png"
+class Canvas:
+    """A PyGMT figure whose plot origin is moved to absolute positions (cm from the first origin)."""
+
+    def __init__(self, tmp):
+        import pygmt
+
+        self.fig = pygmt.Figure()
+        self.x = self.y = 0.0
+        self.tmp = tmp
+
+    def cpt(self, name, cmap, lo, hi, reverse=False):
+        """A continuous colour table over [lo, hi] -> its file (in the figure's temporary folder)."""
+        import pygmt
+
+        path = os.path.join(self.tmp, name + ".cpt")
+        pygmt.makecpt(cmap=cmap, series=[lo, hi], reverse=reverse, background=True, output=path)
+        return path
+
+    def at(self, x, y):
+        if (x, y) != (self.x, self.y):
+            self.fig.shift_origin(xshift="%.4fc" % (x - self.x), yshift="%.4fc" % (y - self.y))
+            self.x, self.y = x, y
+        return self.fig
+
+    def colorbar(self, length_cm, annot=9, label=10, **kw):
+        import pygmt
+
+        fonts, extra = colorbar_fonts(length_cm, annot, label)
+        with pygmt.config(**fonts):
+            self.fig.colorbar(**kw, **extra)
 
 
 def relief_source(setting):
@@ -78,44 +93,46 @@ def relief_source(setting):
     return "@earth_relief_03s" if setting == "auto" else str(setting)
 
 
-def relief_cmds(src, tmp, region, palette="gray"):
-    """Commands that cut the relief to the region, its shading and a colour table (pale grey under model maps,
-    coloured under the station map)."""
+def relief(canvas, src, region, palette="gray"):
+    """dict(topo, shade, cpt) of the relief cut to region (a little wider): the grid, its hill shading and a colour
+    table, pale grey under model maps, coloured under the station map."""
+    import pygmt
+
     W, E, S, N = region
     pad = 0.01
-    pre = [
-        "gmt grdcut %s -R%.5f/%.5f/%.5f/%.5f -G%s/topo.nc"
-        % (shlex.quote(src), W - pad, E + pad, S - pad, N + pad, tmp),
-        "gmt grdgradient %s/topo.nc -A315 -Nt%g -G%s/shade.nc" % (tmp, 0.22 if palette != "gray" else 0.5, tmp),
-        "read ZMIN ZMAX <<< \"$(gmt grdinfo -C %s/topo.nc | awk '{print $6, $7}')\"" % tmp,
-    ]
+    topo = pygmt.grdcut(grid=src, region=[W - pad, E + pad, S - pad, N + pad])
+    shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="t%g" % (0.22 if palette != "gray" else 0.5))
+    a, b = float(topo.min()), float(topo.max())
     if palette == "gray":
-        pre.append(
-            'gmt makecpt -Cgray -T$(awk -v a=$ZMIN -v b=$ZMAX \'BEGIN{printf "%%d/%%d", a-2.5*(b-a)-1, '
-            "b+0.3*(b-a)+1}') -Z > %s/relief.cpt" % tmp
-        )
+        cpt = canvas.cpt("relief", "gray", a - 2.5 * (b - a) - 1, b + 0.3 * (b - a) + 1)
     else:
-        pre.append(
-            "gmt makecpt -Cgeo -T$(awk -v a=$ZMIN -v b=$ZMAX 'BEGIN{printf \"%%d/%%d\", a, (b>a)?b:a+1}') -Z "
-            "> %s/relief.cpt" % tmp
-        )
-    return pre
+        cpt = canvas.cpt("relief", "geo", a, b if b > a else a + 1)
+    return dict(topo=topo, shade=shade, cpt=cpt)
 
 
-def draw(cfg, make, out, log=print):
-    """make(tmp, relief_src) -> (pre, cmd).  Drawn with relief if possible, else without (and said so)."""
-    src = relief_source(cfg["plots"]["relief"])
+def draw(cfg, make, out, log=print, region=None, palette="gray"):
+    """make(canvas, relief or None) draws the figure, with the relief of region (W, E, S, N) if possible, else without
+    it (and said so) -> out.png."""
+    import pygmt
+
+    if not available():
+        raise RuntimeError("PyGMT is not installed (conda install -c conda-forge pygmt): map not drawn")
+    src = relief_source(cfg["plots"]["relief"]) if region else None
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     for attempt in [src, None] if src else [None]:
-        tmp = tempfile.mkdtemp(prefix="lant_gmt_")
-        pre, cmd = make(tmp, attempt)
-        try:
-            return run(tmp, pre, cmd, out, int(cfg["plots"]["dpi"]))
-        except GMTError as exc:
-            if attempt is None:
-                raise
-            lines = str(exc).splitlines()[1:-1] or [""]
-            why = next((ln for ln in lines if "ERROR" in ln), lines[-1]).strip()
-            log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))
+        with tempfile.TemporaryDirectory(prefix="lant_gmt_") as tmp:
+            canvas = Canvas(tmp)
+            try:
+                with pygmt.config(**THEME):
+                    make(canvas, attempt and relief(canvas, attempt, region, palette))
+                    canvas.fig.savefig(out + ".png", dpi=int(cfg["plots"]["dpi"]), crop=True)
+                return out + ".png"
+            except pygmt.exceptions.GMTError as exc:
+                if attempt is None:
+                    raise
+                lines = [ln for ln in str(exc).splitlines() if ln.strip()] or ["?"]
+                why = next((ln for ln in lines if "ERROR" in ln), lines[-1]).strip()
+                log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))
 
 
 def region(lon, lat, pad=0.1, min_pad=0.005, min_aspect=0.4):
@@ -149,13 +166,14 @@ def nice_step(span, n=4):
 
 
 def scale_km(W, E, S, N):
+    """Length of the scale bar: about a fifth of the map width, on 1-2-5 x 10^k km (any size of array)."""
+    from ..geo import nice_number
+
     width_km = (E - W) * 111.195 * np.cos(np.radians(0.5 * (S + N)))
-    for v in (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100):
-        if v >= width_km / 5:
-            return v
-    return 100
+    return nice_number(width_km / 5, "down", (1.0, 2.0, 5.0))
 
 
 def geo_format(*steps):
+    """GMT settings for decimal-degree annotations with as many decimals as the steps need."""
     nd = max([2] + [len(("%.6f" % s).rstrip("0").split(".")[1]) for s in steps])
-    return "--FORMAT_GEO_MAP=DF --FORMAT_FLOAT_OUT=%%.%df --FORMAT_FLOAT_MAP=%%.%df" % (nd, nd)
+    return dict(FORMAT_GEO_MAP="DF", FORMAT_FLOAT_OUT="%%.%df" % nd, FORMAT_FLOAT_MAP="%%.%df" % nd)

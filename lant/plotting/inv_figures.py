@@ -63,9 +63,9 @@ def make(cfg, step, pdir):
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     sta = _stations(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
-    inside = _inside(sta, lon, lat, len(dep)) & np.isfinite(V)
-    vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
     lines = maps.section_lines(sta, cell_km(pdir))
+    inside = _inside(sta, lon, lat, len(dep), len(lines) == 1) & np.isfinite(V)
+    vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
     if len(lines) == 1:
         step.say("  a line array: the section along the line, no depth slices")
     else:
@@ -98,7 +98,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
         lo, hi = (float("%.3g" % np.nanpercentile(vz[inside], q)) for q in (2, 98))
         hi = max(hi, lo * 1.001 + 1e-3)
         layers.append((LO.ravel(), LA.ravel(), vz.ravel()))
-        ranges.append("%g/%g" % (lo, hi))
+        ranges.append((lo, hi))
         annots.append(maps.colorbar_ticks(lo, hi))
     labels = ["%g km" % z for z in slice_depths(cfg, dep)]
     maps.panels(
@@ -116,15 +116,13 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
     )
 
 
-def _inside(sta, lon, lat, nz):
-    """Nodes inside the convex hull of the stations [nlon, nlat, nz] (for the colour range); for a spread too
-    narrow to hold a node (a line array), the nodes within one node spacing of a station."""
-    from matplotlib.path import Path
-
+def _inside(sta, lon, lat, nz, line):
+    """Nodes inside the convex hull of the stations [nlon, nlat, nz] (for the colour range); for a line array, or
+    a spread too narrow to hold a node, the nodes within one node spacing of a station."""
     slon = np.array([s["lon"] for s in sta.values()])
     slat = np.array([s["lat"] for s in sta.values()])
     LO, LA = np.meshgrid(lon, lat, indexing="ij")
-    m = Path(maps.hull_ring(slon, slat)).contains_points(np.c_[LO.ravel(), LA.ravel()]).reshape(LO.shape)
+    m = np.zeros(LO.shape, bool) if line else maps.inside_polygon(LO, LA, maps.hull_ring(slon, slat))
     if not m.any():
         kx, ky = geo.km_per_degree(float(np.mean(slat)))
         d = np.hypot((LO[..., None] - slon) * kx, (LA[..., None] - slat) * ky).min(axis=-1)
@@ -209,13 +207,14 @@ def paths(cfg, pdir, sta, out, log=print):
         "%.3g s %s, %d paths" % (periods[k - 1], "phase" if k <= nrc else "group", (a[:, 0] == k).sum()) for k in pick
     ]
 
-    def overlay(i, tmp, P):
+    def overlay(i, cv, R, J):
         m = a[a[:, 0] == pick[i]]
-        with open("%s/paths%d.txt" % (tmp, i), "w") as fh:
+        path = os.path.join(cv.tmp, "paths%d.txt" % i)
+        with open(path, "w") as fh:  # one segment per path
             for r in m:
                 fh.write(">\n%.6f %.6f\n%.6f %.6f\n" % tuple(r[1:]))
         pen, tr = (0.3, 50) if len(m) < 1000 else (0.15, 85)
-        return ["gmt plot %s/paths%d.txt %s -W%gp,black@%d" % (tmp, i, P, pen, tr)]
+        cv.fig.plot(data=path, pen="%gp,black" % pen, transparency=tr, region=R, projection=J)
 
     maps.panels(cfg, [None] * len(pick), labels, sta, out, ncol=3, show_stations=True, overlay=overlay, log=log)
 
@@ -263,7 +262,8 @@ def checker(cfg, step, pdir, z, vs1d):
                 (-r, r),
                 step.fig("checker"),
                 zmax=dep[-2] if len(dep) > 2 else dep[-1],
-                cpt="polar -I",
+                cpt=maps.G.CHECK_CPT,
+                reverse=True,
                 label="@~D@~Vs (%)",
                 contours=False,
                 titles=["Input", "Recovered"],
@@ -279,12 +279,13 @@ def checker(cfg, step, pdir, z, vs1d):
             labels,
             sta,
             step.fig("checker"),
-            "polar -I",
-            "-%g/%g" % (r, r),
+            maps.G.CHECK_CPT,
+            (-r, r),
             "a%gf%g" % (r / 2, r / 10),
             "@~D@~Vs (%)",
             ncol=4,
             show_stations=True,
+            reverse=True,
             log=step.say,
         )
     except Exception as exc:

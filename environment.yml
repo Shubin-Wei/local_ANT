@@ -4,15 +4,16 @@ name: lant
 channels:
   - conda-forge
 dependencies:
-  - python>=3.11
+  - python>=3.11,<3.14  # the versions the tests run on (3.14 starts process pools by forkserver)
   - numpy>=1.26
   - scipy
   - numba
   - h5py
   - obspy
-  - matplotlib
+  - matplotlib-base     # without the Qt GUI (figures are written to files)
   - pyyaml
-  - gmt>=6.1          # maps (optional: without it the maps are not drawn)
+  - gmt>=6.4          # maps, through PyGMT (optional: without them the maps are not drawn)
+  - pygmt>=0.19        # Figure.scalebar
   - ghostscript
   - pytest
   - pip

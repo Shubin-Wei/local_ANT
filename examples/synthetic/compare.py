@@ -148,11 +148,12 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
         labels,
         sta,
         out + "_slices",
-        "polar -I",
-        "-%g/%g" % (top, top),
+        "polar",
+        (-top, top),
         "a%gf%g" % (top / 2, top / 10),
         "@~D@~Vs (%)",
         overlay=maps.line_overlay(lines),
+        reverse=True,
     )
     for name, (lon, lat, dep, V) in (("true", T), ("lant", R)):
         maps.sections(
@@ -163,7 +164,8 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
             (-top, top),
             out + "_sections_" + name,
             zmax=zmax,
-            cpt="polar -I",
+            cpt="polar",
+            reverse=True,
             label="@~D@~Vs (%)",
             contours=False,
         )

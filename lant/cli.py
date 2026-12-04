@@ -123,6 +123,6 @@ def check():
     from .plotting import gmt
 
     v = gmt.available()
-    print("  %-10s %s" % ("gmt", v or "MISSING (maps are not drawn; conda install -c conda-forge gmt)"))
+    print("  %-10s %s" % ("pygmt", v or "MISSING (maps are not drawn; conda install -c conda-forge pygmt)"))
     print("lant %s: %s" % (__version__, "ready" if ok else "a package is missing (see above)"))
     return 0 if ok else 1
