@@ -53,7 +53,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 检查：
 
 - **`log.txt`**：用到的台站、台对和天数，复用的天。
-- **`figures/ccf_<频段>Hz.png`**：互相关随台距排列，互相关频带分成几个子频段各画一张（上为图像，下为按台距分组平均的波形）。面波表现为两条虚线（速度范围）之间的时距同相轴。噪声来自各个方向时零时延两侧都有；来自一个方向时主要在一侧。
+- **`figures/ccf_<频段>Hz.png`**：互相关随台距排列，互相关频带按周期的 1-2-5 序列（… 0.5、1、2、5、10 s）分成子频段各画一张，0.5 s 以下的周期合成一段（周期范围更窄时滤波后的波形接近单个周期），例如 0.1–20 Hz 分为 0.1–0.2、0.2–0.5、0.5–1、1–2、2–20 Hz。上为图像，下为按台距分组平均的波形，分组宽度为台间距（取到 1-2-5，测线上大致一个台间距一道；超过 250 组时加倍），每个台对先按自身最大值归一化。每个频段的时窗取该频段最低频率的 20 个周期和最慢速度在最长台对处到时的 1.1 倍中较短者（向上取到 1-2-5，不超过 `cc.maxlag_s`），台距画到最慢速度在这段时间内走到的距离：高频段只显示其信号能到达的短台距。日志里写着每个频段的时窗、台距和分组宽度。已有 `2_cc` 时重画这些图：`python -m lant.plotting.cc_figures -c config.yaml`。面波表现为两条虚线（速度范围）之间的时距同相轴。噪声来自各个方向时零时延两侧都有；来自一个方向时主要在一侧。
 - **`figures/ccf_time_*.png`**：三个台对：叠加波形及其信号窗（灰）和噪声窗（蓝），按时间排列的子叠加，以及前 n 个子叠加的叠加信噪比。到时应稳定，信噪比应随 n 增大。某个子叠加明显不同，说明当天某台有问题（钟差、仪器）或有强的局部源。可用 `data.exclude_stations` 去掉该台，或用 `data.start_date` / `end_date` 去掉这些天，再重跑这一步。
 
 结果：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用。
@@ -61,6 +61,8 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 ## 3. 相速度和群速度：`lant disp -c my.yaml`
 
 做什么：参考曲线，然后每个台对的相速度、群速度及其刀切误差，质量控制（方法第 4–5 节）。
+
+第一次运行前，从 `lant cc` 的互相关图上读面波能看到多远，写成 `disp.fj_max_distance_km`（F-J 谱只用这个距离以内的台对；`null`：全部台对）。
 
 按顺序检查：
 
@@ -86,11 +88,11 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。
 3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线及其中位数和标准差；**`figures/rejections.png`**：每个频率接受了多少台对，其余的被拒原因（原因名称见方法第 5 节）。
-4. **`figures/pair_*.png`**：三个示例台对：互相关及两个速度之间的窗口，相速度图像（波峰对应各种可能的整周数）和群速度图像。接受的相速度应落在同一条波峰上，群速度应在能量极大上。
+4. **`figures/pair_*.png`**：三个示例台对：互相关及两个速度之间的窗口，左边群速度图像、右边相速度图像（波峰对应各种可能的整周数），虚线为参考。接受的相速度应落在同一条波峰上，群速度应在能量极大上。
 
 不要为了多出点而放宽质控：`disp` 里的数字及其依据见 [parameters.zh.md](parameters.zh.md)。
 
-结果：`dispersion.csv`（接受的值，每行一个台对和频率，`c_kms` 和 `u_kms` 两列，被拒的一项留空；是 `lant inv` 的输入）、`measurements.h5`（全部值及每个被拒值的原因）、`reference.csv`、`fj.h5`。
+结果：`dispersion.csv`（接受的值，每行一个台对和频率，`c_kms`、`u_kms` 两列及其刀切误差 `sigma_kms`、`u_sigma_kms`，被拒的一项留空；是 `lant inv` 的输入）、`measurements.h5`（全部值及每个被拒值的原因）、`reference.csv`、`fj.h5`、`median_vs_reference.csv`。
 
 ## 4. 三维反演：`lant inv -c my.yaml`
 

@@ -34,7 +34,7 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fmin_hz` | init | lower band edge. Suggested: the longest pair r_max is 2 wavelengths at the fastest velocity, f = 2 v_fast / r_max (two-station far field, Bensen et al. 2007; Luo et al. 2015), lowered by the half-gain width of the Gaussian filter, × (1 − √(ln 2/α)) |
+| `fmin_hz` | init | lower band edge. Suggested: the longest pair r_max is 2 wavelengths at the fastest velocity, f = 2 v_fast / r_max (two-station far field, Bensen et al. 2007; Luo et al. 2015), lowered by the half-gain width of the Gaussian filter, × (1 − √(ln 2/α)), rounded down to the preferred numbers R″10 (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^k) |
 | `fmax_hz` | init | upper band edge; at most 0.4 × `clean.fs_hz` (Nyquist theorem; the anti-alias low-pass is at 0.8 × Nyquist). Suggested: 0.4 × the suggested `clean.fs_hz`. Where the measurements end is set by the data: see the signal-to-noise ratio and the rejections in the figures of `lant disp`, and lower this (with `clean.fs_hz`) to the band that holds data |
 | `maxlag_s` | init | lag window. Suggested: r_max / (0.6 v_slow) + 4 / fmin. 0.6: convention, group velocities in dispersive layers lie well below the phase velocity; 4 periods give the noise window after the arrival |
 | `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin) |
@@ -47,11 +47,11 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fmin_hz`, `fmax_hz` | `null` | measurement band; `null`: the correlation band narrowed so the edge filters keep half gain inside it, f_c (1 ∓ √(ln 2/α)) |
-| `per_octave` | 12 | measurement frequencies per octave (convention) |
+| `fmin_hz`, `fmax_hz` | `null` | measurement band; `null`: the correlation band narrowed so the edge filters keep half gain inside it, f_c (1 ∓ √(ln 2/α)). Measured at the frequencies of the 1-2-5 grid inside the band: steps of a tenth of the lower end of each segment 1–2, 2–5, 5–10 × 10^k Hz (1.0, 1.1, … 1.9, 2.0, 2.2, … 4.8, 5.0, 5.5, … 9.5, 10 Hz), neighbours 4–10 % apart: about the constant relative spacing of the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers; the inversion uses every fifth (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz) |
 | `reference` | `fj` | `fj` (F-J spectrum of the array), `model` (1-D Vs model), `file` (a curve) — methods §4 |
 | `reference_file` | `null` | `model`: `depth_km Vs_km/s` (1-D), or lant inv's `vs_model.csv` (3-D: each pair gets the model's phase velocity averaged along its path, Levshin & Ritzwoller 2001); `file`: `frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
+| `fj_max_distance_km` | `null` | F-J spectrum of the pairs up to this distance (`null`: all pairs, as CC-FJpy integrates over every pair it is given); F-J studies choose the distance range of their pairs: read from the correlation figures how far the surface waves are seen |
 | `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked instead of the largest value (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
 | `alpha` | 5 | width of the Gaussian filters, exp(−α((f′−f)/f)²) (FTAN). EGFAnalysisTimeFreq (Yao et al. 2006) takes α from the pair distance: 5 at 0 km, 8 at 100 km, 12 at 250 km, 20 at 500 km; 5 is its value for the paths of a dense array (up to a few tens of km) |
 | `group_window` | 0.3 | group arrival searched within ±30 % of the reference group velocity: a window that follows the reference with period, as EGFAnalysisTimeFreq takes it from a reference curve (refWinDisp.txt); the width 30 % is a convention |
@@ -67,10 +67,9 @@ Every setting of the configuration file, its default and its basis. The template
 | Key | Default | Meaning and basis |
 |---|---|---|
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/dispersion.csv`) |
-| `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 (lateral resolution ≈ one wavelength, three nodes sample it) |
-| `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3); the last node is a fixed half-space |
+| `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 rounded down to R″10 (lateral resolution ≈ one wavelength, at least three nodes sample it) |
+| `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`; `null`: 1-D inversion of the median curves of the data used |
-| `per_octave` | 4 | periods per octave used (a subset of the measured ones) |
 | `iterations` | 6 | iterations of the 3-D inversion |
 | `weight` | 0.5 | smoothing weight (rms travel-time misfit in s per rms roughness in km/s; data and model terms are means, so the value does not depend on the number of data or nodes; not the weight of a DSurfTomo.in). Convention; in synthetic inversions with Gaussian noise 0.35–0.5 recovered the model best; larger is smoother |
 | `damping` | 0.1 | damping towards the starting model (a mean over the parameters, like `weight`); keeps nodes without rays near the starting model. Convention |

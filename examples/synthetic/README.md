@@ -68,8 +68,10 @@ then ran `lant disp` again: lant follows the ridge from this point to both ends 
 
 | Model | Phase velocity | Group velocity |
 |---|---|---|
-| `layered` | 1.3–14 Hz: median deviation −0.2 %, all within 2.5 % (1.3 Hz, 15 pairs) | 3–12 Hz: median +1.3 %, up to +6.9 % near the minimum of the group velocity (8–9 Hz) |
-| `lvl` | 1.0–14 Hz: median −0.3 %, all within 1.8 % | 4.8–7.1 Hz within 2.9 %, up to +6.6 % near the minimum (8–9 Hz); 1.3–4.5 Hz up to 13 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
+| `layered` | 1.4–14 Hz (59 751 values): median deviation −0.2 %, all within 1.4 % | 3.2–12 Hz (19 578 values): median +1.4 %, up to +7.0 % near the minimum of the group velocity (8 Hz) |
+| `lvl` | 1.1–14 Hz (71 458 values): median −0.3 %, all within 1.7 % | 1.3–12 Hz (28 837 values): median +3.9 %; 4.8–7 Hz within 2.5 %, near the minimum (8–8.5 Hz) up to +6.6 %; 1.3–4.4 Hz up to 12.6 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
+
+Frequencies with at least 10 pairs.
 
 ## B. Inversion
 

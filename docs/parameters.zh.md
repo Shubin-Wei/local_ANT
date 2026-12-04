@@ -34,7 +34,7 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `fmin_hz` | init | 频带下限。建议值：最长台对 r_max 为最快速度下的 2 个波长，f = 2 v_fast / r_max（两台法远场，Bensen et al. 2007；Luo et al. 2015），再按高斯滤波器半增益宽度下调，× (1 − √(ln 2/α)) |
+| `fmin_hz` | init | 频带下限。建议值：最长台对 r_max 为最快速度下的 2 个波长，f = 2 v_fast / r_max（两台法远场，Bensen et al. 2007；Luo et al. 2015），再按高斯滤波器半增益宽度下调，× (1 − √(ln 2/α))，再向下取到优先数 R″10（1、1.2、1.5、2、2.5、3、4、5、6、8 × 10^k） |
 | `fmax_hz` | init | 频带上限，不超过 0.4 × `clean.fs_hz`（奈奎斯特采样定理；抗混叠低通在 0.8 倍奈奎斯特频率）。建议值：0.4 × 建议的 `clean.fs_hz`。实际能测到多高由数据决定：看 `lant disp` 图里的信噪比和剔除情况，再把它（连同 `clean.fs_hz`）降到有数据的频段 |
 | `maxlag_s` | init | 时延窗。建议值：r_max / (0.6 v_slow) + 4 / fmin。0.6 为约定：频散层中群速度可远低于相速度；4 个周期留作到时之后的噪声窗 |
 | `segment_s` | init | 段长，须大于时延窗的两倍（循环相关）。建议值：max(2.5 maxlag, 10 / fmin) |
@@ -47,11 +47,11 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `fmin_hz`、`fmax_hz` | `null` | 测量频带；`null`：互相关频带向内收，使端点滤波器的半增益点在带内，f_c (1 ∓ √(ln 2/α)) |
-| `per_octave` | 12 | 每倍频程的测量频率数（约定） |
+| `fmin_hz`、`fmax_hz` | `null` | 测量频带；`null`：互相关频带向内收，使端点滤波器的半增益点在带内，f_c (1 ∓ √(ln 2/α))。测量频率取带内的 1-2-5 网格：在 1–2、2–5、5–10 × 10^k Hz 各段内以该段下端的十分之一为步长（1.0、1.1、… 1.9、2.0、2.2、… 4.8、5.0、5.5、… 9.5、10 Hz），相邻相差 4–10 %，接近 AFTAN 和 EGFAnalysisTimeFreq 对数等间隔网格的相对间距，取整齐的数；反演每隔五个取一个（1、1.5、2、3、4、5、7.5 × 10^k Hz） |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维 Vs 模型）、`file`（一条曲线），见方法第 4 节 |
 | `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv`（三维：每个台对取模型沿其路径平均的相速度，Levshin & Ritzwoller 2001）；`file`：`frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
+| `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
 | `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
 | `alpha` | 5 | 高斯滤波器宽度，exp(−α((f′−f)/f)²)（FTAN）。EGFAnalysisTimeFreq（Yao et al. 2006）按台距取 α：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20；5 是它对密集台阵路径（几十千米以内）的取值 |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索：窗随周期沿参考曲线走，与 EGFAnalysisTimeFreq 由参考曲线（refWinDisp.txt）给出窗的做法相同；30 % 这个宽度是约定 |
@@ -67,10 +67,9 @@
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
 | `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/dispersion.csv` 里的 Rayleigh 波相速度和/或群速度） |
-| `grid_km` | `null` | 水平节点间距；`null`：实测波长中位数 / 3（横向分辨率约一个波长，用三个节点采样） |
-| `depths_km` | `null` | 深度节点；`null`：从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节）；最后一个节点是固定半空间 |
+| `grid_km` | `null` | 水平节点间距；`null`：实测波长中位数 / 3，向下取到 R″10（横向分辨率约一个波长，至少用三个节点采样） |
+| `depths_km` | `null` | 深度节点；`null`：从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`；`null`：对所用数据的中位数曲线做一维反演 |
-| `per_octave` | 4 | 每倍频程使用的周期数（测量周期的子集） |
 | `iterations` | 6 | 三维反演迭代次数 |
 | `weight` | 0.5 | 平滑权重（走时均方根拟合差（s）与均方根粗糙度（km/s）之比；数据项和模型项取均值，数值不随数据量和节点数变化；不是 DSurfTomo.in 里的 weight）。约定；加高斯噪声的合成反演中 0.35–0.5 恢复模型最好；越大越平滑 |
 | `damping` | 0.1 | 向起始模型的阻尼（与 `weight` 一样按参数取均值），使没有射线的节点留在起始模型附近。约定 |

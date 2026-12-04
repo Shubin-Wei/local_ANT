@@ -53,7 +53,7 @@ What it does: reads the cleaned days, cuts them into segments, leaves out segmen
 Check:
 
 - **`log.txt`**: stations, pairs and days used, days that were reused.
-- **`figures/ccf_<band>Hz.png`**: correlations against distance, one figure per sub-band of the correlation band (image above, wiggles averaged in distance bins below). Surface waves are a moveout between the two dashed lines (the velocity range). Seen on both sides of zero lag when the noise comes from all directions; mostly on one side when it comes from one direction.
+- **`figures/ccf_<band>Hz.png`**: correlations against distance, one figure per sub-band of the correlation band, with edges at periods on the 1-2-5 sequence (… 0.5, 1, 2, 5, 10 s), all periods below 0.5 s in one band (a narrower period range filters a trace to little more than a single period), e.g. 0.1–0.2, 0.2–0.5, 0.5–1, 1–2 and 2–20 Hz for 0.1–20 Hz. Above an image, below wiggles of the correlations averaged in distance bins as wide as the station spacing (rounded to 1-2-5, so a line gives one trace per spacing; doubled until there are at most 250), each pair normalised to its largest value. The lags of a band reach 20 periods of its lowest frequency or 1.1 × the slowest velocity's arrival at the longest pair, whichever is shorter (rounded up to 1-2-5, at most `cc.maxlag_s`), and the distances reach as far as the slowest velocity gets in that time: high bands show the short distances their signal reaches. The log gives the lags, distances and bin width of each band. To redraw them from an existing `2_cc`: `python -m lant.plotting.cc_figures -c config.yaml`. Surface waves are a moveout between the two dashed lines (the velocity range). Seen on both sides of zero lag when the noise comes from all directions; mostly on one side when it comes from one direction.
 - **`figures/ccf_time_*.png`**: three pairs: the stack with its signal window (grey) and noise window (blue), the sub-stacks in time order, and the signal-to-noise ratio of the stack of the first n sub-stacks. The arrival should be stable and the ratio should grow with n. A sub-stack that differs points at a station problem on that day (clock, instrument) or a strong local source. Leave such a station out with `data.exclude_stations`, or such days with `data.start_date` / `end_date`, and run the step again.
 
 Results: `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant export-sac -c my.yaml -o DIR` writes the stack as SAC files for other programs.
@@ -61,6 +61,8 @@ Results: `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant exp
 ## 3. Phase and group velocities: `lant disp -c my.yaml`
 
 What it does: the reference curve, then the phase and group velocities of every pair with their jackknife errors, and quality control (methods, sections 4–5).
+
+Before the first run, read from the correlation figures of `lant cc` how far the surface waves are seen, and give it as `disp.fj_max_distance_km` (the F-J spectrum then uses the pairs up to that distance; `null`: all pairs).
 
 Check, in this order:
 
@@ -86,11 +88,11 @@ Check, in this order:
    On a line array the F-J spectrum is often unclear (few pairs, unevenly spread distances). Then use a 1-D model or a curve from a nearby areal array or from the literature (`disp.reference: model` or `file`).
 2. **`median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.
 3. **`figures/phase_curves.png`**, **`figures/group_curves.png`**: every accepted curve with the median and standard deviation; **`figures/rejections.png`**: how many pairs are accepted at each frequency, and why the others were rejected (reason names in methods, section 5).
-4. **`figures/pair_*.png`**: three example pairs: the correlation with the window between the two velocities, the phase-velocity image (its crests are the possible cycle counts) and the group-velocity image. The accepted phase velocities should lie on one crest and the group velocities on the energy maximum.
+4. **`figures/pair_*.png`**: three example pairs: the correlation with the window between the two velocities, the group-velocity image (left) and the phase-velocity image (right; its crests are the possible cycle counts), each with the reference (dashed). The accepted phase velocities should lie on one crest and the group velocities on the energy maximum.
 
 Do not loosen the quality control to get more points: the numbers in `disp` have the bases listed in [parameters.md](parameters.md).
 
-Results: `dispersion.csv` (the accepted values, one row per pair and frequency, columns `c_kms` and `u_kms`, a rejected one left empty; the input of `lant inv`), `measurements.h5` (all values and the reasons of every rejection), `reference.csv`, `fj.h5`.
+Results: `dispersion.csv` (the accepted values, one row per pair and frequency, columns `c_kms` and `u_kms` with their jackknife errors `sigma_kms` and `u_sigma_kms`, a rejected one left empty; the input of `lant inv`), `measurements.h5` (all values and the reasons of every rejection), `reference.csv`, `fj.h5`, `median_vs_reference.csv`.
 
 ## 4. 3-D inversion: `lant inv -c my.yaml`
 

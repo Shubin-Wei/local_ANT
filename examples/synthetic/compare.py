@@ -87,11 +87,9 @@ def dispersion(out, configs):
     style.save(fig, os.path.splitext(out)[0])
 
 
-def model(out, bdir, depths=(0.05, 0.15, 0.3, 0.45)):
-    """Vs perturbation from the mean of each depth, of the true model and of lant's model (inside the station hull,
-    where lant has data): the usual way of showing a synthetic recovery test."""
-    from matplotlib.path import Path
-
+def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
+    """Vs perturbation from the mean of each depth, of the true model and of lant's model (at the nodes crossed by
+    rays, DWS > 0, as lant checker's recovery.csv): the usual way of showing a synthetic recovery test."""
     from lant import config as C
     from lant import stations as ST
     from lant.plotting import maps
@@ -99,18 +97,26 @@ def model(out, bdir, depths=(0.05, 0.15, 0.3, 0.45)):
 
     cfg = C.load(os.path.join(bdir, "config.yaml"))
     sta = ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
-    hull = Path(maps.hull_ring([s["lon"] for s in sta.values()], [s["lat"] for s in sta.values()]))
-
-    def perturbation(rows):
-        lon, lat, dep, V = grid_model(rows)
-        LO, LA = np.meshgrid(lon, lat, indexing="ij")
-        inside = hull.contains_points(np.c_[LO.ravel(), LA.ravel()]).reshape(LO.shape)
-        mean = np.array([np.nanmean(V[:, :, k][inside]) for k in range(len(dep))])
-        return lon, lat, dep, 100 * (V / mean - 1)
-
-    t = np.loadtxt(os.path.join(bdir, "true_model.csv"), delimiter=",", skiprows=1)
     r = np.loadtxt(os.path.join(cfg["output_dir"], "4_inv", "vs_model.csv"), delimiter=",", skiprows=1)
-    T, R = perturbation(t[:, :4]), perturbation(r[:, :4])
+    from scipy.interpolate import RegularGridInterpolator
+
+    rays = grid_model(r[:, [0, 1, 2, 5]])[3] > 0  # DWS > 0 [nlon, nlat, nz]
+    t = np.loadtxt(os.path.join(bdir, "true_model.csv"), delimiter=",", skiprows=1)
+    Tg, Rg = grid_model(t[:, :4]), grid_model(r[:, :4])  # the true model is on a finer grid
+    LO, LA = np.meshgrid(Rg[0], Rg[1], indexing="ij")
+    ftrue = RegularGridInterpolator(Tg[:3], Tg[3], bounds_error=False)
+
+    def perturbation(g, at_rays):
+        """g: (lon, lat, dep, V); at_rays(z) -> its values at depth z at the nodes crossed by rays at lant's depth
+        nearest to z; the perturbation from their mean at each depth of g."""
+        mean = np.array([np.nanmean(at_rays(z)) for z in g[2]])
+        return g[0], g[1], g[2], 100 * (g[3] / mean[None, None, :] - 1)
+
+    def near(z):
+        return rays[:, :, int(np.argmin(np.abs(Rg[2] - z)))]
+
+    R = perturbation(Rg, lambda z: Rg[3][:, :, int(np.argmin(np.abs(Rg[2] - z)))][near(z)])
+    T = perturbation(Tg, lambda z: ftrue(np.c_[LO[near(z)], LA[near(z)], np.full(near(z).sum(), z)]))
     zmax = float(R[2][-2])  # the deepest inverted node (the last one is the fixed half-space)
     layers, labels = [], []
     for name, (lon, lat, dep, V) in (("True", T), ("lant", R)):
@@ -120,15 +126,12 @@ def model(out, bdir, depths=(0.05, 0.15, 0.3, 0.45)):
             w = (z - dep[kk - 1]) / (dep[kk] - dep[kk - 1])
             layers.append((LO.ravel(), LA.ravel(), ((1 - w) * V[:, :, kk - 1] + w * V[:, :, kk]).ravel()))
             labels.append("%s, %g km" % (name, z))
-    from scipy.interpolate import RegularGridInterpolator
-
     ft = RegularGridInterpolator(T[:3], T[3], bounds_error=False)
     lon, lat, dep, V = R
-    LO, LA = np.meshgrid(lon, lat, indexing="ij")
-    inside = hull.contains_points(np.c_[LO.ravel(), LA.ravel()]).reshape(LO.shape)
     with open(out + "_recovery.csv", "w") as fh:  # per inverted node depth: correlation and slope, lant on true
         fh.write("depth_km,correlation,slope\n")
         for k, z in enumerate(dep[:-1]):
+            inside = rays[:, :, k]
             x = ft(np.c_[LO[inside], LA[inside], np.full(inside.sum(), z)])
             y = V[:, :, k][inside]
             ok = np.isfinite(x) & np.isfinite(y)
