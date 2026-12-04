@@ -72,8 +72,9 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130
-    except (ValueError, FileNotFoundError, RuntimeError) as exc:
-        print("lant %s: %s" % (a.cmd, exc), file=sys.stderr)
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:  # a message for the user; other errors as they are
+        where = getattr(exc, "lant_log", None)
+        print("lant %s: %s%s" % (a.cmd, exc, "\n  (full traceback in %s)" % where if where else ""), file=sys.stderr)
         return 1
 
 

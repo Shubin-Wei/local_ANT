@@ -177,6 +177,21 @@ def test_example_configuration_is_complete_and_valid():
         check(cfg)
 
 
+def test_a_step_that_stops_logs_the_traceback_and_its_errors(tmp_path):
+    import sys
+
+    from lant.step import Step
+
+    cfg = {"output_dir": str(tmp_path), "_file": "my.yaml", "data": {}}
+    with pytest.raises(ValueError) as e:
+        with Step(cfg, "3_disp", ["data"]):
+            print("a warning", file=sys.stderr)
+            float("")
+    log = (tmp_path / "3_disp" / "log.txt").read_text()
+    assert "a warning" in log and "STOPPED" in log and "Traceback" in log and 'float("")' in log
+    assert e.value.lant_log == str(tmp_path / "3_disp" / "log.txt")
+
+
 def test_summary_lines_align_their_values():
     from lant.step import summary_text
 

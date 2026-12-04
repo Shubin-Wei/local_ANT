@@ -2,7 +2,8 @@
 
 params.yaml   the settings it used (the sections of the configuration) and the values it derived, each with the
               rule that gave it
-log.txt       everything it printed, with the time
+log.txt       everything it printed (standard output and errors), with the time; when it stops on an error, the
+              full traceback
 summary.txt   the key numbers at the end
 figures/      its figures
 """
@@ -11,6 +12,7 @@ import datetime
 import os
 import sys
 import time
+import traceback
 
 import yaml
 
@@ -52,8 +54,8 @@ class Step:
             if name.endswith((".png", ".pdf")):
                 os.remove(os.path.join(self.figures, name))
         self._log = open(os.path.join(self.dir, "log.txt"), "a")
-        self._out = sys.stdout
-        sys.stdout = _Tee(sys.stdout, self._log)
+        self._out, self._err = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = _Tee(sys.stdout, self._log), _Tee(sys.stderr, self._log)
         self.t0 = time.time()
         self.say("lant %s %s  (configuration %s)" % (__version__, os.path.basename(self.dir), self.cfg["_file"]))
         self._write_params()
@@ -68,7 +70,9 @@ class Step:
             self.say("done in %.0f s; results in %s" % (dt, self.dir))
         else:
             self.say("STOPPED after %.0f s: %s" % (dt, value))
-        sys.stdout = self._out
+            self._log.write("".join(traceback.format_exception(kind, value, tb)))
+            value.lant_log = os.path.join(self.dir, "log.txt")  # where the command line points for the details
+        sys.stdout, sys.stderr = self._out, self._err
         self._log.close()
         return False
 
