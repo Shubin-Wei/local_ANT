@@ -8,11 +8,12 @@ phase_curves.png      every accepted phase-velocity curve (grey), their median w
 group_curves.png      the same for the group velocities
 rejections.png        per frequency: the accepted phase and group velocities and the values rejected for each reason
 pair_<pair>.png       three pairs (short, middle, long path): the symmetric correlation with the window between the
-                      fastest and slowest velocity; the phase-velocity image as EGFAnalysisTimeFreq draws it (real
-                      part of a band-pass as wide as the step of the measurement frequencies, at t = dist / c and
-                      shifted by the far-field pi/4: its crests are the 2 pi branches) and the group image (squared
-                      envelope of the measurement filters at t = dist / U), each with the accepted (black) and
-                      rejected (grey) values and the reference (dashed)
+                      fastest and slowest velocity; below, as EGFAnalysisTimeFreq shows them, the group image on the
+                      left (squared envelope of the measurement filters at t = dist / U) and the phase-velocity image
+                      on the right (real part of a band-pass as wide as the step of the measurement frequencies there,
+                      at t = dist / c and shifted by the far-field pi/4: its crests are the 2 pi branches), both in
+                      the same colours, each with the accepted (black) and rejected (grey) values and the reference
+                      (dashed)
 """
 
 import os
@@ -22,7 +23,7 @@ import numpy as np
 from scipy.signal import butter, resample, sosfiltfilt
 
 from .. import dispersion as D
-from ..signal import analytic_bank, branches, sample_at_times
+from ..signal import analytic_bank, branches, grid_step, sample_at_times
 from . import style
 from .style import plt
 
@@ -36,7 +37,7 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
     fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi)
     curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi)
     curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi)
-    rejections(m, ok, ok_u, freqs, np.isfinite(ref["c"]), step.fig("rejections"), dpi)
+    rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
     if have.size:
@@ -70,7 +71,8 @@ def fj_reference(ref, med, vrange, out, dpi):
             label="Guide point" if len(p) == 1 else "Guide points",
         )
     ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference (median of the pairs)" if "pair_c" in ref else "Reference")
-    ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
+    if med is not None:  # None: before lant disp (F-J check figures)
+        ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
     ax.set_ylabel("Phase velocity (km/s)")
@@ -115,12 +117,8 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
     style.save(fig, out, dpi)
 
 
-def rejections(m, ok, ok_u, freqs, defined, out, dpi):
-    """Accepted values and the values rejected for each reason, per frequency, where the reference is defined."""
-    k = np.where(defined)[0]
-    if not k.size:
-        return
-    f = freqs[k]
+def rejections(m, ok, ok_u, f, out, dpi):
+    """Accepted values and the values rejected for each reason, per frequency."""
     with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
     fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.2), sharey=True, gridspec_kw={"wspace": 0.06})
     colours = dict(zip([r for r in D.REASONS if r != "no_data"], plt.get_cmap("tab10").colors))
@@ -129,11 +127,11 @@ def rejections(m, ok, ok_u, freqs, defined, out, dpi):
         (axs[0], "reason", ok, "Phase velocity"),
         (axs[1], "reason_u", ok_u, "Group velocity"),
     ):
-        n_ok = good.sum(axis=0)[k]
+        n_ok = good.sum(axis=0)
         lines["accepted"] = ax.plot(f, n_ok, "k-", lw=2.6)[0]
         top = max(top, n_ok.max())
         for name, bit in D.REASONS.items():
-            n = ((m[key][with_data] & bit) > 0).sum(axis=0)[k]
+            n = ((m[key][with_data] & bit) > 0).sum(axis=0)
             if name != "no_data" and n.any():
                 lines[name.replace("_", " ")] = ax.plot(f, n, "-", lw=1.4, color=colours[name])[0]
                 top = max(top, n.max())
@@ -155,9 +153,8 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     v = np.linspace(0.8 * vrange[0], 1.1 * vrange[1], 300)
     fine = image_freqs(freqs, dist, v[0])
     t = np.broadcast_to(dist / v, (len(fine), len(v)))
-    # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies
-    step_rel = freqs[1] / freqs[0] - 1
-    narrow = analytic_bank(sym, fs, fine, np.log(2) / (step_rel / 2) ** 2)[0]
+    # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies there
+    narrow = np.vstack([analytic_bank(sym, fs, [f], np.log(2) / (grid_step(f) / (2 * f)) ** 2)[0] for f in fine])
     a = sample_at_times(narrow, fs, np.ascontiguousarray(t))
     cimg = np.real(a * np.exp(-1j * D.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
     # group image: the envelope of the filters of the measurement
@@ -191,17 +188,9 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     ax.legend(loc="upper right", ncol=2, fontsize=12)
     title = "%s, %.2f km: symmetric component, %.3g-%.3g Hz" % (name.replace("_", " - "), dist, *band)
     ax.set_title(title, loc="left", fontsize=13)
+    # group velocity on the left, phase velocity on the right, both in the energy colours (as EGFAnalysisTimeFreq
+    # shows them side by side); the phase image is the real part, -1 to 1
     panels = (
-        (
-            cimg,
-            "c",
-            "sigma",
-            ok[q],
-            ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0],
-            "Phase velocity (km/s)",
-            (-1, 1),
-            style.POLAR,
-        ),
         (
             gimg,
             "u",
@@ -210,6 +199,16 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
             ref.get("pair_u", ref["u"][None])[q if "pair_u" in ref else 0],
             "Group velocity (km/s)",
             (0, 1),
+            style.ENERGY,
+        ),
+        (
+            cimg,
+            "c",
+            "sigma",
+            ok[q],
+            ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0],
+            "Phase velocity (km/s)",
+            (-1, 1),
             style.ENERGY,
         ),
     )

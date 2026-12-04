@@ -17,6 +17,8 @@ from collections import defaultdict
 
 import numpy as np
 
+from ..signal import on_grid
+
 KM_PER_DEG = 2 * np.pi * 6371.0 / 360.0  # on DSurfTomo's sphere
 MARGIN_CELLS = 3
 MAX_PERIODS = 60  # NP of DSurfTomo's CalSurfG
@@ -30,18 +32,19 @@ def kinds(data):
     return ["phase", "group"] if data == "both" else [data]
 
 
-def on_grid(periods, per_octave):
-    """Periods whose frequency lies on the 1/per_octave-octave grid through 1 Hz."""
-    n = per_octave * np.log2(1.0 / np.asarray(periods, float))
-    return np.abs(n - np.round(n)) < 1e-4
+INV_EVERY = 5  # inversion frequencies: every fifth point of the 1-2-5 measurement grid (lant.signal.grid_freqs),
+# 1, 1.5, 2, 3, 4, 5, 7.5, 10 x 10^k Hz: 7 per decade, 2.1 per octave, neighbours 25-50 % apart (about one half-gain
+# half-width of the Gaussian filters, 37 % for alpha = 5: nearly independent values; the computing time scales with
+# the number of periods).  The two round subsets of the grid are every second (5.4 per octave) and every fifth
+# point; every fifth is the nearer to the 3 per octave (R10) of the earlier default
 
 
-def records(table, per_octave, data="phase", only=None):
+def records(table, data="phase", only=None):
     """Rows of 3_disp/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
     index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data; only: {kind: periods
-    kept} (None: all on the grid)."""
+    kept} (None: all the frequencies of the inversion grid, INV_EVERY)."""
     by = defaultdict(dict)
-    keep = on_grid(table["period_s"], per_octave)
+    keep = on_grid(table["frequency_hz"], INV_EVERY)
     for kind in kinds(data):
         col = table[KINDS[kind][0]]
         for i in np.where(keep & np.isfinite(col))[0]:
@@ -52,7 +55,7 @@ def records(table, per_octave, data="phase", only=None):
     periods = {kind: sorted({t for v in by.values() for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
         raise RuntimeError(
-            "%d periods; DSurfTomo takes at most %d: lower inv.per_octave"
+            "%d periods; DSurfTomo takes at most %d: narrow the measurement band (disp.fmin_hz, fmax_hz)"
             % (sum(len(p) for p in periods.values()), MAX_PERIODS)
         )
     idx = {(kind, t): (KINDS[kind][1], n + 1) for kind, ps in periods.items() for n, t in enumerate(ps)}
@@ -145,9 +148,19 @@ def write_model(path, z, vs, g, header=True, pattern=None, depth_sign=None):
                 f.write(" ".join("%.5f" % v for v in row) + "\n")
 
 
-def checker_pattern(g, cell_km, amplitude):
-    """[ny, nx] checkerboard: amplitude x sin(pi x / cell) sin(pi y / cell), x, y in km from the grid corner."""
+def checker_pattern(g, cell_km, amplitude, line=None):
+    """[ny, nx] checkerboard: amplitude x sin(pi x / cell) sin(pi y / cell), x, y in km from the grid corner; for a
+    line array (line: (name, (lon, lat) start, (lon, lat) end) of maps.section_lines) amplitude x sin(pi u / cell), u
+    in km along the line from its start, so that the line sees the full pattern wherever it lies in the grid."""
     lat, lon = node_coords(g)
+    if line is not None:
+        (lon_a, lat_a), (lon_b, lat_b) = line[1], line[2]
+        ky = KM_PER_DEG
+        kx = KM_PER_DEG * math.cos(math.radians(0.5 * (lat_a + lat_b)))
+        ux, uy = (lon_b - lon_a) * kx, (lat_b - lat_a) * ky
+        LON, LAT = np.meshgrid(lon, lat, indexing="ij")
+        u = ((LON - lon_a) * kx * ux + (LAT - lat_a) * ky * uy) / math.hypot(ux, uy)
+        return amplitude * np.sin(np.pi * u / cell_km)
     x = (g["goxd"] - lat) * KM_PER_DEG
     y = (lon - g["gozd"]) * KM_PER_DEG * math.cos(math.radians(np.mean(lat)))
     return amplitude * np.outer(np.sin(np.pi * y / cell_km), np.sin(np.pi * x / cell_km))

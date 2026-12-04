@@ -12,6 +12,7 @@ The log compares the accepted phase velocities with those of the dispersion.csv 
 """
 
 import glob
+import json
 import math
 import os
 
@@ -21,15 +22,16 @@ import numpy as np
 from . import config as C
 from . import dispersion as D
 from . import reference, resources
-from .signal import log_freqs
+from .signal import grid_freqs
 from .step import Step, need
 
 
 def measurement_band(cfg, step):
     """disp.fmin_hz / fmax_hz, or the correlation band narrowed so that the Gaussian filters of the edge
-    frequencies reach half gain inside it, f (1 -+ sqrt(ln 2 / alpha)); on the 1/per_octave grid through 1 Hz."""
+    frequencies reach half gain inside it, f (1 -+ sqrt(ln 2 / alpha)); the frequencies of the 1-2-5 grid inside
+    (lant.signal.grid_freqs: 1.0, 1.1, ... 2.0, 2.2, ... 5.0, 5.5, ... x 10^k Hz, neighbours 4-10 % apart: about the
+    constant relative spacing of AFTAN's and EGFAnalysisTimeFreq's log-spaced grids, in round numbers)."""
     d, c = cfg["disp"], cfg["cc"]
-    po = int(d["per_octave"])
     half = math.sqrt(math.log(2) / float(d["alpha"]))
     if d["fmin_hz"] is not None:
         lo = float(d["fmin_hz"])
@@ -47,10 +49,10 @@ def measurement_band(cfg, step):
             round(float(c["fmax_hz"]) / (1 + half), 4),
             "cc.fmax_hz / (1 + sqrt(ln 2 / alpha)): the highest filter keeps half gain in the band",
         )
-    k0, k1 = math.ceil(po * math.log2(lo) - 1e-9), math.floor(po * math.log2(hi) + 1e-9)
-    if k1 - k0 < 2:
+    f = grid_freqs(lo, hi)
+    if f.size < 3:
         raise C.ConfigError("measurement band %.4g-%.4g Hz holds fewer than 3 frequencies" % (lo, hi))
-    return log_freqs(2.0 ** (k0 / po), 2.0 ** (k1 / po), po)
+    return f
 
 
 def settings(cfg):
@@ -75,10 +77,7 @@ def run(cfg):
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         freqs = measurement_band(cfg, step)
-        step.say(
-            "measurement frequencies: %d, %.4g-%.4g Hz (%d per octave)"
-            % (len(freqs), freqs[0], freqs[-1], cfg["disp"]["per_octave"])
-        )
+        step.say("measurement frequencies: %d, %g-%g Hz on the 1-2-5 grid" % (len(freqs), freqs[0], freqs[-1]))
         with h5py.File(stack, "r") as h:
             cnt = h["count"][:]
             use = np.where(cnt > 0)[0]
@@ -127,7 +126,12 @@ def run(cfg):
                 h[k] = v if k.startswith("reason") else v.astype(np.float32)
             h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
             h["sta1"], h["sta2"], h["dist_km"] = np.array(sta1, "S"), np.array(sta2, "S"), dist_all
-            h.attrs.update({k: ("none" if v is None else v) for k, v in p.items()})
+            h.attrs.update(
+                {
+                    k: ("none" if v is None else json.dumps(v) if isinstance(v, (list, tuple)) else v)
+                    for k, v in p.items()
+                }
+            )
             h.attrs["reasons"] = str(D.REASONS)
         os.replace(step.path("measurements.h5.tmp"), step.path("measurements.h5"))
         ok = D.accepted(m["reason"], m["c"])

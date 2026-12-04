@@ -59,8 +59,8 @@ def anomaly(x, y, z):
 
 
 SPIKES = [
-    (-1.5, 1.2, 0.05, -0.1),
-    (1.6, -1.4, 0.05, 0.1),
+    (-1.5, 1.2, 0.06, -0.1),
+    (1.6, -1.4, 0.06, 0.1),
     (1.4, 1.3, 0.2, -0.1),
     (-1.4, -1.3, 0.2, 0.1),
     (0.0, 0.0, 0.4, 0.1),
@@ -95,14 +95,13 @@ def main():
     from lant.inversion import dsurf_input, dsurf_main
     from lant.inversion import project as P
     from lant.inversion.run import read_dispersion
+    from lant.signal import on_grid
 
     cfg = C.load(a.config)
     tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"))
     tab = tab[np.isfinite(tab["c_kms"])]
-    po = int(cfg["inv"]["per_octave"])
-    keep = P.on_grid(tab["period_s"], po)
-    tab = tab[keep]
-    recs, periods = P.records(tab, po, "phase")
+    tab = tab[on_grid(tab["frequency_hz"], P.INV_EVERY)]  # the frequencies lant inv uses
+    recs, periods = P.records(tab, "phase")
     sta = np.genfromtxt(
         os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"),
         delimiter=",",

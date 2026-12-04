@@ -1,6 +1,6 @@
 """Two-station Rayleigh phase and group velocities of every pair (lant disp, with lant.reference).
 
-For each pair of the stack, at the measurement frequencies f (disp.per_octave per octave):
+For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of lant.signal.grid_freqs in the band):
   1. symmetric component: the average of the positive and the time-reversed negative lags (Bensen et al. 2007);
   2. narrow-band analytic signals, Gaussian filters exp(-alpha ((f' - f) / f)^2) (FTAN; Levshin & Ritzwoller 2001);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
@@ -37,7 +37,7 @@ Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reas
 
 import numpy as np
 
-from .signal import analytic_bank, branches, log_freqs, runs_of
+from .signal import analytic_bank, branches, runs_of
 
 PHI0 = np.pi / 4
 FINE = 4  # phase tracked on a grid FINE times denser than the measurement grid
@@ -98,8 +98,10 @@ def group_arrival(env, fs, dist, u_ref, window):
 
 
 def instantaneous_frequency(an, j, fs):
-    """Instantaneous frequency (Hz) of a narrow-band analytic signal at sample j: central difference of its phase."""
-    return float(np.angle(an[j + 1] * np.conj(an[j - 1]))) * fs / (4 * np.pi)
+    """Instantaneous frequency (Hz) of a narrow-band analytic signal at sample j: central difference of its phase,
+    the mean of the two one-sample steps, each unwrapped to (-pi, pi] (unambiguous up to fs / 2; AFTAN's fmax unwraps
+    the steps in the same way; one difference over two samples would wrap above fs / 4)."""
+    return float(np.angle(an[j + 1] * np.conj(an[j])) + np.angle(an[j] * np.conj(an[j - 1]))) * fs / (4 * np.pi)
 
 
 def group_times(freqs, f_inst, tg):
@@ -189,7 +191,6 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
             out["reason"][k] |= R["snr"]
     usable = out["reason"] == 0
     tgu = _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable)
-    po = int(round(1.0 / np.log2(freqs[1] / freqs[0])))
     for k0, k1 in runs_of(usable):
         if k1 - k0 < p["min_points"]:
             out["reason"][k0:k1] |= R["short_run"]
@@ -197,8 +198,8 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         if dist * freqs[k0] / c_ref[k0] > 1.0 / (2.0 * p["reference_error"]):
             out["reason"][k0:k1] |= R["cycle_ambiguous"]
             continue
-        ffine = log_freqs(freqs[k0], freqs[k1 - 1], FINE * po)
-        ffine = ffine[ffine <= freqs[k1 - 1] * (1 + 1e-9)]
+        n = k1 - k0  # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
+        ffine = np.exp(np.interp(np.arange((n - 1) * FINE + 1) / FINE, np.arange(n), np.log(freqs[k0:k1])))
         g = np.isfinite(tgu[k0:k1])  # the group times of step 3; at the run's ends nearest-value extension
         tg_run = tgu[k0:k1] if g.sum() >= 2 else tg[k0:k1]
         g = np.isfinite(tg_run)

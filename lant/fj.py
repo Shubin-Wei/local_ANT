@@ -58,9 +58,10 @@ def pick(img, c, freqs, band=None):
     return out
 
 
-def _climb(column, j, step=3):
-    """EGFAnalysisTimeFreq's search at one period: walk from sample j in steps of `step` samples while the image
-    increases, on each side, and take the largest value of the walked range."""
+def climb(column, j, step=3):
+    """EGFAnalysisTimeFreq's search at one period (AutoSearch, EGFAnalysisTimeFreq.m:3443-3524): walk from sample j
+    in steps of `step` samples while the image increases, on each side, and take the largest value of the walked
+    range."""
     lo = hi = j
     while True:
         new = max(0, lo - step)
@@ -89,10 +90,10 @@ def trace(img, c, freqs, points, band=None):
     picked = np.zeros(len(freqs), int)
     j = col[xs[-1]]
     for x in range(xs[-1], len(freqs)):
-        j = picked[x] = _climb(img[order[x]], j)
+        j = picked[x] = climb(img[order[x]], j)
     j = picked[xs[-1]]
     for x in range(xs[-1], -1, -1):
-        j = picked[x] = _climb(img[order[x]], col.get(x, j) if x != xs[-1] else j)
+        j = picked[x] = climb(img[order[x]], col.get(x, j) if x != xs[-1] else j)
     out = np.full(len(freqs), np.nan)
     for x, j in enumerate(picked):
         f = freqs[order[x]]
@@ -101,14 +102,19 @@ def trace(img, c, freqs, points, band=None):
     return out
 
 
-def rloess(x, y, span=0.3, robust=5):
-    """Robust local quadratic regression (Cleveland 1979), as MATLAB's smooth(x, y, span, 'rloess'): each value is
-    a quadratic fitted by weighted least squares to its nearest ceil(span n) points with tricube weights of the
-    distance; then `robust` refits with bisquare weights of the residuals (zero beyond 6 median absolute
-    residuals), which takes isolated outliers out."""
+# the farthest of the nearest points has tricube weight 0: 7 points leave 6 with weight, so that a robust refit can
+# weigh an outlier down (with 3, as span 0.3 gives on a band of up to 13 frequencies, a fit interpolates them exactly)
+MIN_NEAR = 7
+
+
+def rlowess(x, y, span=0.3, robust=5):
+    """Robust locally weighted linear regression (lowess, Cleveland 1979), as MATLAB's smooth(x, y, span, 'rlowess'):
+    each value is a straight line fitted by weighted least squares to its nearest ceil(span n) points, at least MIN_NEAR, with tricube
+    weights of the distance; then `robust` refits with bisquare weights of the residuals (zero beyond 6 median
+    absolute residuals), which takes isolated outliers out."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     n = len(x)
-    k = min(n, max(3, int(np.ceil(span * n))))
+    k = min(n, max(MIN_NEAR, int(np.ceil(span * n))))
     near = np.argsort(np.abs(x[:, None] - x[None, :]), axis=1, kind="stable")[:, :k]
     rw = np.ones(n)
     out = np.empty(n)
@@ -118,7 +124,7 @@ def rloess(x, y, span=0.3, robust=5):
             d = np.abs(x[j] - x[i])
             w = (1 - (d / d.max()) ** 3) ** 3 * rw[j] if d.max() > 0 else rw[j]
             sw = np.sqrt(w)
-            A = np.vander(x[j] - x[i], 3) * sw[:, None]
+            A = np.vander(x[j] - x[i], 2) * sw[:, None]
             out[i] = np.linalg.lstsq(A, y[j] * sw, rcond=None)[0][-1]
         r = y - out
         mad = np.median(np.abs(r))
@@ -131,13 +137,14 @@ def rloess(x, y, span=0.3, robust=5):
 
 def smooth_curve(freqs, picks, span=0.3):
     """The reference from the picks, as GSpecDisp makes its average dispersion curve (Sadeghisorkhani et al. 2018):
-    the picks smoothed against period with rloess, span 0.3; frequencies between picks interpolated (ln f); NaN
+    the picks smoothed against period with robust local regression, span 0.3 (GSpecDisp uses the local quadratic,
+    rloess; lant the local line, rlowess: on a short band a quadratic bends to an outlier at its end); frequencies between picks interpolated (ln f); NaN
     outside the range of the picks (no extrapolation)."""
     ok = np.isfinite(picks)
     if ok.sum() < 3:
         raise RuntimeError("the F-J spectrum gave %d picks; at least 3 are needed for a reference curve" % ok.sum())
     f = freqs[ok]
-    s = rloess(1 / f, picks[ok], span)
+    s = rlowess(1 / f, picks[ok], span)
     o = np.argsort(f)
     out = np.interp(np.log(freqs), np.log(f[o]), s[o])
     out[(freqs < f.min() * (1 - 1e-9)) | (freqs > f.max() * (1 + 1e-9))] = np.nan

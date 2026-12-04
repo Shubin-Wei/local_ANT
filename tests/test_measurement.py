@@ -11,7 +11,7 @@ from scipy.special import j0
 
 from lant import dispersion as D
 from lant import fj, reference
-from lant.signal import branches, log_freqs
+from lant.signal import branches, grid_freqs
 
 C_TRUE = lambda f: 2.2 + 0.9 / (1 + (np.asarray(f) / 2.0) ** 1.5)  # km/s, normal dispersion
 FS, MAXLAG = 50.0, 14.0
@@ -80,7 +80,7 @@ def test_group_velocity_of_exact_correlations():
     """Envelope maximum at the instantaneous frequency (FTAN): within 1 % (95 %) of the exact group velocity; the
     median bias of the wide Gaussian filter (alpha = 5) is below 0.7 %."""
     dist = np.linspace(1.5, 11.0, 40)
-    freqs = log_freqs(1.0, 10.0, 12)
+    freqs = grid_freqs(1.0, 10.0)
     res = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings())
     u = np.array([r["u"] for r in res])
     ok = np.array([D.accepted(r["reason_u"], r["u"]) for r in res])
@@ -88,6 +88,14 @@ def test_group_velocity_of_exact_correlations():
     assert ok.sum() > 0.5 * ok.size
     assert abs(np.median(err[ok])) < 0.007
     assert np.percentile(np.abs(err[ok]), 95) < 0.01
+
+
+def test_instantaneous_frequency_up_to_nyquist():
+    """Two one-sample phase steps (AFTAN's fmax): exact up to fs / 2; one step over two samples wraps above fs / 4."""
+    fs = 50.0
+    for f in (3.0, 15.0, 20.0, 24.0):
+        an = np.exp(2j * np.pi * f * np.arange(10) / fs)
+        assert abs(D.instantaneous_frequency(an, 5, fs) - f) < 1e-9
 
 
 def test_group_times_follow_the_instantaneous_frequency():
@@ -105,7 +113,7 @@ def test_phase_velocity_of_exact_correlations():
     """Far field (>= 5 wavelengths): a few tenths of a percent; 3-5 wavelengths: within 1.5 % (the far-field phase
     pi/4 is an approximation of J0 there)."""
     dist = np.linspace(1.5, 11.0, 40)
-    freqs = log_freqs(1.0, 10.0, 12)
+    freqs = grid_freqs(1.0, 10.0)
     res = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings())
     c = np.array([r["c"] for r in res])
     ok = np.array([D.accepted(r["reason"], r["c"]) for r in res])
@@ -125,7 +133,7 @@ def test_phase_through_steep_dispersion_stays_on_its_cycle():
     filter centres 15 of the 40 pairs do, up to 14 % in c)."""
     steep = lambda f: 0.7 + 1.95 / (1 + (np.asarray(f) / 3.5) ** 3)
     dist = np.linspace(1.5, 11.0, 40)
-    freqs = log_freqs(1.0, 12.0, 12)
+    freqs = grid_freqs(1.0, 12.0)
     res = measure(dist, j0_correlations(dist, c=steep), freqs, steep(freqs), settings())
     c = np.array([r["c"] for r in res])
     ok = np.array([D.accepted(r["reason"], r["c"]) for r in res])
@@ -138,7 +146,7 @@ def test_a_wrong_reference_within_the_assumed_error_gives_the_same_cycle():
     """The cycle count is set where the path is at most 1 / (2 e) wavelengths: a reference 8 % off (e = 0.1) gives
     the same phase velocities."""
     dist = np.array([2.0, 4.0, 6.0])
-    freqs = log_freqs(1.0, 8.0, 12)
+    freqs = grid_freqs(1.0, 8.0)
     ccf = j0_correlations(dist)
     a = measure(dist, ccf, freqs, C_TRUE(freqs), settings())
     b = measure(dist, ccf, freqs, 1.08 * C_TRUE(freqs), settings(group_window=0.4))
@@ -149,7 +157,7 @@ def test_a_wrong_reference_within_the_assumed_error_gives_the_same_cycle():
 
 def test_path_too_long_for_the_cycle_count_is_not_measured():
     dist = np.array([12.0])
-    freqs = log_freqs(4.0, 10.0, 12)  # 12 km at >= 4 Hz is > 5 wavelengths everywhere
+    freqs = grid_freqs(4.0, 10.0)  # 12 km at >= 4 Hz is > 5 wavelengths everywhere
     r = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings())[0]
     assert not D.accepted(r["reason"], r["c"]).any()
     assert ((r["reason"] & D.REASONS["cycle_ambiguous"]) > 0).any()
@@ -157,7 +165,7 @@ def test_path_too_long_for_the_cycle_count_is_not_measured():
 
 def test_jackknife_of_identical_substacks_is_zero_and_rejection_works():
     dist = np.array([4.0])
-    freqs = log_freqs(1.0, 8.0, 12)
+    freqs = grid_freqs(1.0, 8.0)
     ccf = j0_correlations(dist)
     pos, neg = branches(ccf, FS, MAXLAG)
     sym = 0.5 * (pos + neg)
@@ -171,7 +179,7 @@ def test_jackknife_of_identical_substacks_is_zero_and_rejection_works():
 
 def test_one_curve_per_pair():
     dist = np.array([5.0])
-    freqs = log_freqs(1.0, 10.0, 12)
+    freqs = grid_freqs(1.0, 10.0)
     r = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings())[0]
     ok = D.accepted(r["reason"], r["c"])
     k = np.where(ok)[0]
@@ -183,7 +191,7 @@ def test_fj_spectrum_peaks_on_the_curve():
     x, y = rng.uniform(-4, 4, 20), rng.uniform(-4, 4, 20)
     iu, ju = np.triu_indices(20, 1)
     dist = np.hypot(x[iu] - x[ju], y[iu] - y[ju])
-    freqs = log_freqs(1.0, 10.0, 12)
+    freqs = grid_freqs(1.0, 10.0)
     c = np.arange(1.0, 4.5, 0.005)
     img = fj.image(j0_correlations(dist), dist, FS, freqs, c)
     picks = fj.pick(img, c, freqs)
@@ -194,8 +202,22 @@ def test_fj_spectrum_peaks_on_the_curve():
     assert abs(k[np.argmax(fj.fj_integral(j0(3.0 * r), r, k))] - 3.0) < 0.02  # a single J0 peaks at its k
 
 
+def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
+    from lant.config import defaults
+
+    dist = np.linspace(0.5, 10.0, 30)
+    ccf = j0_correlations(dist)
+    freqs = grid_freqs(1.0, 10.0)
+    cfg = defaults()
+    cfg["data"]["velocity_range_kms"] = [1.0, 4.0]
+    cfg["disp"]["fj_max_distance_km"] = 6.0
+    ref = reference.build(cfg, ccf, dist, FS, freqs, log=lambda *a: None)
+    near = dist <= 6.0
+    assert np.array_equal(ref["fj_image"], fj.image(ccf[near], dist[near], FS, freqs, ref["fj_c"]))
+
+
 def test_group_velocity_of_the_reference():
-    f = log_freqs(0.5, 8.0, 12)
+    f = grid_freqs(0.5, 8.0)
     assert np.allclose(reference.group_velocity(f, np.full(len(f), 2.0)), 2.0)
     c = C_TRUE(f)
     u = reference.group_velocity(f, c)
@@ -206,7 +228,7 @@ def test_matched_phase_reads_a_delayed_pulse():
     """A pulse delayed by t0 has phase travel time t0 (+ the pi/4 convention) at every frequency."""
     fs, t0 = 50.0, 3.0
     t = np.arange(int(14 * fs)) / fs
-    f = log_freqs(1.0, 8.0, 12)
+    f = grid_freqs(1.0, 8.0)
     sig = np.zeros(t.size)
     sig[int(t0 * fs)] = 1.0
     tp = D.matched_phase(sig[None, :], fs, f, np.full(len(f), t0), 5.0, phi0=0.0)[0]
@@ -230,14 +252,18 @@ def test_trace_follows_the_ridge_through_the_guide_points():
     assert np.max(np.abs(traced / slow - 1)) < 0.01
 
 
-def test_rloess_keeps_a_quadratic_and_drops_an_outlier():
-    """Local quadratic regression reproduces a quadratic; the robust refits take an isolated outlier out."""
+def test_rlowess_keeps_a_line_and_drops_an_outlier():
+    """Local linear regression reproduces a line; the robust refits take an isolated outlier out, also at the end of
+    a short band (11 frequencies)."""
     x = np.linspace(0.1, 1.2, 40)
-    y = 3.0 - 0.8 * x + 0.3 * x**2
-    assert np.allclose(fj.rloess(x, y), y, atol=1e-9)
+    y = 3.0 - 0.8 * x
+    assert np.allclose(fj.rlowess(x, y), y, atol=1e-9)
+    short = y[:11].copy()
+    short[0] *= 1.3
+    assert abs(fj.rlowess(x[:11], short)[0] - y[0]) < 1e-6
     bad = y.copy()
     bad[20] *= 1.5
-    out = fj.rloess(x, bad)
+    out = fj.rlowess(x, bad)
     assert np.max(np.abs(np.delete(out - y, 20))) < 1e-6 and abs(out[20] - y[20]) < 1e-6
 
 
@@ -247,7 +273,8 @@ def test_smooth_curve_interpolates_inside_and_does_not_extrapolate():
     picks[[0, 6]] = np.nan
     c = fj.smooth_curve(f, picks)
     assert np.isnan(c[0]) and np.all(np.isfinite(c[1:]))
-    assert np.allclose(c[1:], 2.0 * f[1:] ** -0.2, rtol=5e-3)
+    # a local line on a curved band of 11 picks: within 1 % (a reference is used within its assumed error, >= 10 %)
+    assert np.allclose(c[1:], 2.0 * f[1:] ** -0.2, rtol=1e-2)
 
 
 @pytest.mark.parametrize("bad", [0.0, -1.0])
@@ -303,7 +330,7 @@ def test_pair_references_of_a_3d_model(tmp_path):
 
     lon, lat, dep = np.linspace(105.0, 105.04, 9), np.linspace(35.0, 35.04, 9), np.array([0.0, 0.2, 0.5, 1.0])
     vs1 = np.array([1.0, 1.5, 2.0, 2.5])
-    freqs = log_freqs(1.0, 8.0, 4)
+    freqs = np.arange(1.0, 9.0)
     c1 = phase_velocity(dep, vs1, 1 / freqs)
     c2 = phase_velocity(dep, 1.2 * vs1, 1 / freqs)
     coords = dict(lon1=[105.005, 105.025], lat1=[35.01, 35.01], lon2=[105.015, 105.035], lat2=[35.03, 35.03])

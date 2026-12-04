@@ -1,14 +1,14 @@
 """Step 4 (lant inv): 1-D starting model and 3-D direct inversion of the travel times.
 
   0. data: inv.data = phase (the phase travel times), group (the group travel times) or both;
-  1. average curves: the median velocity of each inversion period over the pairs (periods on the
-     1/inv.per_octave-octave grid through 1 Hz; a period needs max(5, min(50, a quarter of the pairs)) pairs, in the
-     average curves and in the 3-D inversion);
+  1. average curves: the median velocity of each inversion period over the pairs (the measured frequencies on every
+     fifth point of the 1-2-5 measurement grid, project.INV_EVERY; a period needs max(5, min(50, a quarter of the
+     pairs)) pairs, in the average curves and in the 3-D inversion);
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
      start_model_file, or the 1-D inversion of the average curves, start_model.invert1d); wavelengths are taken
      from the phase velocities, or from the group velocities when only these are used (velocity x period);
-  3. grid: inv.grid_km, or the median wavelength of the data / 3 (lateral resolution of surface-wave tomography is
-     about a wavelength; three nodes sample it);
+  3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to R"10 (lateral resolution
+     of surface-wave tomography is about a wavelength; at least three nodes sample it);
   4. the 3-D inversion (Fang et al. 2015, DSurfTomo's method in Python, lant.inversion.dsurf_main): every iteration
      traces the rays in the current model (fast marching), computes the depth kernels, rejects travel times further
      than inv.outlier_mad x 1.4826 MAD from the median residual of their period (phase and group apart), and
@@ -31,6 +31,8 @@ import shutil
 import numpy as np
 
 from .. import resources
+from ..geo import ROUNDED, nice_number
+from ..signal import on_grid
 from ..step import Step, need
 from . import project as P
 from . import start_model as S
@@ -59,8 +61,8 @@ def run(cfg):
         tab = read_dispersion(disp)
         if tab.size == 0:
             raise RuntimeError("%s has no accepted measurement" % disp)
-        recs, periods = P.records(tab, int(inv["per_octave"]), inv["data"])
-        sel = P.on_grid(tab["period_s"], int(inv["per_octave"]))
+        recs, periods = P.records(tab, inv["data"])
+        sel = on_grid(tab["frequency_hz"], P.INV_EVERY)
         need_pairs = min_pairs(len(recs))
         avgs = {
             kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
@@ -73,16 +75,15 @@ def run(cfg):
                     "%s velocity: periods with fewer than %d pairs not used: %s s"
                     % (kind, need_pairs, ", ".join("%.4g" % t for t in ps if t not in used[kind]))
                 )
-        recs, periods = P.records(tab, int(inv["per_octave"]), inv["data"], used)
+        recs, periods = P.records(tab, inv["data"], used)
         for kind, ps in periods.items():
             if len(ps) < 2:
                 raise RuntimeError(
-                    "fewer than 2 %s-velocity periods on the 1/%d-octave grid have %d pairs"
-                    % (kind, inv["per_octave"], need_pairs)
+                    "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
                 )
             step.say(
-                "%s velocity: %d periods %.4g-%.4g s (the measured periods on the 1/%d-octave grid through 1 Hz: "
-                "inv.per_octave)" % (kind, len(ps), ps[0], ps[-1], inv["per_octave"])
+                "%s velocity: %d periods %.4g-%.4g s (the measured frequencies on every %d-th point of the 1-2-5 grid: "
+                "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz)" % (kind, len(ps), ps[0], ps[-1], P.INV_EVERY)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
@@ -109,8 +110,9 @@ def run(cfg):
                     "inv.depths_km",
                     [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
                     "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
-                    "half the longest wavelength (the last node: fixed half-space); wavelengths "
-                    "from the %s velocities" % lam_kind,
+                    "half the longest wavelength (the last node: fixed half-space), at round depths (first step "
+                    '1, 2 or 5 x 10^k km, then ISO 3 preferred numbers R"10); wavelengths from the %s velocities'
+                    % lam_kind,
                 )
             )
         if inv["start_model_file"]:
@@ -134,9 +136,14 @@ def run(cfg):
         if inv["grid_km"] is not None:
             spacing = float(inv["grid_km"])
         else:
-            lam = float(np.median([v * t for r in recs for (k, t), v in r["values"].items() if k == lam_kind]))
+            col = tab[P.KINDS[lam_kind][0]]  # every measured frequency, not only the periods used: independent
+            ok = np.isfinite(col)  # of the inversion grid
+            lam = float(np.median(col[ok] * tab["period_s"][ok]))
             spacing = step.derive(
-                "inv.grid_km", float("%.2g" % (lam / 3)), "median wavelength of the data %.4g km / 3" % lam
+                "inv.grid_km",
+                nice_number(lam / 3, "down", ROUNDED),
+                'median wavelength of all measured values %.4g km / 3, rounded down to the preferred numbers R"10 (1, 1.2, '
+                "1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^k; at least three nodes per wavelength)" % lam,
             )
         inv["vs_min"] = (
             inv["vs_min_kms"]

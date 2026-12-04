@@ -4,10 +4,11 @@ It does three things in lant.dispersion: it sets where the group arrival is look
 of the phase, and the frequencies where it is defined are the frequencies measured.  It is not a term of the measured
 values, but a wrong group velocity of the reference puts the search window off the arrival and changes them.  Three
 sources, the common ones in the literature:
-  fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019): the largest value at each frequency of
-         disp.fj_band_hz or, with guide points disp.fj_points read from the figure, the ridge through them as
-         EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rloess as GSpecDisp does
-         (Sadeghisorkhani et al. 2018); defined over the band of the picks;
+  fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019), of the pairs up to disp.fj_max_distance_km
+         (null: all; CC-FJpy integrates over the pairs it is given, F-J studies choose their distance range): the
+         largest value at each frequency of disp.fj_band_hz or, with guide points disp.fj_points read from the
+         figure, the ridge through them as EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rlowess as
+         GSpecDisp does (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
          or a 3-D model, lant inv's 4_inv/vs_model.csv: each pair gets its own reference, the phase slowness of the
@@ -136,21 +137,28 @@ def pair_curves(path, coords, freqs, n_cores=1):
     return cp, np.array([group_velocity(freqs, row) for row in cp])
 
 
+def fj_picks(img, c_scan, freqs, points, band, vrange):
+    """The ridge through the guide points, or without them the largest value at each frequency, in the band; a pick
+    outside the range expected in the area (data.velocity_range_kms) is not a pick."""
+    picks = fj.trace(img, c_scan, freqs, points, band) if points else fj.pick(img, c_scan, freqs, band)
+    picks[(picks < float(vrange[0])) | (picks > float(vrange[1]))] = np.nan
+    return picks
+
+
 def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1):
     """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source); with a 3-D model also pair_c, pair_u [pairs of the
     stack, nf] (c, u: their medians over the pairs)."""
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
+    near = dist <= (np.inf if d["fj_max_distance_km"] is None else float(d["fj_max_distance_km"]))
     log(
-        "F-J spectrum: %d pairs, %d frequencies, velocities %.3g-%.3g km/s"
-        % (len(dist), len(freqs), c_scan[0], c_scan[-1])
+        "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
+        % (near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
     )
-    img = fj.image(ccf, dist, fs, freqs, c_scan)
+    img = fj.image(ccf[near], dist[near], fs, freqs, c_scan)
     band = d["fj_band_hz"]
     points = d["fj_points"]
-    picks = fj.trace(img, c_scan, freqs, points, band) if points else fj.pick(img, c_scan, freqs, band)
-    vlo, vhi = (float(v) for v in cfg["data"]["velocity_range_kms"])
-    picks[(picks < vlo) | (picks > vhi)] = np.nan  # outside the range expected in the area: not a pick
+    picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"])
     if d["reference"] == "fj":
         c = fj.smooth_curve(freqs, picks)
         if points:

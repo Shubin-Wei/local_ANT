@@ -3,10 +3,33 @@
 import numpy as np
 
 
-def log_freqs(fmin=0.5, fmax=10.0, per_octave=12):
-    """Log-spaced frequencies fmin * 2**(k / per_octave) up to fmax (inclusive within rounding)."""
-    n = int(round(np.log2(fmax / fmin) * per_octave)) + 1
-    return fmin * 2 ** (np.arange(n) / per_octave)
+def grid_freqs(fmin, fmax, every=1):
+    """Frequencies of the 1-2-5 rule between fmin and fmax (inclusive): in each segment [a, b) of the 1-2-5 sequence
+    (1-2, 2-5, 5-10 x 10^k Hz) steps of every x a / 10 from a: every = 1 gives 1.0, 1.1, ... 1.9, 2.0, 2.2, ... 4.8,
+    5.0, 5.5, ... 9.5, 10, 11, ... (35 per decade, neighbours 4-10 % apart: about the constant relative spacing of
+    the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers); every = 5 gives 1, 1.5, 2, 3, 4, 5, 7.5,
+    10, ... (7 per decade)."""
+    out = []
+    for k in range(int(np.floor(np.log10(fmin))), int(np.floor(np.log10(fmax))) + 1):
+        for a, b in ((1, 2), (2, 5), (5, 10)):
+            lo, step = a * 10.0**k, every * a * 10.0**k / 10
+            out += [lo + i * step for i in range(int(np.ceil((b - a) * 10.0**k / step - 1e-9)))]
+    f = np.array([float("%.6g" % v) for v in out])
+    return f[(f >= fmin * (1 - 1e-9)) & (f <= fmax * (1 + 1e-9))]
+
+
+def on_grid(freqs, every):
+    """Which of freqs are on the 1-2-5 grid of step every (relative tolerance 1e-6)."""
+    freqs = np.asarray(freqs, float)
+    g = grid_freqs(freqs.min(), freqs.max(), every)
+    return np.abs(freqs[:, None] / g[None, :] - 1).min(axis=1) < 1e-6
+
+
+def grid_step(f):
+    """Step of the 1-2-5 grid (every = 1) at f: a tenth of the lower edge of its segment."""
+    e = 10.0 ** np.floor(np.log10(f) + 1e-9)
+    m = f / e
+    return e * np.where(m >= 5 - 1e-9, 5.0, np.where(m >= 2 - 1e-9, 2.0, 1.0)) / 10
 
 
 def branches(ccf, fs, maxlag):

@@ -154,12 +154,14 @@ def check_disp(cfg):
         raise ConfigError("disp.fj_points must be a list of [frequency_Hz, c_kms] pairs, e.g. [[1.0, 2.5], [4.0, 1.4]]")
     if p is not None and not all(float(f) > 0 and float(v) > 0 for f, v in p):
         raise ConfigError("disp.fj_points: frequencies and velocities must be positive")
-    if not 0 < float(d["group_window"]) < 1:
-        raise ConfigError("disp.group_window must be between 0 and 1 (a fraction of the reference group velocity)")
     if not 0 < float(d["reference_error"]) <= 0.5:
         raise ConfigError("disp.reference_error must be in (0, 0.5]")
-    if int(d["per_octave"]) < 1 or int(d["min_points"]) < 2:
-        raise ConfigError("disp.per_octave must be >= 1 and disp.min_points >= 2")
+    if not 0 < float(d["group_window"]) < 1:
+        raise ConfigError("disp.group_window must be in (0, 1)")
+    if d["fj_max_distance_km"] is not None and float(d["fj_max_distance_km"]) <= 0:
+        raise ConfigError("disp.fj_max_distance_km must be positive (or null: all pairs)")
+    if int(d["min_points"]) < 2:
+        raise ConfigError("disp.min_points must be >= 2")
 
 
 def check_inv(cfg):
