@@ -34,7 +34,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 测线台阵加 `--array line`（或在配置文件里设 `data.array: line`）：`lant inv` 和 `lant checker` 改画沿测线的剖面和沿测线变化的棋盘，不画深度切片。默认的 `areal` 用于面状台阵。
 
-`lant init` 读记录头，写出 `my.yaml`，给出采样率、互相关频带、时延窗和段长的建议值，每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
+`lant init` 读记录头，列出有记录的日期（时间错的文件，例如 1970-01-01，会在这里显出来，用 `data.start_date` 排除），写出 `my.yaml`，给出采样率、互相关频带、时延窗、段长和子叠加长度的建议值。子叠加是刀切误差的组，至少要 3 组：建议值是让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加；`lant init` 还列出每种长度会丢多少台对、互相关日文件有多大。每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
 
 ## 1. 数据清洗：`lant clean -c my.yaml`
 

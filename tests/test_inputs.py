@@ -351,3 +351,23 @@ def test_correlation_figure_bands_and_bins():
     assert bin_width(0.13, 15.0) == 0.1 and bin_width(0.018, 3.5) == 0.02 and bin_width(0.01, 15.0) == 0.1
     assert window((5, 10), 15.6, 1.0, 70) == (5.0, 5.0) and window((1, 2), 15.6, 1.0, 70) == (20.0, 15.6)
     assert window((0.1, 0.2), 15.6, 1.0, 15) == (15, 15.0)
+
+
+def test_init_substack_from_the_hours_pairs_recorded_together():
+    h = 3600.0
+    recs = {
+        "A": [dict(start=0.0, end=96 * h)],  # 4 days
+        "B": [dict(start=0.0, end=96 * h)],
+        "C": [dict(start=82 * h, end=200 * h)],  # 14 h with A and B: 4-h sub-stacks give it 3
+        "D": [dict(start=95 * h, end=96 * h)],  # 1 h: cannot give 3 sub-stacks of an hour
+    }
+    names = sorted(recs)
+    common, per_day = init.common_hours(recs, names)
+    assert common[0, 1] == 96 and common[0, 2] == 14 and common[0, 3] == 1 and common[2, 3] == 1
+    assert per_day == {0: 2, 1: 2, 2: 2, 3: 4, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1}
+    sub, rule, table = init.substack(common, per_day, nlag=101)
+    assert sub == 4 and "shortest 14.0 h" in rule and "3 pairs for less" in rule
+    assert table[0][:2] == (24, 2) and table[4][:2] == (4, 0)  # 24 h loses A-C and B-C; 4 h none
+    assert "1970-01-01 (1 station); 1970-01-03 to 1970-01-04 (2 days, 2-3 stations)" == init.day_runs(
+        {0: 1, 2: 2, 3: 3}
+    )

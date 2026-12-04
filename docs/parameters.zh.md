@@ -41,7 +41,7 @@
 | `segment_s` | init | 段长，须大于时延窗的两倍（循环相关）。建议值：max(2.5 maxlag, 10 / fmin) |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 10 | 最大振幅超过该台站日标准差这么多倍的段不用（NoisePy，Jiang & Denolle 2020）；0 为不用 |
-| `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组）。记录不足 3 天时 `lant init` 建议更短的 |
+| `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组，不足的台对不测量）。`lant init` 建议让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加，并列出每种长度丢的台对数和 `2_cc/days` 的大小：短的保住重叠短的台对，长的省磁盘和时间 |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对（超大台阵省内存和磁盘） |
 
 ## disp（第 3 步）

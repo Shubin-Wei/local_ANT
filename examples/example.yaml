@@ -43,7 +43,8 @@ cc:                           # step 2: cross-correlation (lant cc)
   overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
   max_over_std: 10.0          # a segment whose peak exceeds this x the std of its station-day is not used
                               #   (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off
-  # lant init: the records span 720.0 h: the longest sub-stack giving at least 3 for the jackknife
+  # lant init: 79800 pairs recorded together for at least 3 h (shortest 720.0 h, median 720.0 h; 0 pairs for less):
+  #   the longest sub-stack giving each of them 3 for the jackknife
   substack_hours: 24          # length of the sub-stacks kept for the error estimate (24: one per day)
   max_distance_km: null       # correlate only pairs up to this distance (null: all pairs)
 

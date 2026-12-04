@@ -41,7 +41,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin) |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the std of its station-day is not used (NoisePy, Jiang & Denolle 2020); 0: off |
-| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed). `lant init` suggests shorter ones for records shorter than 3 days |
+| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/days` for each length: shorter keeps short overlaps, longer saves disk and time |
 | `max_distance_km` | `null` | correlate only pairs up to this distance (saves memory and disk for very large arrays) |
 
 ## disp (step 3)
