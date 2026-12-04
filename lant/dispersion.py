@@ -153,8 +153,8 @@ def _one_run(ok, snr, min_points, reason):
     for k0, k1 in runs_of(ok):
         if k1 - k0 < min_points:
             reason[k0:k1] |= R["short_run"]
-    if len(runs) > 1:
-        best = max(runs, key=lambda r: (r[1] - r[0], np.nanmean(snr[r[0] : r[1]])))
+    if len(runs) > 1:  # the longest; of equally long ones the higher mean SNR (frequencies without an SNR: 0)
+        best = max(runs, key=lambda r: (r[1] - r[0], np.nan_to_num(snr[r[0] : r[1]]).mean()))
         for k0, k1 in runs:
             if (k0, k1) != best:
                 reason[k0:k1] |= R["not_longest_run"]
