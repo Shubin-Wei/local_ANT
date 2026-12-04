@@ -79,14 +79,19 @@ def nearest_neighbour_km(lon, lat):
     return d[:, 1]
 
 
+ROUNDED = (1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0)  # ISO 3 most rounded preferred numbers, series R"10
+
+
 def nice_number(x, mode="nearest", steps=(1.0, 2.0, 2.5, 5.0)):
-    """Round x > 0 to the 1-2-2.5-5 x 10^k sequence (mode nearest | up | down)."""
+    """Round x > 0 to the steps x 10^k (default 1-2-2.5-5; ROUNDED: R"10) sequence (mode nearest | up | down)."""
     if not x > 0:
         return float(x)
     e = np.floor(np.log10(x))
     cand = np.array(sorted({s * 10.0 ** (e + k) for k in (-1, 0, 1) for s in steps}))
     if mode == "up":
-        return float(cand[cand >= x * (1 - 1e-9)][0])
-    if mode == "down":
-        return float(cand[cand <= x * (1 + 1e-9)][-1])
-    return float(cand[np.argmin(np.abs(np.log(cand / x)))])
+        v = cand[cand >= x * (1 - 1e-9)][0]
+    elif mode == "down":
+        v = cand[cand <= x * (1 + 1e-9)][-1]
+    else:
+        v = cand[np.argmin(np.abs(np.log(cand / x)))]
+    return float("%.6g" % v)

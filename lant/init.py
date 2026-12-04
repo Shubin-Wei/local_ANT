@@ -44,10 +44,11 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
     v0, v1 = float(vrange[0]), float(vrange[1])
     out = {}
     f_lo = min_wavelengths * v1 / rmax
-    fmin = float("%.3g" % (f_lo * (1 - HALF)))
+    fmin = geo.nice_number(f_lo * (1 - HALF), "down", geo.ROUNDED)
     out["cc.fmin_hz"] = (
         fmin,
-        "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz, x (1 - %.3f)" % (min_wavelengths, v1, rmax, f_lo, HALF),
+        "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz, x (1 - %.3f), rounded down to the preferred numbers "
+        'R"10 (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^k)' % (min_wavelengths, v1, rmax, f_lo, HALF),
     )
     lo = min(rates)
     cand = [
