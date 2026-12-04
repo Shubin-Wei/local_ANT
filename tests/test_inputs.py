@@ -129,7 +129,14 @@ def test_configuration_rules(tmp_path):
     with pytest.raises(config.ConfigError, match="data.array"):
         config.check_inv(cfg)
     cfg["data"]["array"] = "areal"
-    for key, bad in (("iterations", 0), ("weight", -1), ("grid_km", 0), ("depths_km", [0.1, 0.2]), ("vs_min_kms", 0)):
+    for key, bad in (
+        ("iterations", 0),
+        ("weight", -1),
+        ("grid_km", 0),
+        ("depths_km", [0.1, 0.2]),
+        ("vs_min_kms", 0),
+        ("vs_max_kms", -1),
+    ):
         good = cfg["inv"][key]
         cfg["inv"][key] = bad
         with pytest.raises(config.ConfigError, match="inv.%s" % key):
@@ -146,6 +153,9 @@ def test_configuration_rules(tmp_path):
     config.check_clean(cfg)
     cfg["cc"]["segment_s"] = 30
     with pytest.raises(config.ConfigError, match="circular"):
+        config.check_cc(cfg)
+    cfg["cc"].update(segment_s=60, max_distance_km=0)
+    with pytest.raises(config.ConfigError, match="cc.max_distance_km"):
         config.check_cc(cfg)
     p.write_text("clean:\n  fs_hzz: 50\n")
     with pytest.raises(config.ConfigError, match="did you mean 'fs_hz'"):
@@ -205,6 +215,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     with pytest.raises(ValueError) as e:
         with Step(cfg, "3_disp", ["data"]):
             print("a warning", file=sys.stderr)
+            assert sys.stderr.encoding and sys.stderr.isatty() in (True, False)  # the stream's own attributes
             float("")
     log = (tmp_path / "3_disp" / "log.txt").read_text()
     assert "a warning" in log and "STOPPED" in log and "Traceback" in log and 'float("")' in log

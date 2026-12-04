@@ -141,6 +141,10 @@ def check_cc(cfg):
         raise ConfigError("cc.overlap must be in [0, 1)")
     if 24 % int(c["substack_hours"]) or int(c["substack_hours"]) < 1:
         raise ConfigError("cc.substack_hours must divide 24 (1, 2, 3, 4, 6, 8, 12 or 24)")
+    if float(c["max_over_std"]) < 0:
+        raise ConfigError("cc.max_over_std must be >= 0 (0: no segment left out for its amplitude)")
+    if c["max_distance_km"] is not None and float(c["max_distance_km"]) <= 0:
+        raise ConfigError("cc.max_distance_km must be positive (or null: all pairs)")
 
 
 def check_disp(cfg):
@@ -188,7 +192,7 @@ def check_inv(cfg):
     if z is not None and not (len(z) >= 2 and float(z[0]) == 0 and all(b > a for a, b in zip(z[:-1], z[1:]))):
         raise ConfigError("inv.depths_km must start at 0 and increase (or null: from the wavelengths)")
     lo, hi = v["vs_min_kms"], v["vs_max_kms"]
-    if (lo is not None and float(lo) <= 0) or (lo is not None and hi is not None and float(hi) <= float(lo)):
+    if any(v is not None and float(v) <= 0 for v in (lo, hi)) or (None not in (lo, hi) and float(hi) <= float(lo)):
         raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
 
 
