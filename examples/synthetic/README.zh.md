@@ -43,33 +43,33 @@ lant cc    -c DATA/layered/config.yaml
 lant disp  -c DATA/layered/config.yaml
 ```
 
-**参考曲线**：`3_disp/figures/fj_reference.png` 上，2–3 Hz（`lvl` 为 2.7–4 Hz）最强的脊是第一高阶模式，在基阶上方。自动拾取（每个频率取最大值）跳到了它上面，自动参考曲线在这一段偏快最多 51 %（`lvl` 为 72 %）；稳健平滑去不掉连续一段这样的拾取值。按教程的要求，参考曲线必须沿基阶，也就是最慢的那条脊。我们从图上读出基阶上的一个点（7 Hz 处 1.1 km/s），写进配置：
+**参考曲线**：`3_disp/figures/fj_reference.png` 上，2–3 Hz（`lvl` 为 2.7–4 Hz）最强的脊是第一高阶模式，在基阶上方。自动拾取（每个频率取最大值）跳到了它上面，自动参考曲线在这一段偏快很多；稳健平滑去不掉连续一段这样的拾取值。按教程的要求，参考曲线必须沿基阶，也就是最慢的那条脊。我们从图上读出基阶上的一个点（7 Hz 处 1.1 km/s），写进配置：
 
 ```yaml
 disp:
   fj_points: [[7.0, 1.1]]
 ```
 
-再运行一次 `lant disp`：lant 从这个点出发沿脊拾取到频带两端，与 EGFAnalysisTimeFreq 点击后的做法相同。这样得到的参考曲线在 0.9–14 Hz 与理论相差不超过 3 %（`layered`）和 3.8 %（`lvl`）。
+再运行一次 `lant disp`：lant 从这个点出发沿脊拾取到频带两端，与 EGFAnalysisTimeFreq 点击后的做法相同。这样得到的参考曲线在 0.8–14 Hz 与理论相差不超过 4.2 %（`layered`）和 6.9 %（`lvl`）。
 
 ![layered 模型的 F-J 谱](figures/fj_layered.png)
 
 *`layered` 的 F-J 谱：从引导点（红色十字）出发拾取的脊（圆圈）、参考曲线（黑线）和实测相速度的中位数（菱形）。2–3 Hz 上方的那条脊是第一高阶模式。*
 
-![layered 模型的互相关，1.83–6.05 Hz](figures/ccf_layered.png)
+![layered 模型的互相关，2–20 Hz](figures/ccf_layered.png)
 
-*`layered` 的互相关随台距排列，1.83–6.05 Hz（`2_cc/figures`）。*
+*`layered` 的互相关随台距排列，2–20 Hz（0.05–0.5 s），图像和波形按 0.5 km 台距分组平均（`2_cc/figures`）。*
 
 **结果**：
 
 ![实测与理论频散](figures/dispersion.png)
 
-*每个频率接受的相速度（黑）和群速度（蓝）的中位数及 16–84 % 范围，线为理论基阶。下图为相对理论值的偏差。*
+*相速度（蓝）和群速度（红）：线为理论基阶，圆圈和竖线为每个频率被接受值的中位数和 16–84 % 范围；虚线为第一高阶模式。下图为中位数相对理论值的偏差。*
 
 | 模型 | 相速度 | 群速度 |
 |---|---|---|
-| `layered` | 1.4–14 Hz（59 751 个值）：中位偏差 −0.2 %，全部在 1.4 % 以内 | 3.2–12 Hz（19 578 个值）：中位 +1.4 %，群速度极小值附近（8 Hz）最多 +7.0 % |
-| `lvl` | 1.1–14 Hz（71 458 个值）：中位 −0.3 %，全部在 1.7 % 以内 | 1.3–12 Hz（28 837 个值）：中位 +3.9 %；4.8–7 Hz 在 2.5 % 以内，极小值附近（8–8.5 Hz）最多 +6.6 %；1.3–4.4 Hz 最多 12.6 %：这一段理论群速度变化太快，高斯滤波器（α = 5）分辨不了 |
+| `layered` | 1.4–14 Hz（57 766 个值）：中位偏差 −0.2 %，全部在 1.3 % 以内 | 3.2–12 Hz（19 448 个值）：中位 +1.5 %，群速度极小值附近（8 Hz）最多 +6.9 % |
+| `lvl` | 1.0–14 Hz（72 235 个值）：中位 −0.2 %，全部在 1.6 % 以内 | 1.3–12 Hz（29 613 个值）：中位 +4.0 %；4.8–7 Hz 在 3.0 % 以内，极小值附近（7.5–9 Hz）最多 +6.5 %；1.3–4.5 Hz 最多 12.1 %：这一段理论群速度变化太快，高斯滤波器（α = 5）分辨不了 |
 
 统计至少 10 个台对的频率。
 
@@ -81,37 +81,35 @@ disp:
 - 断裂带：宽 0.3 km，走向 N30°E，向南东倾 60°，深至 0.6 km，Vs 低 15 %；
 - 隐伏体：中心深 0.35 km（1.8 × 1.4 × 0.24 km），Vs 高 10 %。
 
-尖峰检验（`--model spikes`）在 0.05、0.2、0.4 km 深处放五个孤立的 ±10 % 异常。
+尖峰检验（`--model spikes`）在 0.06、0.2、0.4 km 深处放五个孤立的 ±10 % 异常。
 
 **数据**：A 中每个台对、每个周期的真实模型走时：每个柱子用 surfdisp96 算频散，再用快速推进法追踪射线（lant 的正演），网格比反演网格细一倍；再按 A 中该测量的刀切误差加高斯噪声，做法同 Fang et al. (2015) 和 Rawlinson & Spakman (2016) 的合成检验。
 
 ```bash
 python make_3d_data.py DATA/layered/config.yaml DATA/structures            # 1 分钟
-lant inv -c DATA/structures/config.yaml                                     # 14 核 9 分钟
+lant inv -c DATA/structures/config.yaml                                     # 12 核 4 分钟
 python compare.py model figures/structures DATA/structures
 python make_3d_data.py DATA/layered/config.yaml DATA/spikes --model spikes
 lant inv -c DATA/spikes/config.yaml
-python compare.py model figures/spikes DATA/spikes 0.05,0.2,0.4,0.55
-lant checker -c DATA/layered/config.yaml --size 0.5                         # 用 A 的反演
+python compare.py model figures/spikes DATA/spikes 0.06,0.2,0.4,0.6
+lant checker -c DATA/layered/config.yaml --size 1                           # 用 A 的反演（另做 0.5）
 ```
 
 lant inv 的起始模型、深度节点、网格都由它自己从数据推出，不给它任何真实模型的信息。
 
-**结果**：相对同一深度平均值的 Vs 扰动，上为真实模型，下为反演结果：
+**结果**：相对同一深度中位数的 Vs 扰动，上为真实模型，下为反演结果，坐标为相对台阵中心的公里数；反演结果上的虚线是真实异常（±5 %）的轮廓：
 
 ![构造：真实与恢复](figures/structures_slices.png)
 
-| 真实 | 恢复 |
-|---|---|
-| ![](figures/structures_sections_true.png) | ![](figures/structures_sections_lant.png) |
+![构造：A–A′ 和 B–B′ 剖面](figures/structures_sections.png)
 
-反演节点上恢复扰动与真实扰动的相关系数：0.08 km 以浅为 0.90–0.98，0.1–0.3 km 为 0.67–0.83，0.47 km 为 0.52；恢复幅度从近地表的 75–97 % 降到 0.3 km 的 35 % 和 0.47 km 的 23 %（`figures/structures_recovery.csv`）。盆地和断裂带都恢复在原来的位置；盆地底部向下拖尾约 0.1 km，隐伏体恢复得偏弱，而且比实际延伸得更深。
+反演节点上恢复扰动与真实扰动的相关系数：0.08 km 以浅为 0.88–0.94，0.1 km 为 0.83，0.15–0.2 km 为 0.65–0.74，0.3 km 为 0.60，0.4 km 为 0.53；恢复幅度从近地表的 73–85 % 降到 0.3 km 的 34 % 和 0.4 km 的 28 %（`figures/structures_recovery.csv`）。盆地和断裂带都恢复在原来的位置；隐伏体位置正确，但恢复得偏弱。
 
 ![尖峰检验](figures/spikes_slices.png)
 
-![棋盘检验，0.5 km 格子](figures/checker_0.5km.png)
+![棋盘检验，1 km 格子](figures/checker_1km.png)
 
-*`lant checker --size 0.5`：0.15 km 以浅相关系数 0.88–0.94，0.47 km 为 0.56；1 km 格子在 0.59 km 处为 0.81。*
+*`lant checker --size 1`：0.1 km 以浅相关系数 0.97–0.99，0.3 km 为 0.93，0.5 km 为 0.89；0.5 km 格子在 0.1 km 以浅为 0.94–0.96，0.3 km 为 0.84，0.5 km 为 0.76。*
 
 ## C. 台对相差很大时的测量
 
@@ -124,23 +122,22 @@ lant inv  -c DATA/C/config.yaml
 cp DATA/C/output/4_inv/vs_model.csv DATA/C/ref_3d.csv             # 第二遍：复制一份配置，
 #   disp.reference: model，disp.reference_file: DATA/C/ref_3d.csv，output_dir 换个目录；再 lant disp、lant inv
 #   第三、四遍同样，各用上一遍的 vs_model.csv
-python compare.py pairs figures/heterogeneous.png DATA/C "1-D reference (F-J)=DATA/C/output" \
-       "3-D reference, pass 2=..." "3-D reference, pass 4=..."
+python compare.py pairs figures/heterogeneous.png DATA/C "1-D reference (F-J)=DATA/C/output" "3-D reference, pass 4=..."
 ```
 
 ![逐台对误差与筛选偏差](figures/heterogeneous.png)
 
-*上：每个被接受台对的 c / c_true − 1（中位数、16 % 和 84 %）。下：被接受的台对比所有长度不少于两个波长的台对快多少（被接受台对真值的中位数 / 全体的中位数 − 1）。*
+*(a) 每个被接受台对的 c / c_true − 1：中位数（线）和 16–84 %（阴影）。(b) 被接受的台对比所有长度不少于两个波长的台对快多少（被接受台对真值的中位数 / 全体的中位数 − 1）。*
 
 | | 一维参考（F-J） | 三维参考，第二遍 | 三维参考，第四遍 |
 |---|---|---|---|
-| 被接受的相速度 | 129 654 | 149 474 | 141 924 |
-| 逐台对误差，各频率的中位数 | 1.0 % 以内 | 1.0 % 以内 | 1.0 % 以内 |
-| 偏快 5 % 以上（差一周）的被接受台对，单个频率上最多占 | 13.5 %（3.6 Hz） | 7.4 %（3.4 Hz） | 0.2 % |
-| 筛选偏差，最大 | 9.4 % | 6.9 % | 7.2 % |
+| 被接受的相速度 | 125 027 | 125 463 | 119 911 |
+| 逐台对误差，各频率的中位数 | 1.1 % 以内 | 1.1 % 以内 | 0.9 % 以内 |
+| 偏快 5 % 以上（差一周）的被接受台对，单个频率上最多占 | 14.9 %（3.8 Hz） | 4.2 %（3.4 Hz） | 0.2 % |
+| 筛选偏差，最大 | 7.6 % | 7.1 % | 7.3 % |
 
-- 一维参考下，被接受的台对偏向平均值：5 Hz 以上，慢台对（穿过盆地的）被剔掉——以参考群速度为中心的群到时窗、随之落进到时的噪声窗、以及整周数，都会剔掉它们。参考群速度比其真值高 35–60 % 的台对，到时落在群到时窗之外，窗内取到的群到时偏早，其中一部分差了一周。
-- 用上一遍的三维模型给每个台对作参考，95 % 台对的参考与真值相差在 4.3 % 以内（第四遍）：被接受的相速度更多，偏差降到 7 % 左右，迭代三遍后没有台对差一周。
+- 一维参考下，被接受的台对偏向平均值：5 Hz 以上，慢台对（穿过盆地的）被剔掉——以参考群速度为中心的群到时窗、随之落进到时的噪声窗、以及整周数，都会剔掉它们。参考群速度比其真值高很多的台对，到时落在群到时窗之外，窗内取到的群到时偏早，其中一部分差了一周。
+- 用上一遍的三维模型给每个台对作参考，差一周的被接受台对从 14.9 % 降到 4.2 %（第二遍）和 0.2 %（第四遍）；筛选偏差变化不大（7.1–7.3 %）。
 - 剩下的偏差：盆地使频散变陡的频段（3.2–3.8 Hz），宽滤波器（α = 5）的包络极大属于更低的频率，落在慢台对群到时窗之前（无到时）；它们的曲线在这一段之上重新开始，那里路径已超过 5 个波长，不定整周数（`cycle_ambiguous`）。参考越接近真值，这种情况越多，所以第四遍的值比第二遍少，但都在正确的周上。
 
 ## 这个示例说明了什么、没说明什么

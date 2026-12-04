@@ -43,33 +43,33 @@ lant cc    -c DATA/layered/config.yaml
 lant disp  -c DATA/layered/config.yaml
 ```
 
-**The reference curve.** In `3_disp/figures/fj_reference.png` the strongest ridge between 2 and 3 Hz (`lvl`: 2.7–4 Hz) is the first higher mode, above the fundamental. The automatic picks (largest value at each frequency) jump to it, and the automatic reference there is up to 51 % (`lvl`: 72 %) too fast; the robust smoothing does not remove a whole band of such picks. As the tutorial says, the reference must follow the fundamental mode, the slowest ridge. We read one point on it from the figure, 1.1 km/s at 7 Hz, and gave it in the configuration:
+**The reference curve.** In `3_disp/figures/fj_reference.png` the strongest ridge between 2 and 3 Hz (`lvl`: 2.7–4 Hz) is the first higher mode, above the fundamental. The automatic picks (largest value at each frequency) jump to it, and the automatic reference there is far too fast; the robust smoothing does not remove a whole band of such picks. As the tutorial says, the reference must follow the fundamental mode, the slowest ridge. We read one point on it from the figure, 1.1 km/s at 7 Hz, and gave it in the configuration:
 
 ```yaml
 disp:
   fj_points: [[7.0, 1.1]]
 ```
 
-then ran `lant disp` again: lant follows the ridge from this point to both ends of the band, as EGFAnalysisTimeFreq does after a click. The reference is then within 3 % (`layered`) and 3.8 % (`lvl`) of the theory from 0.9 to 14 Hz.
+then ran `lant disp` again: lant follows the ridge from this point to both ends of the band, as EGFAnalysisTimeFreq does after a click. The reference is then within 4.2 % (`layered`) and 6.9 % (`lvl`) of the theory from 0.8 to 14 Hz.
 
 ![F-J spectrum of the layered model](figures/fj_layered.png)
 
 *F-J spectrum of `layered`: the ridge followed from the guide point (red cross; circles), the reference (black) and the median of the measured phase velocities (diamonds). The ridge above it between 2 and 3 Hz is the first higher mode.*
 
-![Correlations of the layered model, 1.83-6.05 Hz](figures/ccf_layered.png)
+![Correlations of the layered model, 2-20 Hz](figures/ccf_layered.png)
 
-*Correlations of `layered` against distance, 1.83–6.05 Hz (`2_cc/figures`).*
+*Correlations of `layered` against distance, 2–20 Hz (0.05–0.5 s), image and traces averaged in 0.5 km distance bins (`2_cc/figures`).*
 
 **Result.**
 
 ![Measured and theoretical dispersion](figures/dispersion.png)
 
-*Median and 16–84 % range of the accepted phase (black) and group (blue) velocities at each frequency, and the theoretical fundamental mode (lines). Below: deviation from the theory.*
+*Phase (blue) and group (red) velocities: the theoretical fundamental mode (lines) and the median and 16–84 % range of the accepted values at each frequency (circles and bars); the first higher mode dashed. Below: deviation of the median from the theory.*
 
 | Model | Phase velocity | Group velocity |
 |---|---|---|
-| `layered` | 1.4–14 Hz (59 751 values): median deviation −0.2 %, all within 1.4 % | 3.2–12 Hz (19 578 values): median +1.4 %, up to +7.0 % near the minimum of the group velocity (8 Hz) |
-| `lvl` | 1.1–14 Hz (71 458 values): median −0.3 %, all within 1.7 % | 1.3–12 Hz (28 837 values): median +3.9 %; 4.8–7 Hz within 2.5 %, near the minimum (8–8.5 Hz) up to +6.6 %; 1.3–4.4 Hz up to 12.6 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
+| `layered` | 1.4–14 Hz (57 766 values): median deviation −0.2 %, all within 1.3 % | 3.2–12 Hz (19 448 values): median +1.5 %, up to +6.9 % near the minimum of the group velocity (8 Hz) |
+| `lvl` | 1.0–14 Hz (72 235 values): median −0.2 %, all within 1.6 % | 1.3–12 Hz (29 613 values): median +4.0 %; 4.8–7 Hz within 3.0 %, near the minimum (7.5–9 Hz) up to +6.5 %; 1.3–4.5 Hz up to 12.1 %: the theoretical group velocity changes faster there than the Gaussian filters (α = 5) resolve |
 
 Frequencies with at least 10 pairs.
 
@@ -81,37 +81,35 @@ Frequencies with at least 10 pairs.
 - a fault zone 0.3 km wide, striking N30°E, dipping 60° to the south-east, down to 0.6 km, Vs 15 % lower;
 - a buried body at 0.35 km depth (1.8 × 1.4 × 0.24 km), Vs 10 % higher.
 
-The spike test (`--model spikes`) has five isolated anomalies of ±10 % at 0.05, 0.2 and 0.4 km.
+The spike test (`--model spikes`) has five isolated anomalies of ±10 % at 0.06, 0.2 and 0.4 km.
 
 **Data.** For every pair and period of part A, the travel time through the true model: surfdisp96 on every column and fast-marching ray tracing (lant's forward calculation) on a grid twice as fine as the inversion grid, plus Gaussian noise with the jackknife error of the measurement in part A, as in the synthetic tests of Fang et al. (2015) and Rawlinson & Spakman (2016).
 
 ```bash
 python make_3d_data.py DATA/layered/config.yaml DATA/structures            # 1 min
-lant inv -c DATA/structures/config.yaml                                     # 9 min on 14 cores
+lant inv -c DATA/structures/config.yaml                                     # 4 min on 12 cores
 python compare.py model figures/structures DATA/structures
 python make_3d_data.py DATA/layered/config.yaml DATA/spikes --model spikes
 lant inv -c DATA/spikes/config.yaml
-python compare.py model figures/spikes DATA/spikes 0.05,0.2,0.4,0.55
-lant checker -c DATA/layered/config.yaml --size 0.5                         # on the inversion of part A
+python compare.py model figures/spikes DATA/spikes 0.06,0.2,0.4,0.6
+lant checker -c DATA/layered/config.yaml --size 1                           # on the inversion of part A (also 0.5)
 ```
 
 lant inv derives everything itself (starting model from the average curve, depth nodes, grid); nothing of the true model is given to it.
 
-**Result.** Vs perturbation from the mean of each depth, true (above) and recovered (below):
+**Result.** Vs perturbation from the median of each depth, true (above) and recovered (below), in km from the centre of the array; the dashed lines on the recovered model outline the true anomalies (±5 %):
 
 ![Structures: true and recovered](figures/structures_slices.png)
 
-| True | Recovered |
-|---|---|
-| ![](figures/structures_sections_true.png) | ![](figures/structures_sections_lant.png) |
+![Structures: sections A-A' and B-B'](figures/structures_sections.png)
 
-Correlation of the recovered with the true perturbation at the inversion nodes: 0.90–0.98 down to 0.08 km, 0.67–0.83 at 0.1–0.3 km, 0.52 at 0.47 km; the recovered amplitude falls from 75–97 % near the surface to 35 % at 0.3 km and 23 % at 0.47 km (`figures/structures_recovery.csv`). The basin and the fault zone are recovered where they are; the bottom of the basin is smeared down by about 0.1 km, and the buried body appears weaker and extends deeper than it is.
+Correlation of the recovered with the true perturbation at the inversion nodes: 0.88–0.94 down to 0.08 km, 0.83 at 0.1 km, 0.65–0.74 at 0.15–0.2 km, 0.60 at 0.3 km and 0.53 at 0.4 km; the recovered amplitude falls from 73–85 % near the surface to 34 % at 0.3 km and 28 % at 0.4 km (`figures/structures_recovery.csv`). The basin and the fault zone are recovered where they are; the buried body appears at its place but weaker.
 
 ![Spike test](figures/spikes_slices.png)
 
-![Checkerboard, 0.5 km cells](figures/checker_0.5km.png)
+![Checkerboard, 1 km cells](figures/checker_1km.png)
 
-*`lant checker --size 0.5`: correlation 0.88–0.94 down to 0.15 km, 0.56 at 0.47 km; with 1 km cells 0.81 at 0.59 km.*
+*`lant checker --size 1`: correlation 0.97–0.99 down to 0.1 km, 0.93 at 0.3 km, 0.89 at 0.5 km; with 0.5 km cells 0.94–0.96 down to 0.1 km, 0.84 at 0.3 km, 0.76 at 0.5 km.*
 
 ## C. Measurement where the pairs differ
 
@@ -124,23 +122,22 @@ lant inv  -c DATA/C/config.yaml
 cp DATA/C/output/4_inv/vs_model.csv DATA/C/ref_3d.csv             # pass 2: in a copy of the configuration,
 #   disp.reference: model, disp.reference_file: DATA/C/ref_3d.csv, output_dir elsewhere; then lant disp, lant inv
 #   passes 3 and 4 the same, each with the vs_model.csv of the pass before
-python compare.py pairs figures/heterogeneous.png DATA/C "1-D reference (F-J)=DATA/C/output" \
-       "3-D reference, pass 2=..." "3-D reference, pass 4=..."
+python compare.py pairs figures/heterogeneous.png DATA/C "1-D reference (F-J)=DATA/C/output" "3-D reference, pass 4=..."
 ```
 
 ![Per-pair error and selection bias](figures/heterogeneous.png)
 
-*Above: c / c_true − 1 of every accepted pair (median, 16 and 84 %). Below: how much faster the accepted pairs are than all pairs at least two wavelengths long (median true velocity of the accepted / of all − 1).*
+*(a) c / c_true − 1 of every accepted pair: median (line) and 16–84 % (band). (b) How much faster the accepted pairs are than all pairs at least two wavelengths long (median true velocity of the accepted / of all − 1).*
 
 | | 1-D reference (F-J) | 3-D reference, pass 2 | 3-D reference, pass 4 |
 |---|---|---|---|
-| accepted phase velocities | 129 654 | 149 474 | 141 924 |
-| per-pair error, median at each frequency | within 1.0 % | within 1.0 % | within 1.0 % |
-| accepted pairs more than 5 % too fast (one cycle), largest share at a frequency | 13.5 % (3.6 Hz) | 7.4 % (3.4 Hz) | 0.2 % |
-| selection bias, largest | 9.4 % | 6.9 % | 7.2 % |
+| accepted phase velocities | 125 027 | 125 463 | 119 911 |
+| per-pair error, median at each frequency | within 1.1 % | within 1.1 % | within 0.9 % |
+| accepted pairs more than 5 % too fast (one cycle), largest share at a frequency | 14.9 % (3.8 Hz) | 4.2 % (3.4 Hz) | 0.2 % |
+| selection bias, largest | 7.6 % | 7.1 % | 7.3 % |
 
-- With the 1-D reference the accepted pairs are biased towards the average: above 5 Hz the slow pairs (those crossing the basin) are rejected, by the group window centred on the reference group velocity, by the noise window that then holds their arrival, and by the cycle count. Where the reference group velocity is 35–60 % above theirs, their arrival lies outside the group window; the group times taken inside it are early, and some of these pairs are off by one cycle.
-- With the 3-D model of the pass before as each pair's reference, the references are within 4.3 % of the truth for 95 % of the pairs (pass 4): more phase velocities are accepted, the bias falls to 7 %, and after three passes no pair is off by a cycle.
+- With the 1-D reference the accepted pairs are biased towards the average: above 5 Hz the slow pairs (those crossing the basin) are rejected, by the group window centred on the reference group velocity, by the noise window that then holds their arrival, and by the cycle count. Where the reference group velocity is far above theirs, their arrival lies outside the group window; the group times taken inside it are early, and some of these pairs are off by one cycle.
+- With the 3-D model of the pass before as each pair's reference, the share of accepted pairs off by a cycle falls from 14.9 % to 4.2 % (pass 2) and 0.2 % (pass 4); the selection bias changes little (7.1–7.3 %).
 - What remains of the bias: where the basin makes the dispersion steep (3.2–3.8 Hz), the envelope maximum of the wide filter (α = 5) belongs to a lower frequency and comes before the group window of the slow pairs (no arrival); their curves restart above this band, where the path is longer than 5 wavelengths, and the cycle count is not taken there (`cycle_ambiguous`). The closer the references come to the truth, the more often this happens, hence fewer values in pass 4 than in pass 2, but all on the right cycle.
 
 ## What this example does and does not show

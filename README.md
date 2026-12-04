@@ -69,7 +69,7 @@ Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked
 
 ## Synthetic example
 
-[examples/synthetic](examples/synthetic/README.md): noise records over known 1-D models and travel times through a known 3-D model, run through lant and compared with the truth. Measured phase velocities are within 1.9 % of the theory from 1 to 14 Hz; a basin, a dipping fault zone and a buried body are recovered where they are.
+[examples/synthetic](examples/synthetic/README.md): noise records over known 1-D models and travel times through a known 3-D model, run through lant and compared with the truth. Measured phase velocities are within 1.6 % of the theory from 1 to 14 Hz; a basin, a dipping fault zone and a buried body are recovered where they are.
 
 ![Measured and theoretical dispersion](examples/synthetic/figures/dispersion.png)
 

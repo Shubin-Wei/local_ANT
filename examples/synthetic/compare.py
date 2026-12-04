@@ -4,11 +4,11 @@ python compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]   part A: measured 
                                                                 of every model against its theory
 python compare.py model OUT B_DIR [z1,z2,..]                    part B: true and recovered Vs perturbation in depth
                                                                 slices (OUT_slices.png) and sections
-                                                                (OUT_sections_true.png, OUT_sections_lant.png)
+                                                                (OUT_sections.png)
 python compare.py pairs OUT.png C_DIR LABEL=OUTPUT [LABEL=OUTPUT ...]
                                                                 part C: every accepted phase velocity against the
                                                                 true path average of its pair, and which pairs are
-                                                                accepted, for lant runs with different references
+                                                                accepted, for up to three lant runs
 """
 
 import os
@@ -20,19 +20,40 @@ import numpy as np
 sys.path.insert(0, os.path.join(M.HERE, "..", ".."))
 
 
+PHASE, GROUP = "#1f4e9c", "#c8102e"  # one colour per quantity in every figure of the example
+
+
+def _stats(tab, key, freqs, f0, theo):
+    """Median, 16 and 84 % of the accepted values at each frequency with at least 10 of them, and the deviation of
+    the median from the theory (%) -> 4 arrays over freqs (NaN where fewer)."""
+    out = np.full((4, len(freqs)), np.nan)
+    for i, f in enumerate(freqs):
+        x = tab[key][(tab["frequency_hz"] == f) & np.isfinite(tab[key])]
+        if x.size >= 10:
+            out[:3, i] = np.median(x), *np.percentile(x, [16, 84])
+            out[3, i] = 100 * (out[0, i] / np.interp(f, f0, theo) - 1)
+    return out
+
+
 def dispersion(out, configs):
+    """Part A: per model, the theoretical fundamental mode (lines) and the median and 16-84 % range of the accepted
+    phase and group velocities (points and bars) above, their deviation from the theory below."""
+    from matplotlib.ticker import MultipleLocator
+
     from lant import config as C
     from lant.inversion.run import read_dispersion
     from lant.plotting import style
     from lant.plotting.style import plt
 
     style.apply()
+    n = len(configs)
     fig, axs = plt.subplots(
         2,
-        len(configs),
-        figsize=(6.2 * len(configs), 8.6),
+        n,
+        figsize=(5.6 * n, 6.6),
         squeeze=False,
-        gridspec_kw=dict(height_ratios=[3, 1.3], hspace=0.08, wspace=0.22),
+        sharex="col",
+        gridspec_kw=dict(height_ratios=[2.6, 1], hspace=0.06, wspace=0.18),
     )
     worst = 0.0
     for col, path in enumerate(configs):
@@ -41,58 +62,59 @@ def dispersion(out, configs):
         tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"))
         modes = M.read_table(os.path.join(M.HERE, "modes_%s.csv" % name))
         f0, c0, u0, _ = modes[0]
-        ax, bx = axs[0, col], axs[1, col]
         freqs = np.unique(tab["frequency_hz"])
-        for key, theo, colour, lab in (("c_kms", c0, "k", "phase"), ("u_kms", u0, style.BLUE, "group")):
-            v = tab[key]
-            med, lo, hi, dev, sd = [], [], [], [], []
-            for f in freqs:
-                x = v[(tab["frequency_hz"] == f) & np.isfinite(v)]
-                t = np.interp(f, f0, theo)
-                if x.size >= 10:
-                    med.append(np.median(x))
-                    lo.append(np.percentile(x, 16))
-                    hi.append(np.percentile(x, 84))
-                    dev.append(100 * (np.median(x) / t - 1))
-                    sd.append(100 * 0.5 * (np.percentile(x, 84) - np.percentile(x, 16)) / t)
-                else:
-                    med.append(np.nan), lo.append(np.nan), hi.append(np.nan), dev.append(np.nan), sd.append(np.nan)
-            ax.fill_between(freqs, lo, hi, color=colour, alpha=0.18, lw=0)
-            ax.plot(freqs, med, "o", ms=3.5, color=colour, label="lant, %s (median, 16-84 %%)" % lab)
-            m = (f0 >= freqs[0] / 1.2) & (f0 <= freqs[-1] * 1.2)
-            ax.plot(
-                f0[m], theo[m], "-", color=style.RED if lab == "phase" else "#ff7f0e", lw=1.6, label="theory, %s" % lab
+        ax, bx = axs[:, col]
+        top = 0.0
+        for key, theo, colour, what in (("c_kms", c0, PHASE, "Phase"), ("u_kms", u0, GROUP, "Group")):
+            med, lo, hi, dev = _stats(tab, key, freqs, f0, theo)
+            ok = np.isfinite(med)
+            ax.plot(f0, theo, "-", color=colour, lw=1.4, label="%s velocity, theory" % what)
+            ax.errorbar(
+                freqs[ok],
+                med[ok],
+                yerr=[med[ok] - lo[ok], hi[ok] - med[ok]],
+                fmt="o",
+                ms=3.6,
+                mfc="white",
+                mec=colour,
+                mew=1.0,
+                ecolor=colour,
+                elinewidth=0.8,
+                capsize=0,
+                label="%s velocity, lant" % what,
             )
-            bx.fill_between(
-                freqs, np.array(dev) - np.array(sd), np.array(dev) + np.array(sd), color=colour, alpha=0.18, lw=0
-            )
-            bx.plot(freqs, dev, "o-", ms=3, lw=1, color=colour)
+            bx.plot(freqs[ok], dev[ok], "o-", ms=3.2, lw=1.0, color=colour, mfc="white", mew=1.0)
             worst = max(worst, np.nanmax(np.abs(dev)))
-        for m_, (fm, cm, um, _) in modes.items():  # the first higher mode, for orientation
-            if m_ == 1:
-                ax.plot(fm, cm, ":", color="0.5", lw=1.2, label="theory, first higher mode (phase)")
-        style.log_axis(ax.xaxis)
-        style.log_axis(bx.xaxis)
-        ax.set_xlim(freqs[0] / 1.05, freqs[-1] * 1.05)
-        bx.set_xlim(ax.get_xlim())
-        ax.tick_params(labelbottom=False)
-        ax.set_ylabel("Velocity (km/s)")
-        ax.text(0.03, 0.04, "model: %s" % name, transform=ax.transAxes, fontsize=14)
-        ax.legend(loc="upper right", fontsize=10)
-        bx.axhline(0, color="0.3", lw=0.8)
-        bx.set_ylabel("lant / theory - 1 (%)")
+            top = max(top, np.nanmax(hi), np.interp(freqs[0], f0, theo))
+        fm, cm = modes[1][:2]  # the first higher mode, for orientation
+        ax.plot(fm, cm, "--", color="0.6", lw=1.0)
+        ax.set_xlim(freqs[0] / 1.08, freqs[-1] * 1.08)
+        ax.set_ylim(0.5, 0.1 * np.ceil(10 * top * 1.12))
+        ax.yaxis.set_major_locator(MultipleLocator(0.5))
+        ax.yaxis.set_minor_locator(MultipleLocator(0.1))
+        x_lab = freqs[-1] / 2.2
+        ax.text(x_lab, np.interp(x_lab, fm, cm) - 0.06, "first higher mode", color="0.45", ha="left", va="top", size=12)
+        ax.set_title("(%s) model %s" % ("ab"[col], name), loc="left", fontsize=15)
+        ax.set_ylabel("Velocity (km/s)" if col == 0 else "")
+        bx.axhline(0, color="0.4", lw=0.8)
+        bx.set_ylabel("Deviation (%)" if col == 0 else "")
         bx.set_xlabel("Frequency (Hz)")
-    for bx in axs[1]:  # one scale for all models, wide enough for every median
-        bx.set_ylim(-2.5 * np.ceil(worst / 2.5 + 0.2), 2.5 * np.ceil(worst / 2.5 + 0.2))
+        style.log_axis(bx.xaxis)
+    h, lab = axs[0, 0].get_legend_handles_labels()  # one legend for both models, above them
+    fig.legend(h, lab, loc="lower center", bbox_to_anchor=(0.5, 0.915), ncol=4, fontsize=12, handlelength=1.6)
+    lim = 5 * np.ceil(worst / 5 + 0.05)
+    for bx in axs[1]:  # one scale for all models
+        bx.set_ylim(-lim, lim)
     style.save(fig, os.path.splitext(out)[0])
 
 
 def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
-    """Vs perturbation from the mean of each depth, of the true model and of lant's model (at the nodes crossed by
-    rays, DWS > 0, as lant checker's recovery.csv): the usual way of showing a synthetic recovery test."""
+    """Vs perturbation from the median of each depth, of the true model and of lant's model (at the nodes crossed by
+    rays, DWS > 0, as lant checker's recovery.csv): the usual way of showing a synthetic recovery test.  The median,
+    not the mean: the anomalies cover a minority of the area, so the background is at zero."""
     from lant import config as C
+    from lant import geo
     from lant import stations as ST
-    from lant.plotting import maps
     from lant.plotting.inv_figures import grid_model
 
     cfg = C.load(os.path.join(bdir, "config.yaml"))
@@ -108,9 +130,9 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
 
     def perturbation(g, at_rays):
         """g: (lon, lat, dep, V); at_rays(z) -> its values at depth z at the nodes crossed by rays at lant's depth
-        nearest to z; the perturbation from their mean at each depth of g."""
-        mean = np.array([np.nanmean(at_rays(z)) for z in g[2]])
-        return g[0], g[1], g[2], 100 * (g[3] / mean[None, None, :] - 1)
+        nearest to z; the perturbation from their median at each depth of g."""
+        median = np.array([np.nanmedian(at_rays(z)) for z in g[2]])
+        return g[0], g[1], g[2], 100 * (g[3] / median[None, None, :] - 1)
 
     def near(z):
         return rays[:, :, int(np.argmin(np.abs(Rg[2] - z)))]
@@ -118,14 +140,6 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
     R = perturbation(Rg, lambda z: Rg[3][:, :, int(np.argmin(np.abs(Rg[2] - z)))][near(z)])
     T = perturbation(Tg, lambda z: ftrue(np.c_[LO[near(z)], LA[near(z)], np.full(near(z).sum(), z)]))
     zmax = float(R[2][-2])  # the deepest inverted node (the last one is the fixed half-space)
-    layers, labels = [], []
-    for name, (lon, lat, dep, V) in (("True", T), ("lant", R)):
-        LO, LA = np.meshgrid(lon, lat, indexing="ij")
-        for z in depths:
-            kk = int(np.clip(np.searchsorted(dep, z), 1, len(dep) - 1))  # linear in depth between the nodes
-            w = (z - dep[kk - 1]) / (dep[kk] - dep[kk - 1])
-            layers.append((LO.ravel(), LA.ravel(), ((1 - w) * V[:, :, kk - 1] + w * V[:, :, kk]).ravel()))
-            labels.append("%s, %g km" % (name, z))
     ft = RegularGridInterpolator(T[:3], T[3], bounds_error=False)
     lon, lat, dep, V = R
     with open(out + "_recovery.csv", "w") as fh:  # per inverted node depth: correlation and slope, lant on true
@@ -140,35 +154,227 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
                     "%.3f,%.3f,%.3f\n"
                     % (z, np.corrcoef(x[ok], y[ok])[0, 1], np.dot(x[ok], y[ok]) / np.dot(x[ok], x[ok]))
                 )
-    lines = maps.section_lines(sta)
-    top = 5 * np.ceil(0.7 * np.nanmax(np.abs(T[3])) / 5)  # colour range: 70 % of the largest true perturbation
-    maps.panels(
-        cfg,
-        layers,
-        labels,
-        sta,
-        out + "_slices",
-        "polar",
-        (-top, top),
-        "a%gf%g" % (top / 2, top / 10),
-        "@~D@~Vs (%)",
-        overlay=maps.line_overlay(lines),
-        reverse=True,
+    # colour range: 60 % of the largest true perturbation, down to 1, 2, 3 or 5 x 10^k (strong anomalies saturate,
+    # weak ones stay visible)
+    top = geo.nice_number(0.6 * np.nanmax(np.abs(T[3])), "down", (1.0, 2.0, 3.0, 5.0))
+    frame = _Frame(sta)
+    _slices(out + "_slices", frame, T, R, depths, top)
+    _sections(out + "_sections", frame, T, R, zmax, top)
+
+
+class _Frame:
+    """Kilometres east and north of the centre of the stations (the coordinates of a synthetic test), the convex
+    hull of the stations and the two section lines."""
+
+    def __init__(self, sta):
+        from lant import geo
+        from lant.plotting import maps
+
+        lon = np.array([s["lon"] for s in sta.values()])
+        lat = np.array([s["lat"] for s in sta.values()])
+        self.lon0, self.lat0 = float(lon.mean()), float(lat.mean())
+        self.kx, self.ky = geo.km_per_degree(self.lat0)
+        self.x, self.y = self.km(lon, lat)
+        self.hull = maps.hull_ring(self.x, self.y)
+        self.lines = [(n, self.km(*a), self.km(*b)) for n, a, b in maps.section_lines(sta)]
+        pad = 0.08 * max(np.ptp(self.x), np.ptp(self.y))
+        self.region = [self.x.min() - pad, self.x.max() + pad, self.y.min() - pad, self.y.max() + pad]
+
+    def km(self, lon, lat):
+        return (np.asarray(lon) - self.lon0) * self.kx, (np.asarray(lat) - self.lat0) * self.ky
+
+    def sampler(self, g):
+        """Bilinear interpolation of a model (lon, lat, depth, V) at points (x km, y km, depth)."""
+        from scipy.interpolate import RegularGridInterpolator
+
+        x, y = self.km(g[0], self.lat0)[0], self.km(self.lon0, g[1])[1]
+        return RegularGridInterpolator((x, y, g[2]), g[3], bounds_error=False)
+
+
+def _grid(values, x, y):
+    import xarray as xr
+
+    return xr.DataArray(values, coords=dict(y=y, x=x), dims=("y", "x"))
+
+
+def _colorbar(cv, cpt, x, y, length, top):
+    from lant import geo
+
+    step = geo.nice_number(top / 2, "down", (1.0, 2.0, 5.0))  # annotations on 1-2-5
+    cv.colorbar(
+        length,
+        11,
+        12,
+        cmap=cpt,
+        position="x%.3fc/%.3fc+w%.2fc/0.3c+h+jTC+e" % (x, y, length),
+        frame=["xa%gf%g+l@~D@~Vs (%%)" % (step, step / 2)],
     )
-    for name, (lon, lat, dep, V) in (("true", T), ("lant", R)):
-        maps.sections(
-            cfg,
-            (lon, lat, dep, V),
-            sta,
-            lines,
-            (-top, top),
-            out + "_sections_" + name,
-            zmax=zmax,
-            cpt="polar",
-            reverse=True,
-            label="@~D@~Vs (%)",
-            contours=False,
+
+
+def _slices(out, fr, T, R, depths, top):
+    """Depth slices of the true (upper row) and recovered (lower row) perturbation, the outline of the true
+    anomalies (+-5 %) on the recovered ones, the stations and, on the first panel, the section lines."""
+
+    from lant.plotting import gmt as G
+    from lant.plotting import maps
+
+    W, E, S, N = fr.region
+    pw = 4.4
+    ph = pw * (N - S) / (E - W)
+    gx, gy, x0, y0 = 0.3, 0.75, 1.6, 3.4
+    xs, ys = np.linspace(W, E, 300), np.linspace(S, N, int(300 * (N - S) / (E - W)))
+    X, Y = np.meshgrid(xs, ys)
+    blank = ~maps.inside_polygon(X, Y, fr.hull)
+    st = G.nice_step(E - W, 3)
+    true_f = fr.sampler(T)
+
+    def make(cv, relief):
+        fig = cv.fig
+        cpt = cv.cpt("dv", G.CHECK_CPT, -top, top, reverse=True)
+        for row, (name, g) in enumerate((("True model", T), ("Recovered by lant", R))):
+            f = fr.sampler(g)
+            for col, z in enumerate(depths):
+                cv.at(x0 + col * (pw + gx), y0 + (1 - row) * (ph + gy))
+                Rg, J = [W, E, S, N], "X%gc/%gc" % (pw, ph)
+                v = f(np.c_[X.ravel(), Y.ravel(), np.full(X.size, z)]).reshape(X.shape)
+                v[blank] = np.nan
+                fig.grdimage(_grid(v, xs, ys), cmap=cpt, nan_transparent=True, region=Rg, projection=J)
+                if row == 1:
+                    t = true_f(np.c_[X.ravel(), Y.ravel(), np.full(X.size, z)]).reshape(X.shape)
+                    if np.nanmax(np.abs(t)) > 5:
+                        fig.grdcontour(_grid(t, xs, ys), levels="-5,5", pen="0.7p,black,-", region=Rg, projection=J)
+                fig.plot(x=fr.x, y=fr.y, style="t0.09c", pen="0.25p,gray45", region=Rg, projection=J)
+                if row == 0 and col == 0:
+                    for n, a, b in fr.lines:
+                        fig.plot(x=[a[0], b[0]], y=[a[1], b[1]], pen="0.8p,black,-")
+                        fig.text(
+                            x=[a[0], b[0]],
+                            y=[a[1], b[1]],
+                            text=[n, n + "'"],
+                            font="10p,%s,black" % G.BOLD,
+                            fill="white@20",
+                            clearance="0.04c/0.02c",
+                            justify="CM",
+                            no_clip=True,
+                        )
+                frame = [
+                    "%s%sne" % ("W" if col == 0 else "w", "S" if row == 1 else "s"),
+                    "xa%gf%g%s" % (st, st / 2, "+lEast (km)" if row == 1 else ""),
+                    "ya%gf%g%s" % (st, st / 2, "+lNorth (km)" if col == 0 else ""),
+                ]
+                fig.basemap(region=Rg, projection=J, frame=frame)
+                fig.text(
+                    position="TL",
+                    text="(%s)" % "abcdefgh"[row * len(depths) + col],
+                    font="11p,%s" % G.FONT,
+                    offset="0.1c/-0.1c",
+                    justify="TL",
+                    fill="white@20",
+                    clearance="0.04c/0.02c",
+                )
+                if row == 0:
+                    fig.text(
+                        position="TC",
+                        text="%g km" % z,
+                        font="12p,%s" % G.FONT,
+                        offset="0/0.15c",
+                        justify="BC",
+                        no_clip=True,
+                    )
+                if col == 0:
+                    fig.text(
+                        position="ML",
+                        text=name,
+                        font="12p,%s" % G.BOLD,
+                        angle=90,
+                        justify="BC",
+                        offset="-1.25c/0",
+                        no_clip=True,
+                    )
+        total = len(depths) * (pw + gx) - gx
+        cv.at(x0, y0)
+        _colorbar(cv, cpt, total / 2, -1.25, min(9.0, 0.5 * total), top)
+
+    G.draw(dict(plots=dict(relief=None, dpi=300)), make, out)
+
+
+def _sections(out, fr, T, R, zmax, top):
+    """Vertical sections A-A' and B-B' (columns) of the true (upper row) and recovered (lower row) perturbation, the
+    outline of the true anomalies (+-5 %) on the recovered ones."""
+    from lant import geo
+    from lant.plotting import gmt as G
+
+    lens = [float(np.hypot(b[0] - a[0], b[1] - a[1])) for _, a, b in fr.lines]
+    cm = 7.6 / max(lens)
+    ve = float(np.ceil(0.3 * max(lens) / zmax))  # sections about a third as high as wide
+    hgt = zmax * cm * ve
+    gx, gy, x0, y0 = 0.9, 0.5, 1.6, 3.4
+    zstep = geo.nice_number(zmax / 4, "nearest")
+    fs = [fr.sampler(T), fr.sampler(R)]
+
+    def make(cv, relief):
+        fig = cv.fig
+        cpt = cv.cpt("dv", G.CHECK_CPT, -top, top, reverse=True)
+        xpos = 0.0
+        for col, ((n, a, b), L) in enumerate(zip(fr.lines, lens)):
+            w = L * cm
+            s = np.linspace(0, L, 600)
+            z = np.linspace(0, zmax, 200)
+            S_, Z_ = np.meshgrid(s, z)
+            px, py = a[0] + S_ / L * (b[0] - a[0]), a[1] + S_ / L * (b[1] - a[1])
+            pts = np.c_[px.ravel(), py.ravel(), Z_.ravel()]
+            true = fs[0](pts).reshape(S_.shape)
+            for row, name in enumerate(("True model", "Recovered by lant")):
+                cv.at(x0 + xpos, y0 + (1 - row) * (hgt + gy))
+                Rg, J = [0, L, 0, zmax], "X%.3fc/-%.3fc" % (w, hgt)
+                v = true if row == 0 else fs[1](pts).reshape(S_.shape)
+                fig.grdimage(_grid(v, s, z), cmap=cpt, region=Rg, projection=J)
+                if row == 1:
+                    fig.grdcontour(_grid(true, s, z), levels="-5,5", pen="0.7p,black,-", region=Rg, projection=J)
+                frame = [
+                    "%s%sen" % ("W" if col == 0 else "w", "s" if row == 0 else "S"),
+                    "xaf" + ("+lDistance (km)" if row == 1 else ""),
+                    "ya%gf%g%s" % (zstep, zstep / 2, "+lDepth (km)" if col == 0 else ""),
+                ]
+                fig.basemap(region=Rg, projection=J, frame=frame)
+                fig.text(
+                    position="BL",
+                    text="(%s)" % "abcd"[row * 2 + col],
+                    font="11p,%s" % G.FONT,
+                    offset="0.1c/0.1c",
+                    justify="BL",
+                    fill="white@20",
+                    clearance="0.04c/0.02c",
+                )
+                if row == 0:
+                    for x_, t_, j_ in ((0, n, "BL"), (L, n + "'", "BR")):  # inside the frame's width
+                        fig.text(x=x_, y=0, text=t_, font="12p,%s" % G.BOLD, justify=j_, offset="0/0.15c", no_clip=True)
+                if col == 0:
+                    fig.text(
+                        position="ML",
+                        text=name,
+                        font="12p,%s" % G.BOLD,
+                        angle=90,
+                        justify="BC",
+                        offset="-1.3c/0",
+                        no_clip=True,
+                    )
+            xpos += w + gx
+        cv.at(x0, y0)
+        _colorbar(cv, cpt, (xpos - gx) / 2, -1.25, min(9.0, 0.5 * (xpos - gx)), top)
+        fig.text(
+            x=xpos - gx,
+            y=0,
+            text="V.E. %g:1" % ve,
+            font="10p,%s" % G.FONT,
+            justify="TR",
+            offset="0/-1.25c",
+            no_clip=True,
+            region=[0, xpos - gx, 0, 1],
+            projection="X%gc/1c" % (xpos - gx),
         )
+
+    G.draw(dict(plots=dict(relief=None, dpi=300)), make, out)
 
 
 def pair_errors(cdir, output):
@@ -201,22 +407,21 @@ def pair_errors(cdir, output):
 
 
 def pairs(out, cdir, runs):
-    """Part C figure: per-pair error (median: line; 16 and 84 %: dashed) and selection bias against frequency, one
-    colour per run."""
+    """Part C figure: (a) per-pair error, median (line) and 16-84 % (band), (b) selection bias, against frequency,
+    one colour per run."""
     from lant.plotting import style
     from lant.plotting.style import plt
 
     style.apply()
-    fig, (ax, bx) = plt.subplots(2, 1, figsize=(7.5, 7.0), sharex=True, gridspec_kw=dict(hspace=0.08))
-    colours = ["k", style.BLUE, style.RED, "#ff7f0e"]
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(7.2, 6.4), sharex=True, gridspec_kw=dict(hspace=0.12))
+    colours = ["0.2", PHASE, GROUP]
     for n, run in enumerate(runs):
         label, output = run.split("=", 1)
         freqs, r = pair_errors(cdir, output)
-        col = colours[n % len(colours)]
-        for j in (2, 3):  # 16 and 84 %
-            ax.plot(freqs, r[:, j], "--", lw=0.9, color=col)
-        ax.plot(freqs, r[:, 1], "o-", ms=3, lw=1.2, color=col, label=label)
-        bx.plot(freqs, r[:, 4], "o-", ms=3, lw=1.2, color=col, label=label)
+        col = colours[n]
+        ax.fill_between(freqs, r[:, 2], r[:, 3], color=col, alpha=0.15, lw=0)
+        ax.plot(freqs, r[:, 1], "-", lw=1.6, color=col, label=label)
+        bx.plot(freqs, r[:, 4], "-", lw=1.6, color=col, label=label)
         print(
             "%s: %d accepted; per-pair error median within %.2f %% (16-84 %%: %.1f to %.1f %%); selection bias %.2f to "
             "%.2f %%"
@@ -230,13 +435,14 @@ def pairs(out, cdir, runs):
                 np.nanmax(r[:, 4]),
             )
         )
-    for a in (ax, bx):
-        a.axhline(0, color="0.3", lw=0.8)
-        style.log_axis(a.xaxis)
-    ax.set_ylabel("c / c_true - 1, each pair (%)")
-    bx.set_ylabel("Selection bias (%)")
+    for a, title in ((ax, "(a) error of each accepted pair"), (bx, "(b) selection bias")):
+        a.axhline(0, color="0.5", lw=0.8)
+        a.set_title(title, loc="left", fontsize=14)
+    style.log_axis(bx.xaxis)
+    ax.set_ylabel(r"$c\,/\,c_\mathrm{true} - 1$ (%)")
+    bx.set_ylabel("Accepted / all $-$ 1 (%)")
     bx.set_xlabel("Frequency (Hz)")
-    ax.legend(loc="upper left", fontsize=10)
+    ax.legend(loc="upper left", fontsize=12)
     style.save(fig, os.path.splitext(out)[0])
 
 
