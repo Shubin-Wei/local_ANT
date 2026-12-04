@@ -29,11 +29,11 @@ from .step import Step, need
 
 def measurement_band(cfg, step):
     """disp.fmin_hz / fmax_hz, or the correlation band narrowed so that the Gaussian filters of the edge
-    frequencies reach half gain inside it, f (1 -+ sqrt(ln 2 / alpha)); the frequencies of the 1-2-5 grid inside
+    frequencies reach half gain inside it, f (1 -+ sqrt(ln 2 / alpha)), alpha = 5, the widest filters (short paths); the frequencies of the 1-2-5 grid inside
     (lant.signal.grid_freqs: 1.0, 1.1, ... 2.0, 2.2, ... 5.0, 5.5, ... x 10^k Hz, neighbours 4-10 % apart: about the
     constant relative spacing of AFTAN's and EGFAnalysisTimeFreq's log-spaced grids, in round numbers)."""
     d, c = cfg["disp"], cfg["cc"]
-    half = math.sqrt(math.log(2) / float(d["alpha"]))
+    half = math.sqrt(math.log(2) / D.ALPHA_TABLE[1][0])
     if d["fmin_hz"] is not None:
         lo = float(d["fmin_hz"])
     else:
@@ -59,7 +59,6 @@ def measurement_band(cfg, step):
 def settings(cfg):
     d = cfg["disp"]
     return dict(
-        alpha=float(d["alpha"]),
         group_window=float(d["group_window"]),
         snr_min=float(d["snr_min"]),
         min_wavelengths=float(d["min_wavelengths"]),

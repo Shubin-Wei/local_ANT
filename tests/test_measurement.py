@@ -98,6 +98,10 @@ def test_instantaneous_frequency_up_to_nyquist():
         assert abs(D.instantaneous_frequency(an, 5, fs) - f) < 1e-9
 
 
+def test_filter_width_follows_the_distance_as_in_egfanalysistimefreq():
+    assert np.allclose(D.alpha_of(np.array([0.0, 5.0, 100.0, 175.0, 500.0])), [5.0, 5.15, 8.0, 10.0, 20.0])
+
+
 def test_analytic_bank_of_a_branch_shorter_than_its_taper():
     """A small site: maxlag 0.5 s at 100 Hz, shorter than the 1 s taper; the taper is cut to half the branch."""
     from lant.signal import analytic_bank

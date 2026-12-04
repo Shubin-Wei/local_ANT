@@ -53,7 +53,6 @@ Every setting of the configuration file, its default and its basis. The template
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
 | `fj_max_distance_km` | `null` | F-J spectrum of the pairs up to this distance (`null`: all pairs, as CC-FJpy integrates over every pair it is given); F-J studies choose the distance range of their pairs: read from the correlation figures how far the surface waves are seen |
 | `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked instead of the largest value (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
-| `alpha` | 5 | width of the Gaussian filters, exp(−α((f′−f)/f)²) (FTAN). EGFAnalysisTimeFreq (Yao et al. 2006) takes α from the pair distance: 5 at 0 km, 8 at 100 km, 12 at 250 km, 20 at 500 km; 5 is its value for the paths of a dense array (up to a few tens of km) |
 | `group_window` | 0.3 | group arrival searched within ±30 % of the reference group velocity: a window that follows the reference with period, as EGFAnalysisTimeFreq takes it from a reference curve (refWinDisp.txt); the width 30 % is a convention |
 | `snr_min` | 5 | lowest SNR of the arrival (the default of EGFAnalysisTimeFreq, Yao et al. 2006; literature 5–15) |
 | `min_wavelengths` | 2 | shortest path in wavelengths (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |

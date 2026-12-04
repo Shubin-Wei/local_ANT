@@ -26,7 +26,7 @@ from . import config as C
 from . import geo, stations
 from . import records as R
 
-HALF = math.sqrt(math.log(2) / 5.0)  # sqrt(ln 2 / alpha) for the default alpha = 5
+HALF = math.sqrt(math.log(2) / 5.0)  # sqrt(ln 2 / alpha), alpha = 5 of the short paths (lant.dispersion.alpha_of)
 
 
 def _up(x, step):

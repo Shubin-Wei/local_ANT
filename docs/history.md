@@ -36,6 +36,7 @@ Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their d
 - Instantaneous frequency from two one-sample phase steps (was one step over two samples, which wraps above a quarter of the sampling rate).
 - `disp.fj_max_distance_km`: the F-J spectrum of the pairs up to that distance (CC-FJpy integrates over the pairs it is given).
 - Measurement frequencies on the 1-2-5 grid: in each segment 1–2, 2–5, 5–10 × 10^k Hz, steps of a tenth of its lower end (1.0, 1.1, … 1.9, 2.0, 2.2, … 4.8, 5.0, 5.5, … 9.5, 10 Hz; neighbours 4–10 % apart, about the relative spacing of the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers); `lant inv` uses every fifth (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz). Replaces `disp.per_octave` and `inv.per_octave`.
+- The width of the Gaussian filters follows the pair distance as in EGFAnalysisTimeFreq (α 5 at 0 km, 8 at 100 km, 12 at 250 km, 20 at 500 km); replaces `disp.alpha` (5 for every pair), the same for the paths of a dense array.
 
 ## 3.0.0 (2026-11-27)
 

@@ -2,7 +2,8 @@
 
 For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of lant.signal.grid_freqs in the band):
   1. symmetric component: the average of the positive and the time-reversed negative lags (Bensen et al. 2007);
-  2. narrow-band analytic signals, Gaussian filters exp(-alpha ((f' - f) / f)^2) (FTAN; Levshin & Ritzwoller 2001);
+  2. narrow-band analytic signals, Gaussian filters exp(-alpha ((f' - f) / f)^2) (FTAN; Levshin & Ritzwoller 2001),
+     alpha from the pair distance as in EGFAnalysisTimeFreq (alpha_of);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
      signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
@@ -38,6 +39,17 @@ Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reas
 import numpy as np
 
 from .signal import analytic_bank, branches, runs_of
+
+# Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
+# (km) and alpha, linear in between; 5 for the paths of a dense array, narrower filters on longer paths, where the
+# dispersed wave train is longer
+ALPHA_TABLE = ((0.0, 100.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 20000.0), (5.0, 8.0, 12.0, 20.0, 25.0, 35.0, 50.0, 75.0))
+
+
+def alpha_of(dist):
+    """alpha of the Gaussian filters of a pair dist km apart (ALPHA_TABLE)."""
+    return np.interp(dist, *ALPHA_TABLE)
+
 
 PHI0 = np.pi / 4
 FINE = 4  # phase tracked on a grid FINE times denser than the measurement grid
@@ -171,7 +183,8 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     out["reason"][~have_ref] |= R["no_reference"]
     short = dist < p["min_wavelengths"] * c_ref / freqs
     out["reason"][have_ref & short] |= R["path_short"]
-    an = analytic_bank(sym[None, :], fs, freqs, p["alpha"])[0]
+    alpha = alpha_of(dist)
+    an = analytic_bank(sym[None, :], fs, freqs, alpha)[0]
     env = np.abs(an)
     nt = sym.size
     t = np.arange(nt) / fs
@@ -205,7 +218,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         g = np.isfinite(tg_run)
         tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1][g]), tg_run[g])
         tp0 = matched_phase(
-            np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, p["alpha"]
+            np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :], fs, ffine, tgf, alpha
         )
         tp = track(tp0[0], ffine, tgf, dist, c_ref[k0], p["slip_cycles"])
         at = np.arange(k1 - k0) * FINE  # the measurement frequencies on the fine grid
@@ -258,7 +271,7 @@ def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
     out["u"] = u
     if len(subsets) >= 3 and covered.any():
         ks = np.where(usable)[0]
-        an = analytic_bank(np.asarray(subsets), fs, freqs, p["alpha"])
+        an = analytic_bank(np.asarray(subsets), fs, freqs, alpha_of(dist))
         uj = np.empty((len(subsets), len(freqs)))
         for g in range(len(subsets)):
             tj, fj_ = _arrivals(an[g], fs, dist, u_ref, p["group_window"], ks)
