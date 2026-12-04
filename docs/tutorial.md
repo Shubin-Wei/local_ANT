@@ -32,6 +32,8 @@ You need:
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
 ```
 
+For a line of stations add `--array line` (or set `data.array: line` in the file): `lant inv` and `lant checker` then draw sections along the line instead of depth slices and a checkerboard that varies along it. The default, `areal`, is for a 2-D array.
+
 `lant init` reads the record headers and writes `my.yaml` with suggested numbers for the sampling rate, the correlation band, the lag window and the segment length. Above each suggestion it writes the rule and the numbers of your array that gave it (for example `2 x v_fast 3 km/s / longest pair 9.8 km = ...`). Open the file and read it: every setting has a comment. Change what you know better (e.g. `data.response` if your stations do not all have the same instrument). [`examples/example.yaml`](../examples/example.yaml) shows a complete configuration written by `lant init`.
 
 ## 1. Cleaning the records: `lant clean -c my.yaml`
@@ -105,7 +107,7 @@ Check:
 - **`figures/paths.png`**: where the data are.
 - **`figures/slices.png`**, **`figures/sections.png`**: the model in depth slices and along the two sections drawn on the slices. Interpret it only where the resolution test recovers the anomalies.
 
-Results: `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node), `start_model.csv`, `average_curve.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs).
+Results: `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node), `start_model.csv`, `average_curve.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
 
 ## 5. Resolution test: `lant checker -c my.yaml --size KM`
 

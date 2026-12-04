@@ -32,6 +32,8 @@
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
 ```
 
+测线台阵加 `--array line`（或在配置文件里设 `data.array: line`）：`lant inv` 和 `lant checker` 改画沿测线的剖面和沿测线变化的棋盘，不画深度切片。默认的 `areal` 用于面状台阵。
+
 `lant init` 读记录头，写出 `my.yaml`，给出采样率、互相关频带、时延窗和段长的建议值，每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
 
 ## 1. 数据清洗：`lant clean -c my.yaml`
@@ -105,7 +107,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 - **`figures/paths.png`**：数据覆盖在哪里。
 - **`figures/slices.png`**、**`figures/sections.png`**：模型的深度切片，以及沿切片上所画两条剖面线的剖面。只在分辨率检验能恢复异常的地方解释。
 
-结果：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`average_curve.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行）。
+结果：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`average_curve.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
 
 ## 5. 分辨率检验：`lant checker -c my.yaml --size 公里数`
 

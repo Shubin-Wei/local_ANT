@@ -43,7 +43,7 @@ You need:
 - the slowest and fastest Rayleigh phase velocity you expect in the area (km/s).
 
 ```bash
-lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0
+lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # a line: --array line
 # read my.yaml (lant init wrote suggested values and their rules into it; examples/example.yaml is one), then:
 lant clean -c my.yaml     # check 1_clean/figures
 lant cc    -c my.yaml     # check 2_cc/figures

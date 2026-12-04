@@ -17,7 +17,8 @@
 
 Results in OUTPUT/4_inv:
   dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its outputs (log, residuals,
-                      the model of every iteration); the same files run with the original DSurfTomo
+                      the model of every iteration); the same files run with the original DSurfTomo once
+                      weight, damp and threshold of DSurfTomo.in are set on its scale (they hold lant's)
   average_curve.csv   period, velocity (phase / group), median velocity, pairs
   start_model.csv     depth, Vs of the starting model; the fit of the average curves in start_fit.csv
   vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data)
