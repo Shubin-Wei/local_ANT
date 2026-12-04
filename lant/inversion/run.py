@@ -55,6 +55,12 @@ def run(cfg):
 
     C.check_inv(cfg)
     disp = need(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"), "disp")
+    if cfg["data"]["array"] == "areal":  # stations on a line have no hull for the maps: say so before the inversion
+        from .. import stations
+        from ..plotting import maps
+
+        sta = stations.used(cfg)
+        maps.hull_ring([s["lon"] for s in sta.values()], [s["lat"] for s in sta.values()])
     with Step(cfg, DIR, ["data", "inv", "cores"]) as step:
         constants(step)
         inv = dict(cfg["inv"])

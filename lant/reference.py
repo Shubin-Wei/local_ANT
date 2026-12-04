@@ -156,8 +156,8 @@ def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1):
     near = dist <= (np.inf if d["fj_max_distance_km"] is None else float(d["fj_max_distance_km"]))
     if near.sum() < 2:
         raise ConfigError(
-            "disp.fj_max_distance_km = %s leaves %d pair (the shortest pair is %.3g km)"
-            % (d["fj_max_distance_km"], near.sum(), dist.min())
+            "disp.fj_max_distance_km = %s leaves %d pair%s (the shortest pair is %.3g km)"
+            % (d["fj_max_distance_km"], near.sum(), "" if near.sum() == 1 else "s", dist.min())
         )
     log(
         "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
