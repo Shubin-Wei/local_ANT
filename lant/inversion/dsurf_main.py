@@ -51,7 +51,7 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
       of dv, faces only 2 x weight on the diagonal, 414-462);
    g. lant: LSMR in double precision on the column-scaled matrix, the tolerances and iteration limit of its
       authors, no damping (``least_squares``; DSurfTomo: LSMR in REAL, damp, atol = btol = 1e-6, conlim = 100,
-      itnlim = 400, localSize = 10, 469-489, ported in ``dsurf_lsmr``);
+      itnlim = 400, localSize = 10, 469-489);
    h. mean, std and rms of the weighted residuals of this iteration's
       starting model, screen and log (491-516), min/max of dv (513-516);
    i. dv clipped to +/-0.5 km/s, added to the interior Vs above the last
