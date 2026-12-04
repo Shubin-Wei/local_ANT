@@ -110,7 +110,6 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
             if not keep:
                 continue
             acc = np.zeros((npair, b1 - b0), np.complex128)
-            part = np.empty_like(acc)
             cnt = np.zeros(npair, np.int32)
             for k0 in range(0, len(keep), SEGMENT_BLOCK):  # a block of segments at a time: bounded memory
                 block = keep[k0 : k0 + SEGMENT_BLOCK]
@@ -120,8 +119,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
                     g = block[k][1]
                     F[~g] = 0
                     spec[k], good[k] = F, g
-                K.pair_sums(spec, good, len(block), iu, ju, part, threads)
-                acc += part
+                K.pair_sums(spec, good, len(block), iu, ju, acc, threads)
                 cnt += (good[:, iu] & good[:, ju]).sum(axis=0).astype(np.int32)
             for c0 in range(0, npair, PAIR_CHUNK):
                 c1 = min(npair, c0 + PAIR_CHUNK)
@@ -298,7 +296,13 @@ def run(cfg):
         )
         opt = _settings(cfg["cc"], fs)
         nlag = 2 * int(round(opt["maxlag"] * opt["fs"])) + 1
-        day_bytes = len(names) * R.DAY * opt["fs"] * 5 + iu.size * nlag * 4 * (24 // opt["substack_hours"] + 2)
+        nband = int((opt["fmax"] - opt["fmin"]) * opt["segment"]) + 1  # frequencies of the band
+        day_bytes = (
+            len(names) * R.DAY * opt["fs"] * 5  # the day's data and mask
+            + iu.size * nlag * 4 * (24 // opt["substack_hours"] + 2)  # correlations of the sub-stacks
+            + iu.size * nband * 16  # the pair sums of a time bin (complex128)
+            + SEGMENT_BLOCK * len(names) * nband * 8  # the spectra of a block of segments (complex64)
+        )
         nproc = resources.parallel(len(sources), n_cores, day_bytes * 1.5)
         threads = max(1, n_cores // nproc)
         step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, day_bytes / 1e9))

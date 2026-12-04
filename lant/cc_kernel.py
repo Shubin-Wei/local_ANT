@@ -1,7 +1,7 @@
 """Compiled inner loops of the cc step: the linear detrend of a segment (detrend_linear) and the pair products of
 the segment spectra of one time bin.
 
-For every pair p = (iu[p], ju[p]) and frequency f:  acc[p, f] = sum over the segments k, in their order, of
+For every pair p = (iu[p], ju[p]) and frequency f:  acc[p, f] += sum over the segments k, in their order, of
 conj(F[k, i, f]) * F[k, j, f], each product formed in single precision (as the spectra are stored) and added in
 double precision.  This is the sum that the cc step formed segment by segment with NumPy before; done here per time
 bin, a block of frequencies at a time, so that the spectra of the block stay in the cache, without the gathered copies
@@ -24,8 +24,6 @@ def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc):
         for p in range(p0, p1):
             i = iu[p]
             j = ju[p]
-            for f in range(f0, f1):
-                acc[p, f] = 0.0
             for k in range(nk):
                 if good[k, i] and good[k, j]:  # a product with a zeroed spectrum adds nothing
                     for f in range(f0, f1):
@@ -33,8 +31,8 @@ def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc):
 
 
 def pair_sums(spec, good, nk, iu, ju, acc, threads=1):
-    """acc[p] = sum_k<nk conj(spec[k, iu[p]]) * spec[k, ju[p]] where good[k] holds both stations, else 0.
-    spec complex64 [K, nsta, nfreq], good bool [K, nsta], acc complex128 [npair, nfreq] (written)."""
+    """acc[p] += sum_k<nk conj(spec[k, iu[p]]) * spec[k, ju[p]] where good[k] holds both stations.
+    spec complex64 [K, nsta, nfreq], good bool [K, nsta], acc complex128 [npair, nfreq] (added to)."""
     npair = iu.size
     iu = np.ascontiguousarray(iu, np.int64)
     ju = np.ascontiguousarray(ju, np.int64)
