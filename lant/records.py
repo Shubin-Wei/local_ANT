@@ -107,12 +107,15 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print):
     if todo:
         from multiprocessing import Pool
 
+        every = max(1, len(todo) // 10)  # a line per tenth of the files
         with Pool(max(1, min(n_cores, len(todo)))) as pool:
-            for path, got, err in pool.imap(_scan, todo, chunksize=8):
+            for k, (path, got, err) in enumerate(pool.imap(_scan, todo, chunksize=8), 1):
                 if got is None:
                     unreadable.append((path, err))
                 else:
                     rows += got
+                if k % every == 0 or k == len(todo):
+                    log("  headers read: %d / %d files" % (k, len(todo)))
     rows.sort(key=lambda r: (r["file"], r["start"]))
     os.makedirs(os.path.dirname(index_csv), exist_ok=True)
     with open(index_csv + ".tmp", "w", newline="") as fh:

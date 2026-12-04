@@ -26,6 +26,7 @@ import os
 import numpy as np
 
 from . import fj
+from .config import ConfigError
 
 
 def group_velocity(freqs, c):
@@ -100,7 +101,7 @@ def _column_phase(args):
     return c
 
 
-def pair_curves(path, coords, freqs, n_cores=1):
+def pair_curves(path, coords, freqs, n_cores=1, log=print):
     """Each pair's reference from a 3-D model (lant inv's vs_model.csv): phase velocity maps of the columns
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
     from multiprocessing import Pool
@@ -111,6 +112,7 @@ def pair_curves(path, coords, freqs, n_cores=1):
     V = a[o, 3].reshape(len(lon), len(lat), len(dep))
     cols, inv = np.unique(V.reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
     jobs = [(dep, col, freqs) for col in cols]
+    log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
     if n_cores > 1:
         with Pool(n_cores) as pool:
             c = np.array(pool.map(_column_phase, jobs, chunksize=16))
@@ -118,6 +120,7 @@ def pair_curves(path, coords, freqs, n_cores=1):
         c = np.array([_column_phase(j) for j in jobs])
     S = (1.0 / c)[np.asarray(inv).ravel()].reshape(len(lon), len(lat), len(freqs))
     lo1, la1, lo2, la2 = (np.asarray(coords[k], float) for k in ("lon1", "lat1", "lon2", "lat2"))
+    log("3-D reference: slowness along the paths of %d pairs" % len(lo1))
     step = 0.5 * min(lon[1] - lon[0], lat[1] - lat[0])
     cp = np.full((len(lo1), len(freqs)), np.nan)
     for q in range(len(lo1)):
@@ -151,11 +154,16 @@ def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1):
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
     near = dist <= (np.inf if d["fj_max_distance_km"] is None else float(d["fj_max_distance_km"]))
+    if near.sum() < 2:
+        raise ConfigError(
+            "disp.fj_max_distance_km = %s leaves %d pair (the shortest pair is %.3g km)"
+            % (d["fj_max_distance_km"], near.sum(), dist.min())
+        )
     log(
         "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
         % (near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
     )
-    img = fj.image(ccf[near], dist[near], fs, freqs, c_scan)
+    img = fj.image(ccf[near], dist[near], fs, freqs, c_scan, log)
     band = d["fj_band_hz"]
     points = d["fj_points"]
     picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"])
@@ -167,7 +175,7 @@ def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1):
             how = "F-J maxima"
         source = how + (" in %g-%g Hz" % tuple(band) if band else "")
     elif d["reference"] == "model" and is_3d(d["reference_file"]):
-        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores)
+        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log)
         with np.errstate(all="ignore"):
             c = np.nanmedian(pair_c, axis=0)
         source = "3-D model %s, along each pair's path" % os.path.basename(d["reference_file"])

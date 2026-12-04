@@ -227,6 +227,9 @@ def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
     ref = reference.build(cfg, ccf, dist, FS, freqs, log=lambda *a: None)
     near = dist <= 6.0
     assert np.array_equal(ref["fj_image"], fj.image(ccf[near], dist[near], FS, freqs, ref["fj_c"]))
+    cfg["disp"]["fj_max_distance_km"] = 0.6  # one pair
+    with pytest.raises(ValueError, match="leaves 1 pair"):
+        reference.build(cfg, ccf, dist, FS, freqs, log=lambda *a: None)
 
 
 def test_group_velocity_of_the_reference():
