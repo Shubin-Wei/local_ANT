@@ -21,6 +21,7 @@ gives; each one is written into the file with the rule that gave it, and every o
 """
 
 import math
+import os
 import textwrap
 from collections import defaultdict
 
@@ -183,14 +184,17 @@ def _yaml(v):
 
 
 def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, array="areal"):
-    import os
-
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
 
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
     rows, bad = R.build_index(raw_dir, os.path.join(out_dir, "1_clean", "record_index.csv"), n_cores)
+    if 0 < len(bad) <= 5:
+        for f, why in bad:
+            print("  not a seismic record (skipped): %s (%s)" % (f, why))
+    elif len(bad) > 5:
+        print("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
     recs, notes = R.match(rows, table, channel)
     for n in notes:
         print("  " + n)

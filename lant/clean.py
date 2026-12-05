@@ -166,8 +166,14 @@ def run(cfg):
         table = stations.read_table(cfg["data"]["station_file"])
         step.say("station table: %d stations" % len(table))
         rows, bad = R.build_index(cfg["data"]["raw_dir"], step.path("record_index.csv"), n_cores, step.say)
-        for f, why in bad:
-            step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
+        if len(bad) <= 5:
+            for f, why in bad:
+                step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
+        else:
+            step.say(
+                "  %d files skipped (not seismic records): %s ..."
+                % (len(bad), ", ".join(f for f, _ in bad[:5]))
+            )
         recs, notes = R.match(rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]))
         for n in notes:
             step.say("  " + n)

@@ -84,8 +84,10 @@ def test_index_and_station_day(tmp_path):
     idx = str(tmp_path / "out" / "record_index.csv")
     rows, bad = records.build_index(str(raw), idx, 1, log=lambda s: None)
     assert len(rows) == 2 and len(bad) == 1 and bad[0][0].endswith("notes.txt")
-    rows2, _ = records.build_index(str(raw), idx, 1, log=lambda s: None)  # read again from the index
+    msgs = []
+    rows2, bad2 = records.build_index(str(raw), idx, 1, log=msgs.append)  # read again from the index
     assert [r["start"] for r in rows2] == [r["start"] for r in rows]
+    assert len(bad2) == 1 and "0 to read" in msgs[0] and "cached" in bad2[0][1]
     y, ok = records.read_day(rows, t0, 5.0)  # valid only beyond the guard of max(1 s, 50 samples) = 10 s
     assert (
         y.size == 86400 * 5 and ok[60:1000].all() and not ok[:40].any() and not ok[int(1900 * 5)] and ok[int(2400 * 5)]
@@ -378,7 +380,33 @@ def test_moved_instruments_are_one_station_per_place_and_time(tmp_path):
     found, notes = records.match(rows, table, "*Z")
     assert [(r["start"], r["end"]) for r in found["XX.A@1"]] == [(day, 3 * day)]
     assert [(r["start"], r["end"]) for r in found["XX.A@2"]] == [(5 * day, 10 * day)]
-    assert found["XX.B"] == [rows[1]] and "XX.A: 72.00 h of records outside" in " ".join(notes)
+    assert found["XX.B"] == [rows[1]] and "1 station with records outside" in " ".join(notes)
+    assert "XX.A (72.0 h)" in " ".join(notes)
+
+
+def test_index_relative_path_and_outside_summary(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    _mseed(raw / "a.mseed", "A", np.random.default_rng(0).standard_normal(int(600 * fs)), fs, t0)
+    (raw / "PAR.INI").write_text("cfg")
+    idx = str(tmp_path / "out" / "record_index.csv")
+    monkeypatch.chdir(tmp_path)
+    records.build_index("raw", idx, 1, log=lambda s: None)
+    msgs = []
+    rows2, bad2 = records.build_index(str(raw), idx, 1, log=msgs.append)
+    assert len(rows2) == 1 and len(bad2) == 1 and "0 to read" in msgs[0]
+
+    # Outside summary: ignore < 0.001 h dust, and summarize > 5 stations into one line with "...".
+    rows = [_row("XX", "S%d" % k, start=0.0, end=10000.0) for k in range(7)]
+    table = {
+        "XX.S%d" % k: dict(network="XX", station="S%d" % k, start=0.0, end=10000.0 if k == 0 else 5000.0)
+        for k in range(7)
+    }
+    rows[0]["end"] = 10001.0  # 1 s (< 0.001 h) dust
+    _, notes = records.match(rows, table, "*Z")
+    assert len(notes) == 1 and "6 stations with records outside" in notes[0] and notes[0].endswith(" ...")
+    assert "XX.S0" not in notes[0]
 
 
 def test_station_day_only_within_the_station_time(tmp_path):

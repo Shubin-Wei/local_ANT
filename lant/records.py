@@ -39,6 +39,7 @@ INDEX_COLUMNS = ["file", "size", "mtime", "network", "station", "location", "cha
 def find_files(raw_dir):
     if not raw_dir or not os.path.isdir(raw_dir):
         raise DataError("data.raw_dir %s is not a directory" % raw_dir)
+    raw_dir = os.path.abspath(raw_dir)
     out = []
     for root, dirs, files in os.walk(raw_dir, followlinks=True):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
@@ -95,16 +96,20 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print):
         with open(index_csv, newline="") as fh:
             for r in csv.DictReader(fh):
                 old[r["file"]].append(r)
-    rows, todo = [], []
+    rows, bad_rows, todo, unreadable = [], [], [], []
     for f in files:
         st = os.stat(f)
         prev = old.get(f)
         if prev and int(prev[0]["size"]) == st.st_size and int(prev[0]["mtime"]) == st.st_mtime_ns:
-            rows += [_typed(r) for r in prev if r["network"] != "" or r["station"] != ""]
+            valid = [_typed(r) for r in prev if r["network"] != "" or r["station"] != ""]
+            if valid:
+                rows += valid
+            else:
+                bad_rows += prev
+                unreadable.append((f, "not a seismic record (cached)"))
         else:
             todo.append(f)
     log("  %d files: %d indexed before, %d to read" % (len(files), len(files) - len(todo), len(todo)))
-    unreadable = []
     if todo:
         from multiprocessing import Pool
 
@@ -113,16 +118,21 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print):
             for k, (path, got, err) in enumerate(pool.imap(_scan, todo, chunksize=8), 1):
                 if got is None:
                     unreadable.append((path, err))
+                    st = os.stat(path)
+                    bad_rows.append(
+                        dict.fromkeys(INDEX_COLUMNS, "") | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns}
+                    )
                 else:
                     rows += got
                 if k % every == 0 or k == len(todo):
                     log("  headers read: %d / %d files" % (k, len(todo)))
     rows.sort(key=lambda r: (r["file"], r["start"]))
+    all_rows = sorted(rows + bad_rows, key=lambda r: (r["file"], str(r["start"])))
     os.makedirs(os.path.dirname(index_csv), exist_ok=True)
     with open(index_csv + ".tmp", "w", newline="") as fh:
         w = csv.DictWriter(fh, INDEX_COLUMNS)
         w.writeheader()
-        for r in rows:
+        for r in all_rows:
             w.writerow({k: r[k] for k in INDEX_COLUMNS})
     os.replace(index_csv + ".tmp", index_csv)
     return rows, unreadable
@@ -173,12 +183,22 @@ def match(rows, table, channel="*Z", exclude=()):
         if not got:
             continue
         found[name] = _one_sensor(name, got, notes)
-    for code in sorted(all_time):
-        if all_time[code] > used_time[code]:
-            notes.append(
-                "%s: %.2f h of records outside the start and end times of the table (not used)"
-                % (code, (all_time[code] - used_time[code]) / 3600)
+    outside = [
+        (code, (all_time[code] - used_time[code]) / 3600)
+        for code in sorted(all_time)
+        if all_time[code] - used_time[code] > 3.6  # ignore < 0.001 h floating-point dust
+    ]
+    if outside:
+        notes.append(
+            "%d station%s with records outside the table times (%.1f h total, not used): %s%s"
+            % (
+                len(outside),
+                "" if len(outside) == 1 else "s",
+                sum(h for _, h in outside),
+                ", ".join("%s (%.1f h)" % it for it in outside[:5]),
+                " ..." if len(outside) > 5 else "",
             )
+        )
     table_codes = {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
     extra = sorted({"%s.%s" % k for k in by_code if k not in table_codes and k[1] not in table_codes})
     if extra:
