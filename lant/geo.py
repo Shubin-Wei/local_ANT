@@ -96,3 +96,17 @@ def nice_number(x, mode="nearest", steps=(1.0, 2.0, 2.5, 5.0)):
     else:
         v = cand[np.argmin(np.abs(np.log(cand / x)))]
     return float("%.6g" % v)
+
+
+def round_step(x, mode="nearest"):
+    """Round x > 0 to a clean multiple of a 1-2-5 step around 10 % of |x| (mode nearest | up | down)."""
+    if not x > 0:
+        return float(x)
+    s = nice_number(0.1 * abs(x), "nearest", (1.0, 2.0, 5.0))
+    if mode == "down":
+        v = max(s, s * np.floor(x / s + 1e-9))
+    elif mode == "up":
+        v = s * np.ceil(x / s - 1e-9)
+    else:
+        v = s * np.round(x / s)
+    return float("%.6g" % v)

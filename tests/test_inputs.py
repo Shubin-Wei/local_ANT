@@ -437,3 +437,36 @@ def test_init_substack_from_the_hours_pairs_recorded_together():
     assert "1970-01-01 (1 station); 1970-01-03 to 1970-01-04 (2 days, 2-3 stations)" == init.day_runs(
         {0: 1, 2: 2, 3: 3}
     )
+
+
+def test_round_derived_parameters_and_clean_path_periods():
+    from lant import disp_run, geo
+    from lant.plotting import inv_figures
+
+    assert geo.round_step(0.85, "down") == 0.8
+    assert geo.round_step(4.619, "up") == 5.0
+    assert geo.round_step(1.27, "down") == 1.2
+
+    rng = np.random.default_rng(3)
+    table = {"S%d" % k: dict(lon=100 + 0.05 * a, lat=30 + 0.05 * b) for k, (a, b) in enumerate(rng.random((30, 2)))}
+    sug, _ = init.suggest(table, [100.0, 250.0], (1.0, 3.0))
+    assert sug["cc.maxlag_s"][0] in (10.0, 15.0, 20.0, 30.0, 40.0, 50.0, 75.0)
+    assert sug["cc.segment_s"][0] in (30.0, 40.0, 50.0, 75.0, 100.0, 150.0)
+
+    cfg = config.defaults()
+    cfg["cc"].update(fmin_hz=1.0, fmax_hz=20.0)
+    derived = {}
+
+    class Rec:
+        def derive(self, key, value, rule):
+            derived[key] = value
+            return value
+
+    f = disp_run.measurement_band(cfg, Rec())
+    assert derived["disp.fmin_hz"] == float(f[0]) == 1.6
+    assert derived["disp.fmax_hz"] == float(f[-1]) == 14.0
+
+    periods = [0.1, 0.133333, 0.2, 0.25, 0.333333, 0.5, 0.666667, 1.0, 1.333333]
+    ks = np.arange(1, len(periods) + 1)
+    picked = [periods[k - 1] for k in inv_figures._pick_periods(ks, periods)]
+    assert picked == [0.1, 0.5, 1.0]

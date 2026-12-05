@@ -55,7 +55,9 @@ def make(cfg, step, pdir):
     is_line = cfg["data"]["array"] == "line"
     lines = maps.section_lines(sta, line=is_line)
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
-    vr = cfg["plots"]["vs_range_kms"] or [float("%.2f" % np.nanpercentile(V[inside], q)) for q in (2, 98)]
+    vr = cfg["plots"]["vs_range_kms"] or list(
+        _nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98)))
+    )
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
@@ -78,6 +80,13 @@ def make(cfg, step, pdir):
         step.say("  sections not drawn: %s" % exc)
 
 
+def _nice_range(lo, hi):
+    if hi <= lo:
+        return float(lo), float(hi)
+    s = geo.nice_number((hi - lo) / 10, "nearest", (1.0, 2.0, 5.0))
+    return float("%.6g" % (s * np.floor(lo / s + 1e-9))), float("%.6g" % (s * np.ceil(hi / s - 1e-9)))
+
+
 def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
     """Vs at the slice depths, each with its own colour range (2-98 % of the nodes under the stations), as depth
     slices are usually drawn when Vs changes much more with depth than laterally (e.g. Fang et al. 2015)."""
@@ -85,7 +94,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
     layers, ranges, annots = [], [], []
     for z in slice_depths(cfg, dep):
         vz = V[:, :, int(np.argmin(np.abs(dep - z)))]
-        lo, hi = (float("%.3g" % np.nanpercentile(vz[inside], q)) for q in (2, 98))
+        lo, hi = _nice_range(*(float(np.nanpercentile(vz[inside], q)) for q in (2, 98)))
         hi = max(hi, lo * 1.001 + 1e-3)
         layers.append((LO.ravel(), LA.ravel(), vz.ravel()))
         ranges.append((lo, hi))
@@ -175,6 +184,21 @@ def residuals(pdir, out, dpi):
     style.save(fig, out, dpi)
 
 
+def _clean_period(t, steps):
+    return abs(t / geo.nice_number(t, "nearest", steps) - 1) < 1e-3
+
+
+def _pick_periods(ks, periods):
+    """Prefer clean round periods (1, 2, 5 x 10^k; then 1, 1.5, 2, 2.5, 4, 5, 7.5 x 10^k) over 0.333 s etc."""
+    for steps in ((1.0, 2.0, 5.0), (1.0, 1.5, 2.0, 2.5, 4.0, 5.0, 7.5)):
+        pool = [k for k in ks if _clean_period(periods[k - 1], steps)]
+        if len(pool) >= min(3, len(ks)):
+            break
+    else:
+        pool = list(ks)
+    return sorted({int(pool[int(round(q * (len(pool) - 1)))]) for q in (0.0, 0.5, 1.0)})
+
+
 def paths(cfg, pdir, sta, out, log=print):
     """The paths of the shortest, a middle and the longest period (GMT)."""
     from ..inversion import dsurf_input
@@ -191,10 +215,11 @@ def paths(cfg, pdir, sta, out, log=print):
                 rows.append((per, src[1], src[0], float(f[1]), float(f[0])))
     a = np.array(rows)
     ks = np.unique(a[:, 0]).astype(int)
-    pick = sorted({int(ks[int(q * (len(ks) - 1))]) for q in (0.0, 0.5, 1.0)})
     periods = c.periods_all
+    pick = _pick_periods(ks, periods)
     labels = [
-        "%.3g s %s, %d paths" % (periods[k - 1], "phase" if k <= nrc else "group", (a[:, 0] == k).sum()) for k in pick
+        "%g s %s, %d paths" % (float("%.4g" % periods[k - 1]), "phase" if k <= nrc else "group", (a[:, 0] == k).sum())
+        for k in pick
     ]
 
     def overlay(i, cv, R, J):

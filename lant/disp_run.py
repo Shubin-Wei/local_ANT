@@ -36,25 +36,23 @@ def measurement_band(cfg, step):
     constant relative spacing of AFTAN's and EGFAnalysisTimeFreq's log-spaced grids, in round numbers)."""
     d, c = cfg["disp"], cfg["cc"]
     half = math.sqrt(math.log(2) / D.ALPHA_TABLE[1][0])
-    if d["fmin_hz"] is not None:
-        lo = float(d["fmin_hz"])
-    else:
-        lo = step.derive(
-            "disp.fmin_hz",
-            round(float(c["fmin_hz"]) / (1 - half), 4),
-            "cc.fmin_hz / (1 - sqrt(ln 2 / alpha)): the lowest filter keeps half gain in the band",
-        )
-    if d["fmax_hz"] is not None:
-        hi = float(d["fmax_hz"])
-    else:
-        hi = step.derive(
-            "disp.fmax_hz",
-            round(float(c["fmax_hz"]) / (1 + half), 4),
-            "cc.fmax_hz / (1 + sqrt(ln 2 / alpha)): the highest filter keeps half gain in the band",
-        )
-    f = grid_freqs(lo, hi)
+    lo_raw = float(d["fmin_hz"]) if d["fmin_hz"] is not None else float(c["fmin_hz"]) / (1 - half)
+    hi_raw = float(d["fmax_hz"]) if d["fmax_hz"] is not None else float(c["fmax_hz"]) / (1 + half)
+    f = grid_freqs(lo_raw, hi_raw)
     if f.size < 3:
-        raise C.ConfigError("measurement band %.4g-%.4g Hz holds fewer than 3 frequencies" % (lo, hi))
+        raise C.ConfigError("measurement band %.4g-%.4g Hz holds fewer than 3 frequencies" % (lo_raw, hi_raw))
+    if d["fmin_hz"] is None:
+        step.derive(
+            "disp.fmin_hz",
+            float(f[0]),
+            "lowest 1-2-5 grid frequency >= cc.fmin_hz / (1 - sqrt(ln 2 / alpha))",
+        )
+    if d["fmax_hz"] is None:
+        step.derive(
+            "disp.fmax_hz",
+            float(f[-1]),
+            "highest 1-2-5 grid frequency <= cc.fmax_hz / (1 + sqrt(ln 2 / alpha))",
+        )
     return f
 
 

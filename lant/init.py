@@ -79,10 +79,13 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
             "the suggested band %.3g-%.3g Hz is too narrow: the records (%g Hz) are too coarse for an array whose "
             "longest pair is %.3f km at velocities up to %g km/s; check the velocity range" % (fmin, fmax, fs, rmax, v1)
         )
-    lag = _up(rmax / (0.6 * v0) + 4 / fmin, 1.0 if rmax / v0 < 100 else 10.0)
-    out["cc.maxlag_s"] = (lag, "longest pair %.3f km / (0.6 x %g km/s) + 4 / fmin" % (rmax, v0))
-    seg = _up(max(2.5 * lag, 10 / fmin), 10.0)
-    out["cc.segment_s"] = (seg, "max(2.5 x maxlag, 10 / fmin), up to 10 s")
+    lag = geo.nice_number(rmax / (0.6 * v0) + 4 / fmin, "up", geo.ROUND)
+    out["cc.maxlag_s"] = (
+        lag,
+        "longest pair %.3f km / (0.6 x %g km/s) + 4 / fmin, rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k" % (rmax, v0),
+    )
+    seg = geo.nice_number(max(2.5 * lag, 10 / fmin), "up", geo.ROUND)
+    out["cc.segment_s"] = (seg, "max(2.5 x maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k")
     return out, dict(stations=len(names), longest_pair_km=rmax, median_spacing_km=dnn)
 
 
@@ -228,6 +231,12 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
         "  sub-stack hours: pairs with fewer than 3 sub-stacks (not measured), size of 2_cc/days:  "
         + ",  ".join("%d h: %d, %.3g GB" % row for row in table)
     )
+    est_gb = next(gb for h, _, gb in table if h == sub)
+    if est_gb > 10.0:
+        print(
+            "  note: 2_cc/days is ~%.3g GB at %d h; choose a longer cc.substack_hours above to save disk and time"
+            % (est_gb, sub)
+        )
     nsd, fs = sum(per_day.values()), sug["clean.fs_hz"][0]
     print(
         "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x 4 bytes); a lower "

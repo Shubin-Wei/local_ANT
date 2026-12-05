@@ -32,7 +32,7 @@ import shutil
 import numpy as np
 
 from .. import resources
-from ..geo import ROUND, nice_number
+from ..geo import ROUND, nice_number, round_step
 from ..signal import on_grid
 from ..step import Step, need
 from . import project as P
@@ -96,8 +96,8 @@ def run(cfg):
                     "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
                 )
             step.say(
-                "%s velocity: %d periods %.4g-%.4g s (the measured frequencies on every %d-th point of the 1-2-5 grid: "
-                "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz)" % (kind, len(ps), ps[0], ps[-1], P.INV_EVERY)
+                "%s velocity: %d periods %.4g-%.4g Hz (%.4g-%.4g s, every %d-th point of the 1-2-5 grid: "
+                "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz)" % (kind, len(ps), 1 / ps[-1], 1 / ps[0], ps[0], ps[-1], P.INV_EVERY)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
@@ -161,14 +161,18 @@ def run(cfg):
             inv["vs_min_kms"]
             if inv["vs_min_kms"] is not None
             else step.derive(
-                "inv.vs_min_kms", round(0.6 * float(vs.min()), 3), "0.6 x the slowest Vs of the starting model"
+                "inv.vs_min_kms",
+                round_step(0.6 * float(vs.min()), "down"),
+                "0.6 x the slowest Vs of the starting model, rounded down",
             )
         )
         inv["vs_max"] = (
             inv["vs_max_kms"]
             if inv["vs_max_kms"] is not None
             else step.derive(
-                "inv.vs_max_kms", round(1.4 * float(vs.max()), 3), "1.4 x the fastest Vs of the starting model"
+                "inv.vs_max_kms",
+                round_step(1.4 * float(vs.max()), "up"),
+                "1.4 x the fastest Vs of the starting model, rounded up",
             )
         )
         pdir = step.path(PROJECT)
@@ -183,6 +187,9 @@ def run(cfg):
             "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
             % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])
         )
+        n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
+        if inv["grid_km"] is None and n_inner > 25000:
+            step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
         solve(pdir, n_cores, step)
         results(pdir, step.dir, z, vs, step)
         from ..plotting import inv_figures
