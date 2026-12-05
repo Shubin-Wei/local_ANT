@@ -1,14 +1,10 @@
 """Step 3 (lant disp): reference curve, phase and group velocities of every pair.
 
 Results in OUTPUT/3_disp:
-  reference.csv            the reference curve used, its group velocity and the F-J picks
-  reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
-  fj.h5                    the F-J spectrum (frequencies, velocities, |I|)
-  measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
-                           u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS)
+  reference.csv            the reference curve used, F-J picks, and per-frequency accepted medians (16-84 %)
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `lant inv`
-  median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
+  .cache/                  internal cache (fj.h5, measurements.h5, copy of disp.reference_file)
 The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
 """
 
@@ -83,9 +79,12 @@ def settings(cfg):
         group_window=float(d["group_window"]),
         snr_min=float(d["snr_min"]),
         min_wavelengths=float(d["min_wavelengths"]),
+        max_wavelengths=None if d["max_wavelengths"] is None else float(d["max_wavelengths"]),
         reference_error=float(d["reference_error"]),
         max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),
         slip_cycles=float(d["slip_cycles"]),
+        slope_range=None if d["slope_range"] is None else [float(v) for v in d["slope_range"]],
+        velocity_range=[float(v) for v in cfg["data"]["velocity_range_kms"]],
         min_points=int(d["min_points"]),
     )
 
@@ -112,14 +111,19 @@ def run(cfg):
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
-        for f in glob.glob(step.path("reference_input_*")):  # of an earlier run
+        cache = step.path(".cache")
+        os.makedirs(cache, exist_ok=True)
+        for f in glob.glob(os.path.join(cache, "reference_input_*")) + glob.glob(step.path("reference_input_*")):
             os.remove(f)
         if cfg["disp"]["reference"] != "fj":  # kept with the results: lant inv rewrites its vs_model.csv
             src = cfg["disp"]["reference_file"]
-            shutil.copyfile(src, step.path("reference_input_" + os.path.basename(src)))
-        fj_path = step.path("fj.h5")
+            shutil.copyfile(src, os.path.join(cache, "reference_input_" + os.path.basename(src)))
+        fj_path = os.path.join(cache, "fj.h5")
+        legacy_fj = step.path("fj.h5")
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"])
+        if cached_fj is None and os.path.exists(legacy_fj):
+            cached_fj = _reusable_fj(legacy_fj, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"])
         ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores, fj_image=cached_fj)
         del ccf
         reference.write_csv(step.path("reference.csv"), ref)
@@ -162,7 +166,11 @@ def run(cfg):
         m = D.measure_all(
             stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, n_cores, step.say
         )
-        with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
+        m_path = os.path.join(cache, "measurements.h5")
+        ok = D.accepted(m["reason"], m["c"])
+        ok_u = D.accepted(m["reason_u"], m["u"])
+        ok, ok_u = reject_outliers(m, ok, ok_u, cfg["disp"]["outlier_mad"], p["min_points"])
+        with h5py.File(m_path + ".tmp", "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") else v.astype(np.float32)
             h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
@@ -174,12 +182,10 @@ def run(cfg):
                 }
             )
             h.attrs["reasons"] = str(D.REASONS)
-        os.replace(step.path("measurements.h5.tmp"), step.path("measurements.h5"))
-        ok = D.accepted(m["reason"], m["c"])
-        ok_u = D.accepted(m["reason_u"], m["u"])
+        os.replace(m_path + ".tmp", m_path)
         change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
-        med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)
+        med = write_medians(step.path("reference.csv"), ok, ok_u, m, freqs, ref)
         counts = D.reason_counts(m["reason"][cnt > 0])
         counts_u = D.reason_counts(m["reason_u"][cnt > 0])
         step.say("rejected phase velocities (a value can have several reasons): %s" % _reasons(counts))
@@ -195,14 +201,43 @@ def run(cfg):
             step.number("median of (median c / reference - 1), %", round(med, 2))
         if change is not None:
             both, moved, new, gone = change
+            pct = 100 * moved / max(1, both)
             step.say(
                 "against the previous dispersion.csv: %d phase velocities in both, %d (%.2f %%) moved by more than half"
-                " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
+                " a cycle; %d new, %d no longer accepted" % (both, moved, pct, new, gone)
             )
-            step.number("phase velocities moved by more than half a cycle since the previous run", moved)
+            step.number("phase velocities moved by more than half a cycle", moved)
+            step.number("phase velocities moved by more than half a cycle (%)", round(pct, 2))
         from .plotting import disp_figures
 
         disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
+
+
+def reject_outliers(m, ok, ok_u, k_mad, min_points):
+    """Per-frequency robust outlier rejection (Ma et al. 2024: > k x 1.4826 MAD from period median) for c and U."""
+    if k_mad is None:
+        return ok, ok_u
+    R = D.REASONS
+    k_mad = float(k_mad)
+    for key, rkey, good in (("c", "reason", ok), ("u", "reason_u", ok_u)):
+        touched = np.zeros(good.shape[0], dtype=bool)
+        for j in range(good.shape[1]):
+            idx = np.where(good[:, j])[0]
+            if idx.size < 10:
+                continue
+            v = m[key][idx, j]
+            med = float(np.median(v))
+            mad = 1.4826 * float(np.median(np.abs(v - med)))
+            if mad <= 0:
+                continue
+            bad = idx[np.abs(v - med) > k_mad * mad]
+            if bad.size:
+                m[rkey][bad, j] |= R["outlier"]
+                touched[bad] = True
+        for q in np.where(touched)[0]:
+            rem = np.isfinite(m[key][q]) & (m[rkey][q] == 0)
+            D._one_run(rem, m["snr"][q], min_points, m[rkey][q])
+    return D.accepted(m["reason"], m["c"]), D.accepted(m["reason_u"], m["u"])
 
 
 def against_previous(path, ok, c, freqs, sta1, sta2, dist):
@@ -271,23 +306,42 @@ def write_table(path, ok, ok_u, m, freqs, sta1, sta2, coords, dist):
 
 
 def write_medians(path, ok, ok_u, m, freqs, ref):
-    """Per frequency the medians of the accepted c and U against the reference; -> median of the deviations of c (%)
-    over the frequencies with at least 10 pairs (an offset of the order of a branch spacing, 2 x disp.reference_error,
-    points to wrong cycle counts; a steady offset of a few percent is a real difference from the reference)."""
+    """Write reference.csv with per-frequency medians (16-84 % for c) against the reference -> median deviation of c (%)."""
     devs = []
     with open(path, "w") as fh:
+        fh.write("# reference curve: %s\n" % ref["source"])
         fh.write(
-            "frequency_hz,pairs_c,median_c_kms,c_ref_kms,deviation_c_percent,pairs_u,median_u_kms,u_ref_kms,"
-            "deviation_u_percent\n"
+            "frequency_hz,period_s,c_ref_kms,u_ref_kms,fj_pick_kms,"
+            "pairs_c,median_c_kms,p16_c_kms,p84_c_kms,deviation_c_percent,"
+            "pairs_u,median_u_kms,deviation_u_percent\n"
         )
         for k, f in enumerate(freqs):
-            row = ["%.6f" % f]
-            for key, good, r in (("c", ok, ref["c"]), ("u", ok_u, ref["u"])):
-                v = m[key][good[:, k], k]
-                med = float(np.median(v)) if v.size else np.nan
-                dev = 100 * (med / r[k] - 1) if v.size and np.isfinite(r[k]) else np.nan
-                if key == "c" and v.size >= 10 and np.isfinite(dev):
-                    devs.append(dev)
-                row += ["%d" % v.size, reference._v(med), reference._v(r[k]), _f(dev, "%.2f")]
-            fh.write(",".join(row) + "\n")
+            vc = m["c"][ok[:, k], k]
+            vu = m["u"][ok_u[:, k], k]
+            mc = float(np.median(vc)) if vc.size else np.nan
+            p16 = float(np.percentile(vc, 16)) if vc.size else np.nan
+            p84 = float(np.percentile(vc, 84)) if vc.size else np.nan
+            dc = 100 * (mc / ref["c"][k] - 1) if vc.size and np.isfinite(ref["c"][k]) else np.nan
+            if vc.size >= 10 and np.isfinite(dc):
+                devs.append(dc)
+            mu = float(np.median(vu)) if vu.size else np.nan
+            du = 100 * (mu / ref["u"][k] - 1) if vu.size and np.isfinite(ref["u"][k]) else np.nan
+            fh.write(
+                "%.6f,%.6f,%s,%s,%s,%d,%s,%s,%s,%s,%d,%s,%s\n"
+                % (
+                    f,
+                    1.0 / f,
+                    reference._v(ref["c"][k]),
+                    reference._v(ref["u"][k]),
+                    reference._v(ref["fj_picks"][k]),
+                    vc.size,
+                    reference._v(mc),
+                    reference._v(p16),
+                    reference._v(p84),
+                    _f(dc, "%.2f"),
+                    vu.size,
+                    reference._v(mu),
+                    _f(du, "%.2f"),
+                )
+            )
     return float(np.median(devs)) if devs else None

@@ -449,3 +449,44 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
     msgs = []
     out = reference.build(cfg, None, None, 50.0, freqs, log=msgs.append, fj_image=fake_img)
     assert out["fj_image"] is fake_img and any("reused from fj.h5" in m for m in msgs)
+
+
+def test_dispersion_max_wavelengths_velocity_range_slope_and_outlier():
+    from lant import disp_run
+
+    # max_wavelengths rejects long paths at high f while keeping low f
+    dist = np.array([6.0])
+    freqs = grid_freqs(1.0, 10.0)
+    r = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings(max_wavelengths=4.0))[0]
+    ok = D.accepted(r["reason"], r["c"])
+    assert ok.any()
+    assert np.all(dist[0] * freqs[ok] / r["c"][ok] <= 4.0 + 1e-6)
+    assert ((r["reason"] & D.REASONS["path_long"]) > 0).any()
+
+    # velocity_range rejects values outside [vmin, vmax]
+    r_v = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings(velocity_range=[3.5, 4.5]))[0]
+    assert not D.accepted(r_v["reason"], r_v["c"]).any()
+    assert ((r_v["reason"] & D.REASONS["out_of_range"]) > 0).any()
+
+    # slope_range catches a sudden jump
+    c = np.full(8, 2.5)
+    c[4] = 3.5
+    f8 = grid_freqs(1.0, 2.0)[:8]
+    reason = np.zeros(8, np.int32)
+    D._check_slope(c, f8, [-1.5, 0.3], reason)
+    assert (reason & D.REASONS["slope"]).any()
+
+    # per-frequency outlier_mad rejects extreme pair at a single frequency and keeps contiguous run
+    m = dict(
+        c=np.full((12, 8), 2.5) + np.linspace(-0.05, 0.05, 12)[:, None],
+        u=np.full((12, 8), 2.3) + np.linspace(-0.05, 0.05, 12)[:, None],
+        snr=np.full((12, 8), 10.0),
+        reason=np.zeros((12, 8), np.int32),
+        reason_u=np.zeros((12, 8), np.int32),
+    )
+    m["c"][0, 6] = 3.8  # outlier near end
+    ok_c = np.ones((12, 8), dtype=bool)
+    ok_u = np.ones((12, 8), dtype=bool)
+    ok_c2, _ = disp_run.reject_outliers(m, ok_c, ok_u, 3.0, 6)
+    assert not ok_c2[0, 6] and (m["reason"][0, 6] & D.REASONS["outlier"]) > 0
+    assert ok_c2[0, :6].sum() == 6 and not ok_c2[0, 7]

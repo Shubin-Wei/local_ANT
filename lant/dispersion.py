@@ -36,6 +36,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
 Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reason_u for U.
 """
 
+import json
+
 import numpy as np
 
 from .signal import analytic_bank, branches, runs_of
@@ -61,11 +63,15 @@ REASONS = {
     "no_data": 1,
     "no_reference": 2,
     "path_short": 4,
+    "path_long": 1024,
     "no_arrival": 8,
     "snr": 16,
     "cycle_ambiguous": 32,
     "phase_slip": 64,
     "jackknife": 128,
+    "out_of_range": 2048,
+    "slope": 4096,
+    "outlier": 8192,
     "short_run": 256,
     "not_longest_run": 512,
 }
@@ -146,6 +152,24 @@ def _arrivals(an, fs, dist, u_ref, window, ks):
     return tg, fi
 
 
+def _check_slope(c, freqs, slope_range, reason):
+    """Mark adjacent steps outside slope_range [min, max] of d ln c / d ln f (Xu et al. 2021)."""
+    slo, shi = float(slope_range[0]), float(slope_range[1])
+    ok = np.isfinite(c) & (reason == 0)
+    for k0, k1 in runs_of(ok):
+        if k1 - k0 < 2:
+            continue
+        s = np.diff(np.log(c[k0:k1])) / np.diff(np.log(freqs[k0:k1]))
+        bad = (s < slo) | (s > shi)
+        if not bad.any():
+            continue
+        for i in np.where(bad)[0]:
+            if i == 0 and (len(s) == 1 or not bad[1]):
+                reason[k0] |= REASONS["slope"]
+            else:
+                reason[k0 + i + 1] |= REASONS["slope"]
+
+
 def _one_run(ok, snr, min_points, reason):
     """Keep the longest run of ok (at least min_points); mark the others in reason."""
     R = REASONS
@@ -186,6 +210,9 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     out["reason"][~have_ref] |= R["no_reference"]
     short = dist < p["min_wavelengths"] * c_ref / freqs
     out["reason"][have_ref & short] |= R["path_short"]
+    if p.get("max_wavelengths") is not None:
+        long_ = dist > p["max_wavelengths"] * c_ref / freqs
+        out["reason"][have_ref & long_] |= R["path_long"]
     alpha = alpha_of(dist)
     an = analytic_bank(sym[None, :], fs, freqs, alpha)[0]
     env = np.abs(an)
@@ -193,7 +220,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     t = np.arange(nt) / fs
     tg = np.full(nf, np.nan)
     f_inst = np.full(nf, np.nan)
-    for k in np.where(have_ref & ~short)[0]:
+    for k in np.where(have_ref & ~short & ((out["reason"] & R["path_long"]) == 0))[0]:
         tg[k], j = group_arrival(env[k], fs, dist, u_ref[k], p["group_window"])
         if j < 0:
             out["reason"][k] |= R["no_arrival"]
@@ -237,9 +264,17 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     with np.errstate(invalid="ignore"):
         lam_short = ok & (dist < p["min_wavelengths"] * out["c"] / freqs)
         out["reason"][lam_short] |= R["path_short"]
+        if p.get("max_wavelengths") is not None:
+            lam_long = ok & (dist > p["max_wavelengths"] * out["c"] / freqs)
+            out["reason"][lam_long] |= R["path_long"]
+        if p.get("velocity_range") is not None:
+            vmin, vmax = (float(v) for v in p["velocity_range"])
+            out["reason"][ok & ((out["c"] < vmin) | (out["c"] > vmax))] |= R["out_of_range"]
         if p["max_jackknife_rel"] is not None:
             bad = ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])
             out["reason"][bad] |= R["jackknife"]
+    if p.get("slope_range") is not None:
+        _check_slope(out["c"], freqs, p["slope_range"], out["reason"])
     ok = np.isfinite(out["c"]) & (out["reason"] == 0)
     _one_run(ok, out["snr"], p["min_points"], out["reason"])
     return out
@@ -311,18 +346,24 @@ def _init(shared):
     resources.limit_threads(1)
     # the stack and the day files stay open in the worker, their pair indices read once (not again for every task)
     G["stack_file"] = h5py.File(G["stack"], "r")
+    raw_n = G["stack_file"].attrs.get("notches_hz", "[]")
+    G["notches"] = json.loads(raw_n.decode() if isinstance(raw_n, bytes) else raw_n)
     G["days"] = [h5py.File(f, "r") for f in G["day_files"]]
     G["day_pairs"] = [h["pair"][:] for h in G["days"]]
 
 
 def _chunk(idx):
     """Measure the pairs idx (increasing indices of the stack)."""
+    from .correlate import apply_notches
+
     fs, maxlag = G["fs"], G["maxlag"]
     h = G["stack_file"]
     x = h["ccf"][idx].astype(np.float64)
     dist = h["dist_km"][idx]
     cnt = h["count"][idx]
     subs, wts = _substacks(idx)
+    if G["notches"] and subs.size:
+        subs = apply_notches(subs, fs, G["notches"])
     total = x * cnt[:, None]
     res = []
     for q in range(len(idx)):

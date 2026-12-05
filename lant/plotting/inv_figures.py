@@ -153,14 +153,17 @@ def start_model(step, dpi):
                     mfc="none" if kind == "group" else "k",
                     label="Median of the pairs, %s" % kind,
                 )
-                ax.plot(
-                    a["period_s"][m],
-                    a["v_start_model_kms"][m],
-                    color=style.RED,
-                    lw=1.5,
-                    ls="-" if kind == "phase" else "--",
-                    label="Starting model, %s" % kind,
-                )
+                pred = a["v_start_model_kms"][m]
+                fin = np.isfinite(pred)
+                if fin.any():
+                    ax.plot(
+                        a["period_s"][m][fin],
+                        pred[fin],
+                        color=style.RED,
+                        lw=1.5,
+                        ls="-" if kind == "phase" else "--",
+                        label="Starting model, %s" % kind,
+                    )
         ax.legend()
     style.log_axis(ax.xaxis)
     ax.set_xlabel("Period (s)")
@@ -182,8 +185,11 @@ def residuals(pdir, out, dpi):
     lim = np.percentile(np.abs(np.r_[r0, r1]), 99.5) if r0.size else 1.0
     bins = np.linspace(-lim, lim, 61)
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    ax.hist(r0, bins, color="0.75", label="starting model, rms %.1f ms" % np.sqrt(np.mean(r0**2)))
-    ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms" % np.sqrt(np.mean(r1**2)))
+    rms0 = float(np.sqrt(np.mean(r0**2))) if r0.size else 0.0
+    rms1 = float(np.sqrt(np.mean(r1**2))) if r1.size else 0.0
+    vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else 0.0
+    ax.hist(r0, bins, color="0.75", label="starting model, rms %.1f ms" % rms0)
+    ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms (var. red. %.0f%%)" % (rms1, vr))
     ax.set_xlabel("Travel-time residual, observed - predicted (ms)")
     ax.set_ylabel("Travel times")
     ax.set_ylim(0, 1.3 * ax.get_ylim()[1])  # room for the legend above the histograms

@@ -165,7 +165,14 @@ def run(cfg):
         step.say("cores: %d (%s)" % (n_cores, how))
         table = stations.read_table(cfg["data"]["station_file"])
         step.say("station table: %d stations" % len(table))
-        rows, bad = R.build_index(cfg["data"]["raw_dir"], step.path("record_index.csv"), n_cores, step.say)
+        rows, bad = R.build_index(
+            cfg["data"]["raw_dir"],
+            step.path("record_index.csv"),
+            n_cores,
+            step.say,
+            table=table,
+            channel=cfg["data"]["channel"],
+        )
         if len(bad) <= 5:
             for f, why in bad:
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))

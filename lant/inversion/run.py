@@ -19,11 +19,10 @@ Results in OUTPUT/4_inv:
   dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its final outputs (log,
                       residuals, final model, DWS); the same files run with the original DSurfTomo once
                       weight, damp and threshold of DSurfTomo.in are set on its scale (they hold lant's)
-  average_curve.csv   period, velocity (phase / group), median velocity, pairs
-  start_model.csv     depth, Vs of the starting model; the fit of the average curves in start_fit.csv
+  start_model.csv     depth, Vs of the starting model
+  start_fit.csv       period, velocity, pairs, median velocity, and starting-model prediction
   vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data)
-  residuals.csv       per period and velocity: travel times, kept, rms of the residuals of the starting and the
-                      final model
+  residuals.csv       per period and velocity: travel times, kept, rms (start/final), variance reduction, relative rms
 """
 
 import os
@@ -33,7 +32,6 @@ import numpy as np
 
 from .. import resources
 from ..geo import ROUND, nice_number, round_step
-from ..signal import on_grid
 from ..step import Step, need
 from . import project as P
 from . import start_model as S
@@ -73,22 +71,25 @@ def run(cfg):
             step.say("inv.band_hz: the measurements at %g-%g Hz" % (lo, hi))
         if tab.size == 0:
             raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
-        recs, periods = P.records(tab, inv["data"])
-        sel = on_grid(tab["frequency_hz"], P.INV_EVERY)
+        all_kinds = P.kinds(inv["data"])
+        all_pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab}) if tab.size else 0
         need_pairs = step.derive(
-            "pairs per period, at least", min_pairs(len(recs)), "max(5, min(50, pairs / 4)) of %d pairs" % len(recs)
+            "pairs per period, at least", min_pairs(all_pairs), "max(5, min(50, pairs / 4)) of %d pairs" % all_pairs
         )
-        avgs = {
-            kind: S.average_curve(np.round(tab["period_s"][sel], 6), tab[P.KINDS[kind][0]][sel], need_pairs)
-            for kind in periods
-        }
-        used = {kind: {round(float(t), 6) for t in avgs[kind][:, 0]} for kind in periods}
-        for kind, ps in periods.items():
-            if len(used[kind]) < len(ps):
-                step.say(
-                    "%s velocity: periods with fewer than %d pairs not used: %s s"
-                    % (kind, need_pairs, ", ".join("%.4g" % t for t in ps if t not in used[kind]))
-                )
+        avgs, used = {}, {}
+        for kind in all_kinds:
+            col = tab[P.KINDS[kind][0]]
+            ok_k = np.isfinite(col)
+            if not ok_k.any():
+                raise RuntimeError("no %s-velocity measurements in %s" % (kind, disp))
+            full_avg = S.average_curve(np.round(tab["period_s"][ok_k], 6), col[ok_k], need_pairs)
+            if not len(full_avg):
+                raise RuntimeError("no %s-velocity period has %d pairs" % (kind, need_pairs))
+            inv_f = P.inversion_freqs(1.0 / full_avg[:, 0], P.INV_EVERY)
+            inv_t = {round(float(1.0 / f), 6) for f in inv_f}
+            keep_rows = np.array([round(float(t), 6) in inv_t for t in full_avg[:, 0]])
+            avgs[kind] = full_avg[keep_rows]
+            used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
         recs, periods = P.records(tab, inv["data"], used)
         for kind, ps in periods.items():
             if len(ps) < 2:
@@ -96,8 +97,8 @@ def run(cfg):
                     "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
                 )
             step.say(
-                "%s velocity: %d periods %.4g-%.4g Hz (%.4g-%.4g s, every %d-th point of the 1-2-5 grid: "
-                "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz)" % (kind, len(ps), 1 / ps[-1], 1 / ps[0], ps[0], ps[-1], P.INV_EVERY)
+                "%s velocity: %d periods %.4g-%.4g Hz (%.4g-%.4g s, %d-th of 1-2-5 grid anchored at both ends)"
+                % (kind, len(ps), 1 / ps[-1], 1 / ps[0], ps[0], ps[-1], P.INV_EVERY)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
@@ -107,11 +108,6 @@ def run(cfg):
                 "only %d periods have %d pairs: too few for a 1-D model"
                 % (sum(len(a) for a in avgs.values()), need_pairs)
             )
-        with open(step.path("average_curve.csv"), "w") as fh:
-            fh.write("period_s,velocity,v_kms,pairs\n")
-            for kind, a in avgs.items():
-                for t, v, n in a:
-                    fh.write("%.6f,%s,%.5f,%d\n" % (t, kind, v, n))
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         if inv["depths_km"] is not None:
@@ -133,16 +129,22 @@ def run(cfg):
                 raise RuntimeError("inv.start_model_file ends at %.3f km; the nodes reach %.3f km" % (mz[-1], z[-1]))
             vs = np.interp(z, mz, mv)
             step.say("starting model: %s interpolated to the nodes" % inv["start_model_file"])
+            with open(step.path("start_fit.csv"), "w") as fh:
+                fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
+                for kind, a in avgs.items():
+                    for t, v, n in a:
+                        fh.write("%.6f,%s,%d,%.5f,\n" % (t, kind, n, v))
         else:
             step.say("starting model: 1-D inversion of the average curve%s" % ("s" if len(avgs) > 1 else ""))
             T = np.concatenate([a[:, 0] for a in avgs.values()])
             d = np.concatenate([a[:, 1] for a in avgs.values()])
+            npairs = np.concatenate([a[:, 2] for a in avgs.values()])
             grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
             vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp)
             with open(step.path("start_fit.csv"), "w") as fh:
-                fh.write("period_s,velocity,v_average_kms,v_start_model_kms\n")
-                for t, g_, a, b in zip(T, grp, d, pred):
-                    fh.write("%.6f,%s,%.5f,%.5f\n" % (t, "group" if g_ else "phase", a, b))
+                fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
+                for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
+                    fh.write("%.6f,%s,%d,%.5f,%.5f\n" % (t, "group" if g_ else "phase", n, a, b))
             step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
         np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
         if inv["grid_km"] is not None:
@@ -289,7 +291,7 @@ def model_table(pdir, name):
 
 
 def residual_table(pdir):
-    """Per period: travel times, kept by the rejection, rms of the kept residuals (s) of the start and final model."""
+    """Per period: travel times, kept by the rejection, rms (start/final), variance reduction (%), rel rms (%), MAD."""
     from . import dsurf_input
 
     pr = dsurf_input.read_project(pdir)
@@ -300,16 +302,22 @@ def residual_table(pdir):
     nrc = len(pr.control.periods_rc)
     for k, t in enumerate(pr.control.periods_all, start=1):
         m = per == k
-        r0 = (first[m, 2] - first[m, 1])[first[m, 5] > 0]
-        r1 = (last[m, 2] - last[m, 1])[last[m, 5] > 0]
+        k0, k1 = m & (first[:, 5] > 0), m & (last[:, 5] > 0)
+        r0 = first[k0, 2] - first[k0, 1]
+        r1 = last[k1, 2] - last[k1, 1]
+        rms0, rms1 = _rms(r0), _rms(r1)
+        vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if np.isfinite(rms0) and rms0 > 0 and np.isfinite(rms1) else np.nan
+        rel1 = 100.0 * _rms(r1 / np.maximum(last[k1, 2], 1e-9)) if r1.size else np.nan
         rows.append(
             (
                 t,
                 int(k > nrc),
                 int(m.sum()),
-                int((last[m, 5] > 0).sum()),
-                _rms(r0),
-                _rms(r1),
+                int(k1.sum()),
+                rms0,
+                rms1,
+                vr,
+                rel1,
                 1.4826 * float(np.median(np.abs(r1 - np.median(r1)))) if r1.size else np.nan,
             )
         )
@@ -333,11 +341,28 @@ def results(pdir, out, z, vs, step):
     )
     rows, first, last = residual_table(pdir)
     with open(os.path.join(out, "residuals.csv"), "w") as fh:
-        fh.write("period_s,velocity,travel_times,kept_last_iteration,rms_start_s,rms_final_s,robust_sd_final_s\n")
+        fh.write(
+            "period_s,velocity,travel_times,kept_last_iteration,rms_start_s,rms_final_s,"
+            "var_reduction_pct,rms_rel_final_pct,robust_sd_final_s\n"
+        )
         for r in rows:
-            fh.write("%.6f,%s,%d,%d,%.6f,%.6f,%.6f\n" % (r[0], "group" if r[1] else "phase", *r[2:]))
+            fh.write(
+                "%.6f,%s,%d,%d,%.6f,%.6f,%.1f,%.2f,%.6f\n"
+                % (r[0], "group" if r[1] else "phase", *r[2:])
+            )
+            if np.isfinite(r[6]) and r[6] < 0:
+                step.say("  note: %.4g s (%d pairs) final rms %.1f ms > start %.1f ms" % (r[0], r[2], 1e3 * r[5], 1e3 * r[4]))
     k0, k1 = first[:, 5] > 0, last[:, 5] > 0
+    rms0 = _rms(first[k0, 2] - first[k0, 1])
+    rms1 = _rms(last[k1, 2] - last[k1, 1])
+    vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else np.nan
+    rel1 = 100.0 * _rms((last[k1, 2] - last[k1, 1]) / np.maximum(last[k1, 2], 1e-9))
+    rms0_all = _rms(first[:, 2] - first[:, 1])
+    rms1_all = _rms(last[:, 2] - last[:, 1])
     step.number("travel times", int(len(last)))
-    step.number("rms residual of the starting model (s)", round(_rms(first[k0, 2] - first[k0, 1]), 5))
-    step.number("rms residual of the final model (s)", round(_rms(last[k1, 2] - last[k1, 1]), 5))
+    step.number("rms residual of the starting model (s)", round(rms0, 5))
+    step.number("rms residual of the final model (s)", round(rms1, 5))
+    step.number("variance reduction (kept, %)", round(vr, 1))
+    step.number("relative rms residual of the final model (kept, %)", round(rel1, 2))
+    step.number("rms residual of all travel times, start-final (s)", [round(rms0_all, 5), round(rms1_all, 5)])
     step.number("Vs range of the model (km/s)", [round(float(a[:, 3].min()), 3), round(float(a[:, 3].max()), 3)])

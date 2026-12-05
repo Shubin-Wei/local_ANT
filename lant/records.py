@@ -58,35 +58,63 @@ def read_quiet(path, **kw):
         return obspy.read(path, **kw)
 
 
-def _scan(path):
+def _want_codes(table):
+    if not table:
+        return None
+    return {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
+
+
+def _scan_task(args):
+    return _scan(*args)
+
+
+def _scan(path, want_codes=None, channel=None):
     st = os.stat(path)
     try:
         traces = read_quiet(path, headonly=True)
     except Exception as exc:
         return path, None, "%s: %s" % (type(exc).__name__, str(exc)[:120])
-    rows = []
+    grouped = defaultdict(list)
     for tr in traces:
         s = tr.stats
         ci = s.sac.get("cmpinc") if "sac" in s else None
-        rows.append(
-            dict(
-                file=path,
-                size=st.st_size,
-                mtime=st.st_mtime_ns,
-                network=s.network,
-                station=s.station,
-                location=s.location,
-                channel=s.channel,
-                fs=float(s.sampling_rate),
-                start=s.starttime.timestamp,
-                end=s.endtime.timestamp + 1.0 / s.sampling_rate,
-                cmpinc="" if ci is None or ci == -12345.0 else float(ci),
-            )
+        grouped[(s.network, s.station, s.location, s.channel, float(s.sampling_rate))].append(
+            (s.starttime.timestamp, s.endtime.timestamp + 1.0 / s.sampling_rate, "" if ci is None or ci == -12345.0 else float(ci))
         )
+    rows = []
+    for (net, sta, loc, cha, fs), spans in grouped.items():
+        wanted = want_codes is None or (net, sta) in want_codes or sta in want_codes
+        ch_ok = channel is None or fnmatch.fnmatch(cha, channel)
+        if not wanted or not ch_ok:
+            spans = [(min(a for a, _, _ in spans), max(b for _, b, _ in spans), spans[0][2])]
+        elif len(spans) > 50:
+            by_hr = defaultdict(list)
+            for a, b, ci in spans:
+                by_hr[int(a // 3600)].append((a, b, ci))
+            spans = [
+                (min(x[0] for x in v), max(x[1] for x in v), v[0][2])
+                for _, v in sorted(by_hr.items())
+            ]
+        for a, b, ci in spans:
+            rows.append(
+                dict(
+                    file=path,
+                    size=st.st_size,
+                    mtime=st.st_mtime_ns,
+                    network=net,
+                    station=sta,
+                    location=loc,
+                    channel=cha,
+                    fs=fs,
+                    start=a,
+                    end=b,
+                    cmpinc=ci,
+                )
+            )
     return path, rows, None
 
 
-def build_index(raw_dir, index_csv, n_cores=1, log=print):
+def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=None):
     """Scan the headers (reusing index_csv for unchanged files) -> (rows, unreadable [(file, reason)])."""
     files = find_files(raw_dir)
     if not files:
@@ -113,9 +141,11 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print):
     if todo:
         from multiprocessing import Pool
 
+        want = _want_codes(table)
+        tasks = [(f, want, channel) for f in todo]
         every = max(1, len(todo) // 10)  # a line per tenth of the files
         with Pool(max(1, min(n_cores, len(todo)))) as pool:
-            for k, (path, got, err) in enumerate(pool.imap(_scan, todo, chunksize=8), 1):
+            for k, (path, got, err) in enumerate(pool.imap(_scan_task, tasks, chunksize=8), 1):
                 if got is None:
                     unreadable.append((path, err))
                     st = os.stat(path)

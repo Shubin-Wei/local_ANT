@@ -39,12 +39,32 @@ INV_EVERY = 5  # inversion frequencies: every fifth point of the 1-2-5 measureme
 # point; every fifth is the nearer to the 3 per octave (R10) of the earlier default
 
 
+def inversion_freqs(freqs_available, every=INV_EVERY):
+    """Frequencies on the inversion grid (every-th of 1-2-5), anchored at both ends of freqs_available."""
+    f = np.sort(np.unique(np.asarray(freqs_available, float)))
+    if f.size <= 2:
+        return f
+    g = f[on_grid(f, every)]
+    if not g.size:
+        return np.array([f[0], f[-1]])
+    out = list(g)
+    if g[0] / f[0] >= 1.15:
+        out.insert(0, float(f[0]))
+    if f[-1] / g[-1] >= 1.15:
+        out.append(float(f[-1]))
+    return np.array(out)
+
+
 def records(table, data="phase", only=None):
     """Rows of 3_disp/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
     index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data; only: {kind: periods
     kept} (None: all the frequencies of the inversion grid, INV_EVERY)."""
     by = defaultdict(dict)
-    keep = on_grid(table["frequency_hz"], INV_EVERY)
+    if only is None:
+        keep = on_grid(table["frequency_hz"], INV_EVERY)
+    else:
+        all_only = {round(float(t), 6) for ps in only.values() for t in ps}
+        keep = np.isin(np.round(table["period_s"], 6), list(all_only))
     for kind in kinds(data):
         col = table[KINDS[kind][0]]
         for i in np.where(keep & np.isfinite(col))[0]:

@@ -37,7 +37,7 @@ def noise_file(cfg, src, dst):
     travel times of each period block."""
     rows, _, _ = residual_table(src)
     v = cfg["checker"]["noise"]
-    sd = rows[:, 6] if v == "auto" else np.full(len(rows), float(v))
+    sd = rows[:, 8] if v == "auto" else np.full(len(rows), float(v))
     np.savetxt(
         os.path.join(dst, "noise_seconds.txt"),
         np.c_[rows[:, 0], rows[:, 1], np.nan_to_num(sd)],
@@ -127,6 +127,7 @@ def run(cfg, size, flip=None):
         from ..plotting import inv_figures
 
         inv_figures.checker(cfg, step, pdir, z, vs1d)
+        shutil.rmtree(pdir)
 
 
 def recovery(pdir, z, vs1d):

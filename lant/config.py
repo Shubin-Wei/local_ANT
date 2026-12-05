@@ -145,6 +145,12 @@ def check_cc(cfg):
         raise ConfigError("cc.max_over_std must be >= 0 (0: no segment left out for its amplitude)")
     if c["max_distance_km"] is not None and float(c["max_distance_km"]) <= 0:
         raise ConfigError("cc.max_distance_km must be positive (or null: all pairs)")
+    nh = c["notch_hz"]
+    if nh is not None and nh != "auto":
+        if not (isinstance(nh, (list, tuple)) and all(isinstance(q, (list, tuple)) and len(q) == 2 for q in nh)):
+            raise ConfigError("cc.notch_hz must be null, 'auto', or a list of [f_Hz, half_width_Hz] pairs")
+        if not all(float(fc) > 0 and float(hw) > 0 for fc, hw in nh):
+            raise ConfigError("cc.notch_hz: frequencies and half-widths must be positive")
 
 
 def check_disp(cfg):
@@ -170,6 +176,13 @@ def check_disp(cfg):
         raise ConfigError("disp.group_window must be in (0, 1)")
     if d["fj_max_distance_km"] is not None and float(d["fj_max_distance_km"]) <= 0:
         raise ConfigError("disp.fj_max_distance_km must be positive (or null: all pairs)")
+    if d["max_wavelengths"] is not None and float(d["max_wavelengths"]) <= float(d["min_wavelengths"]):
+        raise ConfigError("disp.max_wavelengths must exceed disp.min_wavelengths (or null: no limit)")
+    sr = d["slope_range"]
+    if sr is not None and not (isinstance(sr, (list, tuple)) and len(sr) == 2 and float(sr[0]) < float(sr[1])):
+        raise ConfigError("disp.slope_range must be [min, max] with min < max (or null: off)")
+    if d["outlier_mad"] is not None and float(d["outlier_mad"]) <= 0:
+        raise ConfigError("disp.outlier_mad must be positive (or null: off)")
     if int(d["min_points"]) < 2:
         raise ConfigError("disp.min_points must be >= 2")
 

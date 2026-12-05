@@ -192,7 +192,9 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
 
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
-    rows, bad = R.build_index(raw_dir, os.path.join(out_dir, "1_clean", "record_index.csv"), n_cores)
+    rows, bad = R.build_index(
+        raw_dir, os.path.join(out_dir, "1_clean", "record_index.csv"), n_cores, table=table, channel=channel
+    )
     if 0 < len(bad) <= 5:
         for f, why in bad:
             print("  not a seismic record (skipped): %s (%s)" % (f, why))
@@ -225,6 +227,21 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
         "%d stations with records, longest pair %.3f km, median station spacing %.3f km"
         % (geom["stations"], geom["longest_pair_km"], geom["median_spacing_km"])
     )
+    lon = np.array([table[n]["lon"] for n in names])
+    lat = np.array([table[n]["lat"] for n in names])
+    iu, ju = np.triu_indices(len(names), 1)
+    dists = np.atleast_1d(geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0])
+    valid_d = dists[dists > 0.01]
+    if valid_d.size:
+        d05 = float(np.percentile(valid_d, 5))
+        f_hi = 2.0 * float(vrange[0]) / d05
+        fmax_need = f_hi * (1.0 + HALF)
+        if fmax_need < sug["cc.fmax_hz"][0]:
+            print(
+                "  short-pair reach (5%% distance %.2f km at %g km/s): ~%.2g Hz "
+                "(cc.fmax_hz >= %.2g Hz, clean.fs_hz >= %.2g Hz preserves the full data limit)"
+                % (d05, float(vrange[0]), f_hi, geo.nice_number(fmax_need, "up", geo.ROUND), geo.nice_number(fmax_need / 0.4, "up", geo.ROUND))
+            )
     for k, (v, rule) in sug.items():
         print("  %s = %s   (%s)" % (k, v, rule))
     print(

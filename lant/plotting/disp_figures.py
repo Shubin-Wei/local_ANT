@@ -85,15 +85,16 @@ def fj_reference(ref, med, vrange, out, dpi):
 def curves(v, ok, freqs, v_ref, label, out, dpi):
     rows = np.where(ok.any(axis=1))[0]
     fig, ax = plt.subplots(figsize=(8.0, 5.4))
-    step = max(1, rows.size // 4000)
+    step = max(1, rows.size // 2000)
     for q in rows[::step]:
         y = np.where(ok[q], v[q], np.nan)
-        ax.plot(freqs, y, "-", color="0.6", lw=0.3, alpha=0.45, rasterized=True)
+        ax.plot(freqs, y, "-", color="0.6", lw=0.25, alpha=0.25, rasterized=True)
     n = ok.sum(axis=0)
     full = n >= max(5, min(20, rows.size // 20))
     with np.errstate(all="ignore"):
         med = np.array([np.median(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
-        sd = np.array([np.std(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
+        p16 = np.array([np.percentile(v[ok[:, k], k], 16) if full[k] else np.nan for k in range(len(freqs))])
+        p84 = np.array([np.percentile(v[ok[:, k], k], 84) if full[k] else np.nan for k in range(len(freqs))])
     bars = (np.arange(len(freqs)) % 4 == 2) & full
     ax.plot(
         [],
@@ -103,13 +104,14 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
         lw=1.5,
         label="Pairs (%d%s)" % (rows.size, "" if step == 1 else ", every %d-th drawn" % step),
     )
-    ax.errorbar(freqs[bars], med[bars], yerr=sd[bars], fmt="none", ecolor="k", elinewidth=1.4, capsize=4, zorder=5)
-    ax.plot(freqs, med, "-", color="k", lw=2.6, zorder=6, label="Median and standard deviation")
+    yerr = np.vstack([med[bars] - p16[bars], p84[bars] - med[bars]])
+    ax.errorbar(freqs[bars], med[bars], yerr=yerr, fmt="none", ecolor="k", elinewidth=1.4, capsize=4, zorder=5)
+    ax.plot(freqs, med, "-", color="k", lw=2.6, zorder=6, label="Median and 16–84 %")
     ax.plot(freqs, v_ref, "--", color=style.RED, lw=1.6, zorder=7, label="Reference")
     style.freq_axis(ax, freqs)
     good = v[ok]
     if good.size:
-        lo, hi = np.percentile(good, [0.5, 99.5])
+        lo, hi = np.percentile(good, [1.0, 99.0])
         pad = 0.08 * (hi - lo)
         ax.set_ylim(lo - pad, hi + pad)
     ax.set_ylabel(label)
@@ -121,7 +123,9 @@ def rejections(m, ok, ok_u, f, out, dpi):
     """Accepted values and the values rejected for each reason, per frequency."""
     with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
     fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.2), sharey=True, gridspec_kw={"wspace": 0.06})
-    colours = dict(zip([r for r in D.REASONS if r != "no_data"], plt.get_cmap("tab10").colors))
+    names_r = [r for r in D.REASONS if r != "no_data"]
+    cmap = plt.get_cmap("tab20" if len(names_r) > 10 else "tab10")
+    colours = {r: cmap(i / max(1, len(names_r) - 1)) if len(names_r) > 10 else cmap.colors[i] for i, r in enumerate(names_r)}
     lines, top = {}, 0
     for ax, key, good, title in (
         (axs[0], "reason", ok, "Phase velocity"),

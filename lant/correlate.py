@@ -21,6 +21,7 @@ Results in OUTPUT/2_cc:
 """
 
 import glob
+import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -224,6 +225,56 @@ def stack_days(day_files, npair, nlag):
         return (tot / np.maximum(cnt, 1)[:, None]).astype(np.float32), cnt
 
 
+def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
+    """Coherent narrowband spectral spikes in the stacked correlations -> [(fc_Hz, half_width_Hz, ratio), ...]."""
+    from scipy.ndimage import median_filter
+
+    ccf = np.atleast_2d(ccf)
+    if ccf.shape[0] == 0 or ccf.shape[1] < 16:
+        return []
+    sub = ccf[:: max(1, len(ccf) // 4000)]
+    med = np.median(np.abs(np.fft.rfft(sub.astype(np.float64), axis=1)), axis=0)
+    freqs = np.fft.rfftfreq(sub.shape[1], 1.0 / fs)
+    df = freqs[1] - freqs[0]
+    w = max(9, int(round(bg_hz / df)))
+    if w % 2 == 0:
+        w += 1
+    bg = median_filter(med, size=w)
+    inside = (freqs >= fmin * 1.15) & (freqs <= fmax * 0.92)
+    ratio = np.where(inside, med / np.maximum(bg, 1e-30), 0.0)
+    idx = np.where(ratio >= ratio_min)[0]
+    if not idx.size:
+        return []
+    gap = max(1, int(round(0.06 / df)))
+    groups = np.split(idx, np.where(np.diff(idx) > gap)[0] + 1)
+    lines = []
+    for g in groups:
+        pk = g[int(np.argmax(ratio[g]))]
+        fc = float(freqs[pk])
+        span = float(freqs[g[-1]] - freqs[g[0]])
+        hw = float(round(min(0.15 * fc, max(0.05, 0.5 * span + 0.03)), 3))
+        lines.append((fc, hw, float(ratio[pk])))
+    return lines
+
+
+def apply_notches(ccf, fs, notches):
+    """Zero-phase raised-cosine notches at [(fc_Hz, half_width_Hz), ...] on the last axis of ccf."""
+    if not notches:
+        return ccf
+    x = np.asarray(ccf)
+    n = x.shape[-1]
+    freqs = np.fft.rfftfreq(n, 1.0 / fs)
+    w = np.ones(freqs.size, np.float64)
+    for fc, hw in notches:
+        d = np.abs(freqs - float(fc))
+        hw = float(hw)
+        w = np.where(d <= hw, 0.0, w)
+        trans = (d > hw) & (d < 1.5 * hw)
+        w = np.where(trans, w * 0.5 * (1.0 - np.cos(np.pi * (d - hw) / (0.5 * hw))), w)
+    out = np.fft.irfft(np.fft.rfft(x.astype(np.float64), axis=-1) * w, n=n, axis=-1)
+    return out.astype(x.dtype, copy=False)
+
+
 def pairs_of(names, coords, max_dist=None):
     """Pairs (i < j) of the sorted names with distance (km, WGS84) and azimuth from station 1 to 2."""
     iu, ju = np.triu_indices(len(names), 1)
@@ -335,6 +386,32 @@ def run(cfg):
             raise R.DataError("no day has two stations with data")
         step.say("stacking %d days" % len(files))
         ccf, cnt = stack_days(files, iu.size, nlag)
+        valid = cnt > 0
+        lines = detect_spectral_lines(ccf[valid], fs, opt["fmin"], opt["fmax"]) if valid.any() else []
+        nh = cfg["cc"]["notch_hz"]
+        if nh is None:
+            notches = []
+            if lines:
+                desc = ", ".join("%.2f Hz (%.1fx)" % (fc, r) for fc, _, r in lines[:8])
+                if len(lines) > 8:
+                    desc += " ..."
+                step.say(
+                    "WARNING: %d narrowband spectral spike(s) in stack: %s; set cc.notch_hz: auto (or explicit list) "
+                    "and run `lant cc` again to apply zero-phase notches" % (len(lines), desc)
+                )
+        elif nh == "auto":
+            notches = [(round(fc, 4), hw) for fc, hw, _ in lines]
+            if not notches:
+                step.say("cc.notch_hz = auto: no narrowband spectral spikes above threshold")
+        else:
+            notches = [(float(fc), float(hw)) for fc, hw in nh]
+        if notches:
+            ccf = apply_notches(ccf, fs, notches)
+            step.say(
+                "zero-phase notches applied (%d): %s"
+                % (len(notches), ", ".join("%.3g+-%.2g Hz" % (fc, hw) for fc, hw in notches))
+            )
+            step.number("notches_hz", [[round(fc, 4), round(hw, 4)] for fc, hw in notches])
         with h5py.File(step.path("stack.h5.tmp"), "w") as h:
             h["ccf"] = ccf
             h["count"] = cnt
@@ -347,6 +424,7 @@ def run(cfg):
             h["az_deg"] = az
             h["days"] = np.array([os.path.basename(f) for f in files], "S")
             h.attrs.update(opt)
+            h.attrs["notches_hz"] = json.dumps(notches)
         os.replace(step.path("stack.h5.tmp"), step.path("stack.h5"))
         with_data = int((cnt > 0).sum())
         step.number("stations", len(names))

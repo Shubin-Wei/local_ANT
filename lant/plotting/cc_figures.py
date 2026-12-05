@@ -93,6 +93,10 @@ def _edges(x):
     return e
 
 
+def _fmt_period(t):
+    return "%g" % float("%.2g" % t)
+
+
 def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
@@ -117,8 +121,8 @@ def make(cfg, step):
             w = bin_width(spacing, dm)
             view[b] = (np.abs(lag) <= tm + 0.5 / fs, dm, w * np.arange(math.floor(dm / w) + 2))
             step.say(
-                "  %g-%g Hz (%g-%g s): lags to %g s, distances to %.3g km, bins %g km"
-                % (*b, 1 / b[1], 1 / b[0], tm, dm, w)
+                "  %g-%g Hz (%s-%s s): lags to %g s, distances to %.3g km, bins %g km"
+                % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), tm, dm, w)
             )
         bs = list(view)
         acc = {
@@ -190,7 +194,7 @@ def section(a, edges, dm, t, band, vel, out, dpi):
     a1.text(
         0.015,
         0.03,
-        "%g–%g Hz (%g–%g s)" % (*band, 1 / band[1], 1 / band[0]),
+        "%g–%g Hz (%s–%s s)" % (*band, _fmt_period(1 / band[1]), _fmt_period(1 / band[0])),
         transform=a1.transAxes,
         ha="left",
         va="bottom",
