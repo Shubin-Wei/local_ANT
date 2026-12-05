@@ -104,3 +104,11 @@ def test_progress_shows_the_stages_of_every_iteration():
         "  iteration 1: residuals after weighting, mean -2.4, standard deviation 33.5",
     ]
     assert said[3] == "  iteration 2: depth kernels and ray tracing" and len(said) == 6
+
+
+def test_skip_iteration_model_files(tmp_path):
+    folder = project(tmp_path, iterations=2)
+    dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), write_iterations=False)
+    names = {p.name for p in folder.iterdir()}
+    assert {"DSurfTomo.inMeasure.dat", "residualFirst.dat", "residualLast.dat", "DSurfTomo.in.log"} <= names
+    assert not any(n.startswith("DSurfTomo.inMeasure.dat.iter") for n in names)

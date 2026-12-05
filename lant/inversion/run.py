@@ -16,8 +16,8 @@
      smoothing (inv.weight) and damping (inv.damping) of the model itself (lant.inversion.model_regularization).
 
 Results in OUTPUT/4_inv:
-  dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its outputs (log, residuals,
-                      the model of every iteration); the same files run with the original DSurfTomo once
+  dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its final outputs (log,
+                      residuals, final model, DWS); the same files run with the original DSurfTomo once
                       weight, damp and threshold of DSurfTomo.in are set on its scale (they hold lant's)
   average_curve.csv   period, velocity (phase / group), median velocity, pairs
   start_model.csv     depth, Vs of the starting model; the fit of the average curves in start_fit.csv
@@ -232,7 +232,9 @@ def solve(pdir, n_cores, step):
     from . import dsurf_main
 
     step.say("3-D inversion (%d threads); DSurfTomo's own log: %s/DSurfTomo.in.log" % (n_cores, PROJECT))
-    timings = dsurf_main.run(pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say))
+    timings = dsurf_main.run(
+        pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say), write_iterations=False
+    )
     step.number("iterations", len(timings))
     step.number("travel times rejected in the last iteration", timings[-1]["rejected"])
     step.number(

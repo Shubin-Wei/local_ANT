@@ -267,7 +267,7 @@ def _set_threads(workers):
     numba.set_num_threads(max(1, min(workers, numba.config.NUMBA_NUM_THREADS)))
 
 
-def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen=None, dws_file=None):
+def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen=None, dws_file=None, write_iterations=True):
     """Run DSurfTomo's inversion in ``directory``; returns per-iteration seconds of each module.
 
     kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.
@@ -318,6 +318,7 @@ def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen
                 kernels,
                 dws_file if it == c.maxiter else None,
                 reg,
+                write_iterations,
             )
             for it in range(1, c.maxiter + 1)
         ]
@@ -327,7 +328,7 @@ def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen
     return timings
 
 
-def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels, dws_file, reg):
+def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels, dws_file, reg, write_iterations):
     c, m = project.control, project.measurements
     dall = len(obst)
     seconds = {}
@@ -385,7 +386,8 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     step = np.clip(dv, -MAX_STEP, MAX_STEP).reshape(c.nz - 1, c.ny - 2, c.nx - 2)
     inner = project.vs[:-1, 1:-1, 1:-1] + step
     project.vs[:-1, 1:-1, 1:-1] = np.minimum(np.maximum(inner, F(c.minvel)), F(c.maxvel))
-    _write_lines(directory / ("%sMeasure.dat.iter%03d" % (inputfile, it)), model_lines(c, project.depths, project.vs))
+    if write_iterations:
+        _write_lines(directory / ("%sMeasure.dat.iter%03d" % (inputfile, it)), model_lines(c, project.depths, project.vs))
     seconds["update"] = time.perf_counter() - start
     return seconds
 

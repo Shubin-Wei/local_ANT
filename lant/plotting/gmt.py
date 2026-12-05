@@ -90,7 +90,7 @@ class Canvas:
 def relief_source(setting):
     if setting in (None, False, "none", "null"):
         return None
-    return "@earth_relief_03s" if setting == "auto" else str(setting)
+    return (os.environ.get("LANT_RELIEF") or "@earth_relief_03s") if setting == "auto" else str(setting)
 
 
 def relief(canvas, src, region, palette="gray"):

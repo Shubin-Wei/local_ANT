@@ -47,6 +47,7 @@ def main(argv=None):
         default="areal",
         help="array layout: areal (default) or line",
     )
+    i.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     for name, text in (
         ("clean", "step 1: clean the records"),
         ("cc", "step 2: cross-correlation"),
@@ -55,10 +56,12 @@ def main(argv=None):
     ):
         s = sub.add_parser(name, help=text)
         s.add_argument("-c", "--config", required=True)
+        s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")
     k.add_argument("-c", "--config", required=True)
     k.add_argument("--size", type=float, required=True, help="cell size (km)")
     k.add_argument("--flip-depth", type=float, default=None, help="the pattern changes sign below this depth (km)")
+    k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
     e.add_argument("-c", "--config", required=True)
     e.add_argument("-o", "--out", required=True, help="folder for the SAC files")
@@ -81,14 +84,27 @@ def main(argv=None):
 def _run(a):
     if a.cmd == "check":
         return check()
+    if getattr(a, "cores", None) is not None and a.cores < 1:
+        raise ValueError("--cores must be at least 1")
     if a.cmd == "init":
         from . import init, resources
 
-        init.run(a.config, a.raw, a.stations, a.out, a.velocity, a.channel, resources.cores()[0], array=a.array)
+        init.run(
+            a.config,
+            a.raw,
+            a.stations,
+            a.out,
+            a.velocity,
+            a.channel,
+            a.cores or resources.cores()[0],
+            array=a.array,
+        )
         return 0
     from . import config
 
     cfg = config.load(a.config)
+    if getattr(a, "cores", None) is not None:
+        cfg["cores"] = a.cores
     if a.cmd == "clean":
         from . import clean
 

@@ -109,7 +109,9 @@ def run(cfg, size, flip=None):
         from . import dsurf_main
         from .run import Progress
 
-        dsurf_main.run(pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say))
+        dsurf_main.run(
+            pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say), write_iterations=False
+        )
         rec = recovery(pdir, z, vs1d)
         np.savetxt(
             step.path("recovery.csv"),

@@ -197,6 +197,8 @@ def check_inv(cfg):
     lo, hi = v["vs_min_kms"], v["vs_max_kms"]
     if any(v is not None and float(v) <= 0 for v in (lo, hi)) or (None not in (lo, hi) and float(hi) <= float(lo)):
         raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
+    if not isinstance(cfg["plots"]["sections"], bool):
+        raise ConfigError("plots.sections must be true or false")
 
 
 def check_checker(cfg, size, flip=None):

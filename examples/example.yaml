@@ -92,8 +92,10 @@ checker:                      # resolution test (lant checker --size KM)
                               #   number (s)
 
 plots:
-  relief: auto                # auto: GMT remote relief (@earth_relief, needs internet; skipped if unavailable)
-                              #   | a grid file | null: no relief
+  relief: auto                # auto: GMT remote relief (@earth_relief, needs internet; or LANT_RELIEF env var;
+                              #   skipped if unavailable) | a grid file | null: no relief
+  sections: true              # areal array: draw automatic principal-axis sections (sections.png) and their
+                              #   lines on slices.png (line arrays always draw the section along the line)
   vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % under the stations)
   slice_depths_km: null       # depths of the map slices (null: up to 8 depth nodes)
   dpi: 300

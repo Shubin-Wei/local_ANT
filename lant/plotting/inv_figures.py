@@ -53,7 +53,8 @@ def make(cfg, step, pdir):
     sta = ST.used(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
-    lines = maps.section_lines(sta, line=is_line)
+    draw_sections = is_line or cfg["plots"]["sections"]
+    lines = maps.section_lines(sta, line=is_line) if draw_sections else None
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
     vr = cfg["plots"]["vs_range_kms"] or list(
         _nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98)))
@@ -65,6 +66,12 @@ def make(cfg, step, pdir):
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
         except Exception as exc:
             step.say("  slices not drawn: %s" % exc)
+    if not draw_sections:
+        sec_png = step.fig("sections") + ".png"
+        if os.path.exists(sec_png):
+            os.remove(sec_png)
+        step.say("  sections skipped (plots.sections = false)")
+        return
     try:
         maps.sections(
             cfg,
@@ -110,7 +117,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
         ranges,
         annots,
         "Vs (km/s)",
-        overlay=maps.line_overlay(lines),
+        overlay=maps.line_overlay(lines) if lines else None,
         log=step.say,
     )
 

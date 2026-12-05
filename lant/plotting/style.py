@@ -1,5 +1,7 @@
 """Shared matplotlib style of the figures that are not maps (journal style: serif STIX type, ticks inside)."""
 
+import os
+
 import matplotlib
 import numpy as np
 
@@ -118,7 +120,6 @@ def plain_log(axis):
 
 def _PlainLogLocator():
     """Ticks at 1, 2, 5 x 10^n; over less than a decade (where that leaves one or two ticks) at 1-9 x 10^n."""
-    import numpy as np
     from matplotlib.ticker import LogLocator
 
     class Locator(LogLocator):
@@ -132,8 +133,6 @@ def _PlainLogLocator():
 
 def save(fig, out, dpi=300):
     """out without extension -> out.png."""
-    import os
-
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     fig.savefig(out + ".png", dpi=dpi)
     plt.close(fig)

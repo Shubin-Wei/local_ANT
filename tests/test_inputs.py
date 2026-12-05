@@ -470,3 +470,24 @@ def test_round_derived_parameters_and_clean_path_periods():
     ks = np.arange(1, len(periods) + 1)
     picked = [periods[k - 1] for k in inv_figures._pick_periods(ks, periods)]
     assert picked == [0.1, 0.5, 1.0]
+
+
+def test_plots_sections_relief_env_and_cli_cores(monkeypatch, tmp_path):
+    from lant import cli
+    from lant.plotting import gmt
+
+    cfg = config.defaults()
+    cfg["output_dir"] = str(tmp_path)
+    cfg["plots"]["sections"] = False
+    config.check_inv(cfg)
+    cfg["plots"]["sections"] = "no"
+    with pytest.raises(config.ConfigError, match="plots.sections"):
+        config.check_inv(cfg)
+
+    monkeypatch.delenv("LANT_RELIEF", raising=False)
+    assert gmt.relief_source("auto") == "@earth_relief_03s"
+    monkeypatch.setenv("LANT_RELIEF", "/tmp/local_relief.nc")
+    assert gmt.relief_source("auto") == "/tmp/local_relief.nc"
+    assert gmt.relief_source(None) is None
+
+    assert cli.main(["inv", "-c", str(tmp_path / "missing.yaml"), "--cores", "0"]) == 1
