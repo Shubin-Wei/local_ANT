@@ -16,7 +16,7 @@ import modes as M
 import numpy as np
 from numba import njit, prange
 
-sys.path.insert(0, os.path.join(M.HERE, "..", ".."))
+sys.path.insert(0, os.path.join(M.HERE, "..", "..", ".."))
 
 L, DX = 4.0, 0.05  # km: the grid of the phase-velocity maps (the structures lie within it)
 FREQS = np.geomspace(0.2, 22.0, 48)  # Hz: where the maps are computed (linear in f in between)

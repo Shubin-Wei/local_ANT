@@ -1,13 +1,13 @@
 """Figures comparing lant's results with the true models (README of the synthetic example).
 
-python compare.py setup OUT.png [START_MODEL_CSV]              station layout, noise sources and true 1-D models
-python compare.py waveforms OUT.png RAW_DIR                     simulated raw records: gap, glitch and 60 s snippet
-python compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]    part A: measured phase and group velocities
-                                                                of every model against its theory
-python compare.py model OUT B_DIR [z1,z2,..]                    part B: true and recovered Vs perturbation in depth
-                                                                slices (OUT_slices.png) and sections
-                                                                (OUT_sections.png)
-python compare.py pairs OUT.png C_DIR LABEL=OUTPUT [LABEL=OUTPUT ...]
+python scripts/compare.py setup OUT.png [START_MODEL_CSV]              station layout, noise sources and true 1-D models
+python scripts/compare.py waveforms OUT.png RAW_DIR                     simulated raw records: gap, glitch and 60 s snippet
+python scripts/compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]    part A: measured phase and group velocities
+                                                                        of every model against its theory
+python scripts/compare.py model OUT B_DIR [z1,z2,..]                    part B: true and recovered Vs perturbation in depth
+                                                                        slices (OUT_slices.png) and sections
+                                                                        (OUT_sections.png)
+python scripts/compare.py pairs OUT.png C_DIR LABEL=OUTPUT [LABEL=OUTPUT ...]
                                                                 part C: every accepted phase velocity against the
                                                                 true path average of its pair, and which pairs are
                                                                 accepted, for up to three lant runs
@@ -19,7 +19,7 @@ import sys
 import modes as M
 import numpy as np
 
-sys.path.insert(0, os.path.join(M.HERE, "..", ".."))
+sys.path.insert(0, os.path.join(M.HERE, "..", "..", ".."))
 
 
 PHASE, GROUP = "#1f4e9c", "#c8102e"  # one colour per quantity in every figure of the example

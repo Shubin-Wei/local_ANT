@@ -90,7 +90,7 @@ def main():
     ap.add_argument("--seed", type=int, default=3)
     ap.add_argument("--model", choices=("structures", "spikes"), default="structures")
     a = ap.parse_args()
-    sys.path.insert(0, os.path.join(M.HERE, "..", ".."))
+    sys.path.insert(0, os.path.join(M.HERE, "..", "..", ".."))
     from lant import config as C
     from lant.inversion import dsurf_input, dsurf_main
     from lant.inversion import project as P

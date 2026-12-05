@@ -89,14 +89,15 @@ OUT/5_checker_*/   recovery.csv
 
 *B 部分结果：真实三维构造（上排）与 `lant inv` 反演恢复结果（下排），黑虚线为真实异常轮廓。*
 
-完整图文详解（含模拟原始波形、互相关同相轴、F-J 参考拾取、剖面对比、尖峰/棋盘检验与 1-D/3-D 参考对比）：[合成数据示例详解](examples/synthetic/README.zh.md)。
+分步交互式 Notebook 详解（含实验设置、模拟原始波形、互相关、F-J 拾取、三维剖面、尖峰/棋盘检验与 1-D/3-D 参考对比）：[合成数据示例目录](examples/synthetic/README.zh.md)
+（[01 波形与频散](examples/synthetic/01_waveforms_and_dispersion.zh.ipynb) · [02 三维反演与分辨率](examples/synthetic/02_3d_inversion_and_resolution.zh.ipynb) · [03 1-D 与 3-D 参考对比](examples/synthetic/03_1d_vs_3d_reference.zh.ipynb)）。
 
 ## 文档
 
 - [教程](docs/tutorial.zh.md)：每一步怎样运行、检查什么
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
 - [参数](docs/parameters.zh.md)：每个设置、默认值及依据
-- [合成数据示例详解](examples/synthetic/README.zh.md)：实验设置、原始波形、互相关与三维反演验证
+- [合成数据示例（Notebook）](examples/synthetic/README.zh.md)：分步展示实验设置、原始波形、互相关与三维反演验证
 - [版本记录](docs/history.zh.md)
 
 ## 引用

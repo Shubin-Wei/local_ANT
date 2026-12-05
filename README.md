@@ -89,14 +89,15 @@ Synthetic datasets generated from **known velocity models and noise sources** ar
 
 *Part B: true 3-D structures (top) vs `lant inv` recovery (bottom); dashed lines mark the true anomalies.*
 
-Full illustrated walkthrough (including simulated raw waveforms, cross-correlations, F-J picking, vertical sections, spike/checkerboard tests, and 1-D vs 3-D reference comparison): [Synthetic example walkthrough](examples/synthetic/README.md).
+Step-by-step illustrated notebooks (setup, simulated raw waveforms, cross-correlations, F-J picking, vertical sections, spike/checkerboard tests, and 1-D vs 3-D reference comparison): [Synthetic example index](examples/synthetic/README.md)
+([01 Waveforms & dispersion](examples/synthetic/01_waveforms_and_dispersion.ipynb) · [02 3-D inversion & resolution](examples/synthetic/02_3d_inversion_and_resolution.ipynb) · [03 1-D vs 3-D reference](examples/synthetic/03_1d_vs_3d_reference.ipynb)).
 
 ## Documentation
 
 - [Tutorial](docs/tutorial.md): how to run each step and what to check
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
-- [Synthetic example](examples/synthetic/README.md): setup, raw waveforms, cross-correlations and 3-D recovery
+- [Synthetic example (Notebooks)](examples/synthetic/README.md): step-by-step setup, raw waveforms, cross-correlations and 3-D recovery
 - [History](docs/history.md)
 
 ## Citation
