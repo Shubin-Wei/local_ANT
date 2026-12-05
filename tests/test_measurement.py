@@ -409,3 +409,43 @@ def test_substacks_of_pairs_missing_on_some_days(tmp_path):
     assert ccf.shape == (4, 3, 3) and cnt.shape == (4, 3)
     assert ccf[:, :, 0].tolist() == [[20, 0, 0], [21, 0, 0], [20, 30, 0], [21, 31, 0]]
     assert cnt.tolist() == [[3, 0, 0], [3, 0, 0], [3, 4, 0], [3, 4, 0]]
+
+
+def test_fj_cache_reuse_and_invalidation(tmp_path):
+    import os
+
+    import h5py
+
+    from lant import config, disp_run
+
+    stack = str(tmp_path / "stack.h5")
+    with h5py.File(stack, "w") as h:
+        h["x"] = np.zeros(2)
+    st = os.stat(stack)
+    freqs = np.array([1.0, 2.0, 4.0])
+    c_scan = np.array([1.0, 2.0, 3.0])
+    img = np.arange(9.0).reshape(3, 3)
+    fj_path = str(tmp_path / "fj.h5")
+    with h5py.File(fj_path, "w") as h:
+        h["freqs"], h["c"], h["image"] = freqs, c_scan, img
+        h.attrs["stack_size"] = st.st_size
+        h.attrs["stack_mtime"] = st.st_mtime_ns
+        h.attrs["fj_max_distance_km"] = -1.0
+
+    got = disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None)
+    assert got is not None and np.allclose(got, img)
+    assert disp_run._reusable_fj(fj_path, stack, np.array([1.0, 2.0, 5.0]), c_scan, None) is None
+    assert disp_run._reusable_fj(fj_path, stack, freqs, np.array([1.0, 2.0]), None) is None
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, 5.0) is None
+
+    cfg = config.defaults()
+    cfg["data"]["velocity_range_kms"] = [1.0, 3.0]
+    cfg["disp"]["reference"] = "file"
+    curve = str(tmp_path / "ref.txt")
+    np.savetxt(curve, np.c_[[0.5, 5.0], [2.5, 1.5]])
+    cfg["disp"]["reference_file"] = curve
+    c_grid = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
+    fake_img = np.ones((len(freqs), len(c_grid)))
+    msgs = []
+    out = reference.build(cfg, None, None, 50.0, freqs, log=msgs.append, fj_image=fake_img)
+    assert out["fj_image"] is fake_img and any("reused from fj.h5" in m for m in msgs)

@@ -58,6 +58,27 @@ def measurement_band(cfg, step):
     return f
 
 
+def _reusable_fj(path, stack_path, freqs, c_scan, max_dist):
+    if not os.path.exists(path):
+        return None
+    st = os.stat(stack_path)
+    want_dist = -1.0 if max_dist is None else float(max_dist)
+    try:
+        with h5py.File(path, "r") as h:
+            same = (
+                h.attrs.get("stack_size") == st.st_size
+                and h.attrs.get("stack_mtime") == st.st_mtime_ns
+                and float(h.attrs.get("fj_max_distance_km", -2.0)) == want_dist
+                and h["freqs"].shape == freqs.shape
+                and np.allclose(h["freqs"][:], freqs, rtol=0, atol=1e-9)
+                and h["c"].shape == c_scan.shape
+                and np.allclose(h["c"][:], c_scan, rtol=0, atol=1e-9)
+            )
+            return h["image"][:] if same else None
+    except (OSError, KeyError):
+        return None
+
+
 def settings(cfg):
     d = cfg["disp"]
     return dict(
@@ -98,11 +119,20 @@ def run(cfg):
         if cfg["disp"]["reference"] != "fj":  # kept with the results: lant inv rewrites its vs_model.csv
             src = cfg["disp"]["reference_file"]
             shutil.copyfile(src, step.path("reference_input_" + os.path.basename(src)))
-        ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores)
+        fj_path = step.path("fj.h5")
+        c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
+        cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"])
+        ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores, fj_image=cached_fj)
         del ccf
         reference.write_csv(step.path("reference.csv"), ref)
-        with h5py.File(step.path("fj.h5"), "w") as h:
+        st = os.stat(stack)
+        md = cfg["disp"]["fj_max_distance_km"]
+        with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
+            h.attrs["stack_size"] = st.st_size
+            h.attrs["stack_mtime"] = st.st_mtime_ns
+            h.attrs["fj_max_distance_km"] = -1.0 if md is None else float(md)
+        os.replace(fj_path + ".tmp", fj_path)
         defined = np.isfinite(ref["c"])
         step.say(
             "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
@@ -117,12 +147,18 @@ def run(cfg):
                 "disp.fj_band_hz to the clear ridge, or run lant inv on that band and give its 4_inv/start_model.csv "
                 "as the reference (disp.reference: model)." % band
             )
-        step.say(
-            "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
-            "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
-            "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
-            "and run `lant disp` again."
-        )
+        if cfg["disp"]["reference"] == "fj":
+            step.say(
+                "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
+                "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
+                "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
+                "and run `lant disp` again."
+            )
+        else:
+            step.say(
+                "CHECK figures/fj_reference.png: the reference (%s) and the median of the accepted pairs should "
+                "follow the fundamental-mode ridge." % ref["source"]
+            )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
         m = D.measure_all(
