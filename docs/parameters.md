@@ -37,8 +37,8 @@ Every setting of the configuration file, its default and its basis. The template
 |---|---|---|
 | `fmin_hz` | init | lower band edge. Suggested: the longest pair r_max is 2 wavelengths at the fastest velocity, f = 2 v_fast / r_max (two-station far field, Bensen et al. 2007; Luo et al. 2015), lowered by the half-gain width of the Gaussian filter, × (1 − √(ln 2/α)), rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (the round numbers of the inversion frequencies) |
 | `fmax_hz` | init | upper band edge; at most 0.4 × `clean.fs_hz` (Nyquist theorem; the anti-alias low-pass is at 0.8 × Nyquist). Suggested: 0.4 × the suggested `clean.fs_hz`. Where the measurements end is set by the data: see the signal-to-noise ratio and the rejections in the figures of `lant disp`, and lower this (with `clean.fs_hz`) to the band that holds data |
-| `maxlag_s` | init | lag window. Suggested: r_max / (0.6 v_slow) + 4 / fmin. 0.6: convention, group velocities in dispersive layers lie well below the phase velocity; 4 periods give the noise window after the arrival |
-| `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin) |
+| `maxlag_s` | init | lag window. Suggested: r_max / (0.6 v_slow) + 4 / fmin, rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k. 0.6: convention, group velocities in dispersive layers lie well below the phase velocity; 4 periods give the noise window after the arrival |
+| `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the std of its station-day is not used (NoisePy, Jiang & Denolle 2020); 0: off |
 | `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/days` for each length: shorter keeps short overlaps, longer saves disk and time |
@@ -48,7 +48,7 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fmin_hz`, `fmax_hz` | `null` | measurement band; `null`: the correlation band narrowed so the edge filters keep half gain inside it, f_c (1 ∓ √(ln 2/α)). Measured at the frequencies of the 1-2-5 grid inside the band: steps of a tenth of the lower end of each segment 1–2, 2–5, 5–10 × 10^k Hz (1.0, 1.1, … 1.9, 2.0, 2.2, … 4.8, 5.0, 5.5, … 9.5, 10 Hz), neighbours 4–10 % apart: about the constant relative spacing of the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers; the inversion uses every fifth (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz) |
+| `fmin_hz`, `fmax_hz` | `null` | measurement band; `null`: the correlation band narrowed so the edge filters keep half gain inside it, f_c (1 ∓ √(ln 2/α)), taken at the first and last frequencies of the 1-2-5 grid inside that range. Measured at the frequencies of the 1-2-5 grid inside the band: steps of a tenth of the lower end of each segment 1–2, 2–5, 5–10 × 10^k Hz (1.0, 1.1, … 1.9, 2.0, 2.2, … 4.8, 5.0, 5.5, … 9.5, 10 Hz), neighbours 4–10 % apart: about the constant relative spacing of the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers; the inversion uses every fifth (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz) |
 | `reference` | `fj` | `fj` (F-J spectrum of the array), `model` (1-D Vs model), `file` (a curve) — methods §4 |
 | `reference_file` | `null` | `model`: `depth_km Vs_km/s` (1-D), or lant inv's `vs_model.csv` (3-D: each pair gets the model's phase velocity averaged along its path, Levshin & Ritzwoller 2001); `file`: `frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
@@ -75,7 +75,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `weight` | 0.5 | smoothing weight (rms travel-time misfit in s per rms roughness in km/s; data and model terms are means, so the value does not depend on the number of data or nodes; not the weight of a DSurfTomo.in). Convention; in synthetic inversions with Gaussian noise 0.35–0.5 recovered the model best; larger is smoother |
 | `damping` | 0.1 | damping towards the starting model (a mean over the parameters, like `weight`); keeps nodes without rays near the starting model. Convention |
 | `outlier_mad` | 3 | rejection beyond k × 1.4826 MAD of the residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
-| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest and 1.4 × fastest Vs of the starting model (convention) |
+| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention) |
 
 ## checker
 
@@ -88,7 +88,8 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning |
 |---|---|---|
-| `plots.relief` | `auto` | relief under the maps: `auto` GMT's `@earth_relief_03s` (needs internet; maps without relief when not available), a grid file, or `null` |
+| `plots.relief` | `auto` | relief under the maps: `auto` uses the `LANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief_03s` (needs internet; maps without relief when not available), a grid file, or `null` |
+| `plots.sections` | `true` | areal array: draw the two automatic principal-axis sections (`sections.png`) and their lines on `slices.png` (`false` skips them; line arrays always draw the section along the line) |
 | `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
 | `plots.slice_depths_km` | `null` | depths of the map slices (`null`: up to 8 depth nodes) |
 | `plots.dpi` | 300 | resolution of the PNG figures |

@@ -45,6 +45,7 @@
 - `inv.band_hz`：只反演这个频段的测量值（例如去掉台对很少的频率）。
 - `lant disp` 保留一份 `disp.reference_file` 的副本（`3_disp/reference_input_<名字>`），三维参考可以直接指向 `4_inv/vs_model.csv`，反复迭代不必复制。
 - 修正：手工拼成、台站不按字母顺序的清洗日文件，`lant cc` 会无提示地丢掉顺序反了的台对；现在读入时排序。曲线有两段等长、都没有 SNR 时 `lant disp` 报 “Mean of empty slice”。每步每次运行在 `log.txt` 里以分隔线开始，并写日期。
+- 实用性与输出精简：`record_index.csv` 统一存绝对路径（修复 `lant init` 后跑 `lant clean` 缓存 0 命中的问题）并缓存非地震文件；时间窗外记录与跳过文件改为一行汇总；`lant disp` 在数据与参数未变时复用 `3_disp/fj.h5`；推导的 `cc.maxlag_s`、`cc.segment_s`、`disp.fmin_hz` / `fmax_hz`、`inv.vs_min_kms` / `vs_max_kms`、色标端点与 `paths.png` 周期取整齐数；新增 `plots.sections` 开关控制面阵是否画自动剖面；`plots.relief: auto` 支持环境变量 `LANT_RELIEF`；命令行支持 `--cores`；`dsurftomo/` 不再输出各轮 `iterNNN` 模型副本。
 
 ## 3.0.0（2026-11-27）
 

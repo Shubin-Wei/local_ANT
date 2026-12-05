@@ -45,6 +45,7 @@ Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their d
 - `inv.band_hz`: only the measurements in this band are inverted (e.g. frequencies with few pairs left out).
 - `lant disp` keeps a copy of `disp.reference_file` (`3_disp/reference_input_<name>`), so the 3-D reference can point at `4_inv/vs_model.csv` itself and the passes need no copying.
 - Fixes: a cleaned day whose stations are not in alphabetical order (assembled by hand) lost the pairs in reverse order in `lant cc` without a message; the stations are now sorted when read. `lant disp` gave "Mean of empty slice" when two equally long runs of a curve had no SNR. Each run of a step starts its `log.txt` part below a dividing line, with the date.
+- Usability and clean outputs: `record_index.csv` stores absolute paths (fixes 0 % cache hit between `lant init` and `lant clean`) and caches unreadable non-seismic files; outside-time-window and skipped-file notices summarize into one line; `lant disp` reuses `3_disp/fj.h5` when unchanged; derived `cc.maxlag_s`, `cc.segment_s`, `disp.fmin_hz` / `fmax_hz`, `inv.vs_min_kms` / `vs_max_kms`, colourbar bounds and `paths.png` periods use clean round numbers; `plots.sections` turns off automatic principal-axis sections for areal arrays; `plots.relief: auto` honours `LANT_RELIEF`; CLI accepts `--cores`; `dsurftomo/` no longer writes per-iteration `iterNNN` model copies.
 
 ## 3.0.0 (2026-11-27)
 
