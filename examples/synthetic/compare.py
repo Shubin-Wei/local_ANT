@@ -1,6 +1,8 @@
 """Figures comparing lant's results with the true models (README of the synthetic example).
 
-python compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]   part A: measured phase and group velocities
+python compare.py setup OUT.png [START_MODEL_CSV]              station layout, noise sources and true 1-D models
+python compare.py waveforms OUT.png RAW_DIR                     simulated raw records: gap, glitch and 60 s snippet
+python compare.py dispersion OUT.png A_CONFIG [A_CONFIG ...]    part A: measured phase and group velocities
                                                                 of every model against its theory
 python compare.py model OUT B_DIR [z1,z2,..]                    part B: true and recovered Vs perturbation in depth
                                                                 slices (OUT_slices.png) and sections
@@ -446,8 +448,172 @@ def pairs(out, cdir, runs):
     style.save(fig, os.path.splitext(out)[0])
 
 
+def setup(out, start_model_csv=None):
+    """Array geometry, noise-source disk, and true 1-D Vs models (layered, lvl) with optional lant 1-D inversion."""
+    import make_waveforms as MW
+
+    from lant.plotting import style
+    from lant.plotting.style import plt
+
+    style.apply()
+    xy, names = MW.stations(seed=1)
+    r0 = float(np.hypot(*xy.T).max())
+
+    def draw_sources(seed_base, n_win):
+        pts = []
+        for i in range(n_win):
+            rng = np.random.default_rng((seed_base, i + 10))
+            src = np.empty((0, 2))
+            while len(src) < MW.SOURCES:
+                rad = np.sqrt(rng.uniform(0, (3.0 * r0) ** 2, MW.SOURCES))
+                az = rng.uniform(0, 2 * np.pi, MW.SOURCES)
+                p = np.c_[rad * np.cos(az), rad * np.sin(az)]
+                near = np.hypot(p[:, None, 0] - xy[None, :, 0], p[:, None, 1] - xy[None, :, 1]).min(axis=1) < MW.DMIN
+                src = np.r_[src, p[~near]]
+            pts.append(src[: MW.SOURCES])
+        return np.vstack(pts)
+
+    bg_src = draw_sources(7, 5)
+    one_src = draw_sources(17, 1)
+
+    fig, (ax, bx) = plt.subplots(
+        1, 2, figsize=(11.4, 5.0), gridspec_kw=dict(width_ratios=[1.12, 1.0], wspace=0.24)
+    )
+    th = np.linspace(0, 2 * np.pi, 361)
+    ax.plot(3.0 * r0 * np.cos(th), 3.0 * r0 * np.sin(th), "--", color="0.5", lw=1.0, label="Source disk (3R)")
+    ax.scatter(bg_src[:, 0], bg_src[:, 1], s=10, color="0.72", lw=0, zorder=1, label="Sources (5 windows)")
+    ax.scatter(one_src[:, 0], one_src[:, 1], s=18, color="#e67e22", lw=0, zorder=2, label="60 sources (one 100 s window)")
+
+    gapped = {"S008", "S043"}
+    dead = {"S091"}
+    m_ok = np.array([n not in gapped and n not in dead for n in names])
+    m_gap = np.array([n in gapped for n in names])
+    m_dead = np.array([n in dead for n in names])
+    ax.scatter(xy[m_ok, 0], xy[m_ok, 1], marker="^", s=30, fc=PHASE, ec="white", lw=0.4, zorder=4, label="Stations (97)")
+    ax.scatter(xy[m_gap, 0], xy[m_gap, 1], marker="^", s=42, fc="white", ec=GROUP, lw=1.2, zorder=5, label="Gapped (2)")
+    ax.scatter(xy[m_dead, 0], xy[m_dead, 1], marker="x", s=48, color="k", lw=1.4, zorder=5, label="No data (1)")
+    ax.set_aspect("equal")
+    lim = 3.25 * r0
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
+    ax.set_xlabel("East (km)")
+    ax.set_ylabel("North (km)")
+    ax.set_title("(a) Array and noise-source geometry", loc="left", fontsize=14)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.15),
+        ncol=3,
+        fontsize=10.5,
+        frameon=False,
+        handletextpad=0.4,
+        columnspacing=1.0,
+    )
+
+    models = M.read_models()
+
+    def step_profile(layers, zmax=1.7):
+        zp, vp = [0.0], [layers[0, 2]]
+        z = 0.0
+        for i in range(len(layers) - 1):
+            z += layers[i, 0]
+            zp += [z, z]
+            vp += [layers[i, 2], layers[i + 1, 2]]
+        zp.append(zmax)
+        vp.append(layers[-1, 2])
+        return np.array(zp), np.array(vp)
+
+    bx.axhspan(0.30, 0.50, color=GROUP, alpha=0.10, zorder=0)
+    bx.text(0.88, 0.40, "Low-velocity layer\n(1.70 km/s)", color=GROUP, fontsize=10.5, va="center")
+    for name, col, ls in (("layered", PHASE, "-"), ("lvl", GROUP, "--")):
+        zp, vp = step_profile(models[name])
+        bx.plot(vp, zp, ls, color=col, lw=2.0, label="True: %s" % name)
+    if start_model_csv and os.path.exists(start_model_csv):
+        sm = np.loadtxt(start_model_csv, delimiter=",", skiprows=1)
+        bx.plot(sm[:, 1], sm[:, 0], "k.:", lw=1.4, ms=4.5, label="lant 1-D inversion (layered)")
+    bx.set_ylim(1.7, 0.0)
+    bx.set_xlim(0.7, 3.6)
+    bx.set_xlabel("Vs (km/s)")
+    bx.set_ylabel("Depth (km)")
+    bx.set_title("(b) True 1-D Vs models", loc="left", fontsize=14)
+    bx.legend(loc="lower left", fontsize=11, frameon=True, framealpha=0.88, edgecolor="none")
+    fig.subplots_adjust(bottom=0.22, top=0.91)
+    style.save(fig, os.path.splitext(out)[0])
+
+
+def waveforms(out, raw_dir):
+    """Simulated raw records: 24 h trace with gap (S008), 50xRMS glitch (S007), and 60 s snippet (S001-S005)."""
+    import obspy
+
+    from lant.plotting import style
+    from lant.plotting.style import plt
+
+    style.apply()
+    fig, (ax, bx, cx) = plt.subplots(3, 1, figsize=(9.2, 8.8), gridspec_kw=dict(hspace=0.60))
+
+    # (a) 24 h record with gap (S008)
+    st8 = obspy.read(os.path.join(raw_dir, "S008.mseed"))
+    t0 = obspy.UTCDateTime("2024-01-01T00:00:00")
+    rms8 = float(np.sqrt(np.mean(np.concatenate([tr.data[::50].astype(float) for tr in st8]) ** 2)))
+    for tr in st8:
+        step = max(1, int(tr.stats.sampling_rate))  # 1 s stride for crisp 24 h overview
+        d = tr.data[::step].astype(float) / rms8
+        t_hr = (tr.stats.starttime - t0 + np.arange(d.size) * step / tr.stats.sampling_rate) / 3600.0
+        ax.plot(t_hr, d, color="0.25", lw=0.45)
+    ax.axvspan(3.0, 5.5, color=GROUP, alpha=0.14)
+    ax.text(4.25, 4.9, "2.5 h gap\n(NaN)", color=GROUP, fontsize=10, ha="center", va="top")
+    ax.set_xlim(0, 24)
+    ax.set_xticks(range(0, 25, 3))
+    ax.set_ylim(-5.5, 5.8)
+    ax.set_xlabel("Time (UTC hour)")
+    ax.set_ylabel("Amp. / RMS")
+    ax.set_title("(a) 24-hour raw record with a data gap (S008)", loc="left", fontsize=13.5)
+
+    # (b) 10-min window around a 50xRMS glitch (S007)
+    tr7 = obspy.read(os.path.join(raw_dir, "S007.mseed"))[0]
+    d7 = tr7.data.astype(float)
+    rms7 = float(np.sqrt(np.mean(d7[::50] ** 2)))
+    peak_i = int(np.argmax(np.abs(d7)))
+    fs7 = float(tr7.stats.sampling_rate)
+    hw = int(300 * fs7)
+    i0, i1 = max(0, peak_i - hw), min(d7.size, peak_i + hw)
+    t_rel = (np.arange(i0, i1) - peak_i) / fs7
+    bx.plot(t_rel, d7[i0:i1] / rms7, color="0.2", lw=0.55)
+    bx.axhline(10, color=GROUP, ls="--", lw=1.1, label="lant cc threshold (±10×RMS)")
+    bx.axhline(-10, color=GROUP, ls="--", lw=1.1)
+    bx.text(14, 0.72 * np.max(np.abs(d7[i0:i1]) / rms7), "2 s glitch (> 50×RMS)", color=GROUP, fontsize=10.5)
+    bx.set_xlim(-300, 300)
+    bx.set_xlabel("Time relative to glitch (s)")
+    bx.set_ylabel("Amp. / RMS")
+    bx.set_title("(b) Amplitude glitch rejected by lant cc (S007, 10-minute window)", loc="left", fontsize=13.5)
+    bx.legend(loc="upper left", fontsize=10.5, frameon=True, framealpha=0.88, edgecolor="none")
+
+    # (c) 15-second raw waveform snippet across 5 stations
+    for idx, sta in enumerate(("S001", "S002", "S003", "S004", "S005")):
+        tr = obspy.read(os.path.join(raw_dir, "%s.mseed" % sta))[0]
+        fs = float(tr.stats.sampling_rate)
+        j0, j1 = int(1000 * fs), int(1015 * fs)
+        seg = tr.data[j0:j1].astype(float)
+        seg = seg / (3.4 * float(np.sqrt(np.mean(seg**2))))
+        t_s = np.arange(seg.size) / fs
+        cx.plot(t_s, seg + idx, color=PHASE, lw=0.75)
+    cx.set_xlim(0, 15)
+    cx.set_ylim(-0.8, 4.8)
+    cx.set_yticks(range(5))
+    cx.set_yticklabels(["S001", "S002", "S003", "S004", "S005"])
+    cx.set_xlabel("Time (s)")
+    cx.set_ylabel("Station")
+    cx.set_title("(c) 15-second continuous noise waveforms (S001–S005)", loc="left", fontsize=13.5)
+
+    fig.subplots_adjust(top=0.94, bottom=0.07)
+    style.save(fig, os.path.splitext(out)[0])
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "dispersion":
+    if sys.argv[1] == "setup":
+        setup(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    elif sys.argv[1] == "waveforms":
+        waveforms(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "dispersion":
         dispersion(sys.argv[2], sys.argv[3:])
     elif sys.argv[1] == "pairs":
         pairs(sys.argv[2], sys.argv[3], sys.argv[4:])

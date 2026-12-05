@@ -69,17 +69,34 @@ Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked
 
 ## Synthetic example
 
-[examples/synthetic](examples/synthetic/README.md): noise records over known 1-D models and travel times through a known 3-D model, run through lant and compared with the truth. Measured phase velocities are within 1.6 % of the theory from 1 to 14 Hz; a basin, a dipping fault zone and a buried body are recovered where they are.
+Synthetic datasets generated from **known velocity models and noise sources** are run through `lant` and compared directly against the ground truth:
+
+| Part | What it validates | Key result |
+|---|---|---|
+| **A. Waveforms & dispersion** | 100 stations, 24 h continuous noise (higher modes, 0.5×RMS local noise, 50×RMS glitches & gaps) via `clean → cc → disp` | Phase velocities within **1.6 %** of theory across 1–14 Hz |
+| **B. 3-D inversion** | Travel times through a 3-D basin, dipping fault zone & buried body via `lant inv` | All three structures recovered in place |
+| **C. Strong heterogeneity** | Cross-correlations through the 3-D structure: 1-D vs 3-D reference | Cycle-skipped pairs drop from **14.9 %** to **0.2 %** |
+
+![Experimental setup: array, noise sources, and true 1-D models](examples/synthetic/figures/setup.png)
+
+*Experimental setup: 100 stations inside a 3R noise-source disk (left) and the two true 1-D Vs models (right).*
 
 ![Measured and theoretical dispersion](examples/synthetic/figures/dispersion.png)
 
+*Part A: measured phase (blue) and group (red) velocity medians compared with theoretical fundamental modes.*
+
 ![True and recovered model](examples/synthetic/figures/structures_slices.png)
+
+*Part B: true 3-D structures (top) vs `lant inv` recovery (bottom); dashed lines mark the true anomalies.*
+
+Full illustrated walkthrough (including simulated raw waveforms, cross-correlations, F-J picking, vertical sections, spike/checkerboard tests, and 1-D vs 3-D reference comparison): [Synthetic example walkthrough](examples/synthetic/README.md).
 
 ## Documentation
 
 - [Tutorial](docs/tutorial.md): how to run each step and what to check
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
+- [Synthetic example](examples/synthetic/README.md): setup, raw waveforms, cross-correlations and 3-D recovery
 - [History](docs/history.md)
 
 ## Citation

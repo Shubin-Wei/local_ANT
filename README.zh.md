@@ -69,17 +69,34 @@ OUT/5_checker_*/   recovery.csv
 
 ## 合成数据示例
 
-[examples/synthetic](examples/synthetic/README.zh.md)：在已知一维模型上合成噪声记录、在已知三维模型中计算走时，经 lant 处理后与真实模型对比。1–14 Hz 实测相速度与理论值相差在 1.6 % 以内；盆地、倾斜断裂带和隐伏体都恢复在原来的位置。
+用**已知地下模型和噪声源**合成测试数据，经 `lant` 完整处理后再与真值直接对比，验证测量精度与反演分辨率：
+
+| 部分 | 验证内容 | 关键结果 |
+|---|---|---|
+| **A. 波形与频散测量** | 100 台站、24 h 连续噪声（含高阶面波、0.5×RMS 本地噪声、50×RMS 突跳与缺数）经 `clean → cc → disp` | 1–14 Hz 实测相速度与理论相差在 **1.6 %** 以内 |
+| **B. 三维反演** | 含沉积盆地、倾斜断裂带和隐伏体的三维模型走时经 `lant inv` | 盆地、断裂带与隐伏体均恢复在原位 |
+| **C. 横向强变化** | 穿过三维构造的互相关对比 1-D 与 3-D 参考曲线 | 跳周台对从 **14.9 %** 降至 **0.2 %** |
+
+![实验设置：台阵、噪声源与真实一维模型](examples/synthetic/figures/setup.png)
+
+*实验设置：100 个台站与 3 倍台阵半径内的随机点源分布（左），以及两个真实 1-D Vs 模型（右）。*
 
 ![实测与理论频散](examples/synthetic/figures/dispersion.png)
 
+*A 部分结果：实测相速度（蓝）、群速度（红）中位数与理论基阶曲线对比。*
+
 ![真实与恢复的模型](examples/synthetic/figures/structures_slices.png)
+
+*B 部分结果：真实三维构造（上排）与 `lant inv` 反演恢复结果（下排），黑虚线为真实异常轮廓。*
+
+完整图文详解（含模拟原始波形、互相关同相轴、F-J 参考拾取、剖面对比、尖峰/棋盘检验与 1-D/3-D 参考对比）：[合成数据示例详解](examples/synthetic/README.zh.md)。
 
 ## 文档
 
 - [教程](docs/tutorial.zh.md)：每一步怎样运行、检查什么
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
 - [参数](docs/parameters.zh.md)：每个设置、默认值及依据
+- [合成数据示例详解](examples/synthetic/README.zh.md)：实验设置、原始波形、互相关与三维反演验证
 - [版本记录](docs/history.zh.md)
 
 ## 引用
