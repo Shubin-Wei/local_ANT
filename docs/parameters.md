@@ -57,7 +57,8 @@ Every setting of the configuration file, its default and its basis. The template
 | `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked instead of the largest value (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
 | `group_window` | 0.3 | group arrival searched within ±30 % of the reference group velocity: a window that follows the reference with period, as EGFAnalysisTimeFreq takes it from a reference curve (refWinDisp.txt); the width 30 % is a convention |
 | `snr_min` | 5 | lowest SNR of the arrival (the default of EGFAnalysisTimeFreq, Yao et al. 2006; literature 5–15) |
-| `min_wavelengths` | 2 | shortest path in wavelengths (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
+| `min_wavelengths` | 2 | shortest path in wavelengths for phase velocity c (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
+| `group_min_wavelengths` | 3 | shortest path in wavelengths for group velocity U (Bensen et al. 2007 sect. 5) |
 | `max_wavelengths` | 12 | longest path in wavelengths (Xu et al. 2021 sect. 5.2: high-frequency scattering and 2π ambiguity limit reliable curves at ~10–20 λ); `null`: no limit |
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c (convention; `null`: not used) |
 | `reference_error` | 0.15 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |

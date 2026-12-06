@@ -226,6 +226,12 @@ def constants(step):
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
         ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
         ("grid margin (cells)", P.MARGIN_CELLS, "nodes beyond the stations on each side (project.MARGIN_CELLS)"),
+        (
+            "horizontal smoothing reference scale",
+            "0.25 x 0.92 median(Vs0) x exp(mean(ln T))",
+            "physical length scale l_ref so (l_ref / dx)^2 in the horizontal Laplacian keeps inv.weight "
+            "independent of inv.grid_km and isotropic in km",
+        ),
     ):
         step.constant(key, value, basis)
 

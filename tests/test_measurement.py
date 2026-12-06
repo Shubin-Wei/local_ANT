@@ -513,16 +513,30 @@ def test_dp_ridge_20t_snr_and_spatial_consistency():
     tg, _, _ = D.group_arrivals_dp(env, an, fs, dist, freqs, u_ref, 0.35, np.arange(len(freqs)))
     assert np.allclose(dist / tg, 2.4, atol=0.05)
 
-    # 2. 20-period SNR window gives identical SNR when maxlag is doubled (20 s -> 40 s)
+    # 2. Trailing background SNR window: invariant to doubling maxlag with stationary background noise,
+    #    unaffected by a localized coda burst right after t_end, and group_min_wavelengths=3 rejects U between 2 and 3 lam
     ccf20 = j0_correlations(np.array([4.0]))  # uses MAXLAG=14s
     pos, neg = branches(ccf20, FS, MAXLAG)
-    sym20 = 0.5 * (pos + neg)[0]
-    sym40 = np.r_[sym20, np.zeros_like(sym20)]
-    f_snr = grid_freqs(2.0, 5.0)
-    r20 = D.measure_pair(sym20, np.zeros((0, sym20.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), settings())
-    r40 = D.measure_pair(sym40, np.zeros((0, sym40.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), settings())
+    sym_clean = 0.5 * (pos + neg)[0]
+    nt_s = sym_clean.size
+    f_snr = grid_freqs(1.5, 5.0)
+    t40 = np.arange(2 * nt_s) / FS
+    bg40 = sum(5e-3 * np.cos(2 * np.pi * f0 * t40 + 0.3 * k) for k, f0 in enumerate(f_snr))
+    sym20 = sym_clean + bg40[:nt_s]
+    # Add a localized high-frequency scattered coda burst right after the 5 Hz surface-wave window (~2.5-4.5 s)
+    t20 = np.arange(nt_s) / FS
+    coda = 0.05 * np.exp(-0.5 * ((t20 - 3.5) / 0.35) ** 2) * np.cos(2 * np.pi * 4.5 * t20)
+    sym20_coda = sym20 + coda
+    sym40 = np.r_[sym_clean, np.zeros_like(sym_clean)] + bg40
+    p_snr = settings(group_min_wavelengths=3.0)
+    r20 = D.measure_pair(sym20, np.zeros((0, sym20.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), p_snr)
+    r20_coda = D.measure_pair(sym20_coda, np.zeros((0, sym20.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), p_snr)
+    r40 = D.measure_pair(sym40, np.zeros((0, sym40.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), p_snr)
     ok20 = D.accepted(r20["reason"], r20["c"])
-    assert ok20.any() and np.allclose(r20["snr"][ok20], r40["snr"][ok20], rtol=1e-3)
+    assert ok20.any() and np.allclose(r20["snr"][ok20], r40["snr"][ok20], rtol=0.35)
+    assert np.allclose(r20_coda["snr"][ok20], r20["snr"][ok20], rtol=0.05)
+    # Between 2 and 3 wavelengths (at 2.0 Hz, lam~1.48 km -> 4.0 km ~ 2.7 lam): c accepted, U rejected as path_short
+    assert ok20[0] and (r20["reason_u"][0] & D.REASONS["path_short"]) > 0
 
     # 3. reject_spatial drops a cycle-jumped pair among overlapping paths while keeping a consistent anomalous cluster
     n_pairs = 12

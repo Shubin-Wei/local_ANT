@@ -176,6 +176,8 @@ def check_disp(cfg):
         raise ConfigError("disp.group_window must be in (0, 1)")
     if d["fj_max_distance_km"] is not None and float(d["fj_max_distance_km"]) <= 0:
         raise ConfigError("disp.fj_max_distance_km must be positive (or null: all pairs)")
+    if float(d["min_wavelengths"]) <= 0 or float(d["group_min_wavelengths"]) <= 0:
+        raise ConfigError("disp.min_wavelengths and disp.group_min_wavelengths must be positive")
     if d["max_wavelengths"] is not None and float(d["max_wavelengths"]) <= float(d["min_wavelengths"]):
         raise ConfigError("disp.max_wavelengths must exceed disp.min_wavelengths (or null: no limit)")
     sr = d["slope_range"]

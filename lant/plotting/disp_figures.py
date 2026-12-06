@@ -36,7 +36,7 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
         med = np.array([np.median(m["c"][ok[:, k], k]) if ok[:, k].sum() else np.nan for k in range(len(freqs))])
     fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi)
     curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi, vrange=vrange)
-    curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi)
+    curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi, vrange=vrange)
     rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
@@ -90,7 +90,7 @@ def curves(v, ok, freqs, v_ref, label, out, dpi, vrange=None):
         y = np.where(ok[q], v[q], np.nan)
         ax.plot(freqs, y, "-", color="0.6", lw=0.25, alpha=0.25, rasterized=True)
     n = ok.sum(axis=0)
-    full = n >= max(5, min(20, rows.size // 20))
+    full = n >= max(5, min(50, rows.size // 20))
     with np.errstate(all="ignore"):
         med = np.array([np.median(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
         p16 = np.array([np.percentile(v[ok[:, k], k], 16) if full[k] else np.nan for k in range(len(freqs))])

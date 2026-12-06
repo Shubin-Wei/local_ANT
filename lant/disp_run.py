@@ -79,6 +79,7 @@ def settings(cfg):
         group_window=float(d["group_window"]),
         snr_min=float(d["snr_min"]),
         min_wavelengths=float(d["min_wavelengths"]),
+        group_min_wavelengths=float(d["group_min_wavelengths"]),
         max_wavelengths=None if d["max_wavelengths"] is None else float(d["max_wavelengths"]),
         reference_error=float(d["reference_error"]),
         max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),

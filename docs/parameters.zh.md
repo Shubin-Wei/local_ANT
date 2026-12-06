@@ -57,7 +57,8 @@
 | `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索：窗随周期沿参考曲线走，与 EGFAnalysisTimeFreq 由参考曲线（refWinDisp.txt）给出窗的做法相同；30 % 这个宽度是约定 |
 | `snr_min` | 5 | 到时的最低信噪比（EGFAnalysisTimeFreq 的默认值，Yao et al. 2006；文献常用 5–15） |
-| `min_wavelengths` | 2 | 最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
+| `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
+| `group_min_wavelengths` | 3 | 群速度 U 的最短路径（波长数）（Bensen et al. 2007 第 5 节） |
 | `max_wavelengths` | 12 | 最长路径（波长数；Xu et al. 2021 第 5.2 节：高频散射与整周模糊限制可靠频散在约 10–20 λ 以内）；`null` 不限 |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限（约定；`null` 为不用） |
 | `reference_error` | 0.15 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |

@@ -6,8 +6,9 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      alpha from the pair distance as in EGFAnalysisTimeFreq (alpha_of);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
-     signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
-     after its end to the end of the lag window, at least the last 15 %);
+     signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal in the trailing background
+     window (from max(two periods after the signal window, half the lag window) to the end, at least the last 15 %;
+     Bensen et al. 2007);
      group velocity: t_g belongs to the instantaneous frequency of the filtered signal at the arrival, not to the
      centre of the filter (Levshin et al. 1972; Bensen et al. 2007); within each run of consecutive arrivals the
      group times are interpolated (in ln f) from the instantaneous frequencies back onto the measurement
@@ -287,9 +288,8 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
             out["reason"][k] |= R["no_arrival"]
             continue
         t_end = dist / ((1 - p["group_window"]) * u_ref[k]) + 2.0 / freqs[k]
-        t_n0 = min(t_end, 0.85 * t[-1])
-        t_n1 = min(t[-1], t_n0 + 20.0 / freqs[k])
-        m = (t > t_n0) & (t <= t_n1)
+        t_n0 = min(max(t_end, 0.5 * t[-1]), 0.85 * t[-1])
+        m = t > t_n0
         if not m.any():
             m = t > 0.85 * t[-1]
         noise = np.sqrt(np.mean(np.real(an[k, m]) ** 2)) + 1e-30
@@ -297,7 +297,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         if out["snr"][k] < p["snr_min"]:
             out["reason"][k] |= R["snr"]
     usable = out["reason"] == 0
-    tgu = _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable)
+    tgu = _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usable)
     for k0, k1 in runs_of(usable):
         if k1 - k0 < p["min_points"]:
             out["reason"][k0:k1] |= R["short_run"]
@@ -356,7 +356,7 @@ def empty_result(nf, reason=0):
     )
 
 
-def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
+def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usable):
     """Group velocity U and its quality control (step 3 and 7 for U), into out["u"], out["u_sigma"],
     out["reason_u"] -> the group times at freqs (from the instantaneous frequencies; NaN where not covered)."""
     R = REASONS
@@ -364,8 +364,11 @@ def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
     tgc = np.where(usable, tg, np.nan)
     tgu = group_times(freqs, np.where(usable, f_inst, np.nan), tgc)
     covered = np.isfinite(tgu)
-    reason[covered] &= R["no_reference"] | R["path_short"]  # inside a run of good arrivals: it has a group time
+    reason[covered] &= R["no_reference"] | R["path_short"] | R["path_long"]  # inside a run of good arrivals
     reason[~covered & (reason == 0)] |= R["no_arrival"]
+    g_min = float(p.get("group_min_wavelengths", p["min_wavelengths"]))
+    have_ref = np.isfinite(c_ref)
+    reason[have_ref & (dist < g_min * c_ref / freqs)] |= R["path_short"]
     with np.errstate(divide="ignore", invalid="ignore"):
         u = dist / tgu
     out["u"] = u
@@ -374,7 +377,7 @@ def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
         an = analytic_bank(np.asarray(subsets), fs, freqs, alpha_of(dist))
         uj = np.empty((len(subsets), len(freqs)))
         for g in range(len(subsets)):
-            tj, fj_ = _arrivals(an[g], fs, dist, freqs, u_ref, p["group_window"], ks)
+            tj, fj_, _ = group_arrivals_dp(np.abs(an[g]), an[g], fs, dist, freqs, u_ref, p["group_window"], ks)
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_, tj)
         g = len(subsets)

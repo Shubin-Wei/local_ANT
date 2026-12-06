@@ -52,6 +52,7 @@ disp:                         # step 3: phase and group velocities (lant disp)
   group_window: 0.3           # the group arrival is searched within +-30 % of the reference group velocity
   snr_min: 5.0                # signal-to-noise ratio of the arrival at least this (EGFAnalysisTimeFreq: 5)
   min_wavelengths: 2.0        # path at least this many wavelengths (EGFAnalysisTimeFreq: 2; Bensen et al. 2007: 3)
+  group_min_wavelengths: 3.0  # path at least this many wavelengths for group velocity U (Bensen et al. 2007)
   max_wavelengths: 12.0       # maximum path length in wavelengths (Xu et al. 2021; null: no limit)
   max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c or U (null: not used); a pair
                               #   with fewer than 3 sub-stacks has no error estimate and is then rejected
