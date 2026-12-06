@@ -183,6 +183,8 @@ def check_disp(cfg):
         raise ConfigError("disp.slope_range must be [min, max] with min < max (or null: off)")
     if d["outlier_mad"] is not None and float(d["outlier_mad"]) <= 0:
         raise ConfigError("disp.outlier_mad must be positive (or null: off)")
+    if not isinstance(d["spatial_consistency"], bool):
+        raise ConfigError("disp.spatial_consistency must be true or false")
     if int(d["min_points"]) < 2:
         raise ConfigError("disp.min_points must be >= 2")
 

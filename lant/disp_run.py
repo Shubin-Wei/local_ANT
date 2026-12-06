@@ -20,7 +20,7 @@ import numpy as np
 
 from . import config as C
 from . import dispersion as D
-from . import reference, resources
+from . import geo, reference, resources
 from .signal import grid_freqs
 from .step import Step, need
 
@@ -169,7 +169,30 @@ def run(cfg):
         m_path = os.path.join(cache, "measurements.h5")
         ok = D.accepted(m["reason"], m["c"])
         ok_u = D.accepted(m["reason_u"], m["u"])
+        if cfg["disp"]["spatial_consistency"]:
+            ok, ok_u = reject_spatial(
+                m,
+                ok,
+                ok_u,
+                freqs,
+                coords,
+                dist_all,
+                p["slip_cycles"],
+                cfg["disp"]["outlier_mad"],
+                p["min_points"],
+            )
         ok, ok_u = reject_outliers(m, ok, ok_u, cfg["disp"]["outlier_mad"], p["min_points"])
+        if ok.any():
+            cref_mat = ref.get("pair_c", ref["c"][None, :])
+            rel_ref = np.abs(m["c"][ok] / np.broadcast_to(cref_mat, m["c"].shape)[ok] - 1.0)
+            p90 = float(np.nanpercentile(rel_ref, 90))
+            step.say("90th-percentile |c / c_ref - 1| = %.1f %%" % (100.0 * p90))
+            if "pair_c" not in ref and p90 > p["reference_error"]:
+                step.say(
+                    "WARNING: 90th-percentile spread from 1-D reference (%.1f %%) exceeds disp.reference_error (%.1f %%): "
+                    "raising disp.reference_error toward %.2f avoids ambiguous cycle anchors"
+                    % (100.0 * p90, 100.0 * p["reference_error"], min(0.5, round(p90, 2)))
+                )
         with h5py.File(m_path + ".tmp", "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") else v.astype(np.float32)
@@ -211,6 +234,72 @@ def run(cfg):
         from .plotting import disp_figures
 
         disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
+
+
+def reject_spatial(m, ok, ok_u, freqs, coords, dist, slip_cycles, outlier_mad, min_points):
+    """Reject measurements inconsistent with overlapping nearby station-pair paths (Xu et al. 2021 sect. 5.1)."""
+    from scipy.spatial import cKDTree
+
+    lon_u = np.r_[coords["lon1"], coords["lon2"]]
+    lat_u = np.r_[coords["lat1"], coords["lat2"]]
+    xy_u = np.unique(np.c_[lon_u, lat_u], axis=0)
+    if len(xy_u) < 4:
+        return ok, ok_u
+    spacing_km = float(np.median(geo.nearest_neighbour_km(xy_u[:, 0], xy_u[:, 1])))
+    if spacing_km <= 0:
+        return ok, ok_u
+    kx, ky = geo.km_per_degree(float(np.mean(lat_u)))
+    x1, y1 = coords["lon1"] * kx, coords["lat1"] * ky
+    x2, y2 = coords["lon2"] * kx, coords["lat2"] * ky
+    swap = (x2 < x1) | ((x2 == x1) & (y2 < y1))
+    xa, ya = np.where(swap, x2, x1), np.where(swap, y2, y1)
+    xb, yb = np.where(swap, x1, x2), np.where(swap, y1, y2)
+    tree = cKDTree(np.c_[xa, ya, xb, yb])
+    k_mad = float(outlier_mad) if outlier_mad is not None else 3.0
+    R = D.REASONS
+
+    orig_c, orig_u = ok.copy(), ok_u.copy()
+    touched_c = np.zeros(len(dist), dtype=bool)
+    touched_u = np.zeros(len(dist), dtype=bool)
+    for q in np.where(orig_c.any(axis=1) | orig_u.any(axis=1))[0]:
+        r_end = min(0.25 * float(dist[q]), 2.0 * spacing_km)
+        if r_end <= 0:
+            continue
+        cand = tree.query_ball_point([xa[q], ya[q], xb[q], yb[q]], r_end, p=np.inf)
+        if max(abs(xa[q] - xb[q]), abs(ya[q] - yb[q])) <= 2.0 * r_end:
+            cand = sorted(set(cand) | set(tree.query_ball_point([xb[q], yb[q], xa[q], ya[q]], r_end, p=np.inf)))
+        if len(cand) < 5:
+            continue
+        idx = np.asarray(cand, dtype=int)
+        d11 = np.hypot(x1[idx] - x1[q], y1[idx] - y1[q])
+        d22 = np.hypot(x2[idx] - x2[q], y2[idx] - y2[q])
+        d12 = np.hypot(x1[idx] - x2[q], y1[idx] - y2[q])
+        d21 = np.hypot(x2[idx] - x1[q], y2[idx] - y1[q])
+        nb = idx[((d11 <= r_end) & (d22 <= r_end)) | ((d12 <= r_end) & (d21 <= r_end))]
+        if nb.size < 5:
+            continue
+        for key, rkey, orig, touched, tol_floor, is_c in (
+            ("c", "reason", orig_c, touched_c, 0.03, True),
+            ("u", "reason_u", orig_u, touched_u, 0.05, False),
+        ):
+            for k in np.where(orig[q])[0]:
+                vals = m[key][nb[orig[nb, k]], k]
+                if vals.size < 5:
+                    continue
+                med = float(np.median(vals))
+                mad = 1.4826 * float(np.median(np.abs(vals - med)))
+                val = float(m[key][q, k])
+                bad = abs(val - med) > max(k_mad * mad, tol_floor * med)
+                if is_c and not bad:
+                    bad = abs(dist[q] * (1.0 / val - 1.0 / med)) * freqs[k] > slip_cycles
+                if bad:
+                    m[rkey][q, k] |= R["spatial"]
+                    touched[q] = True
+    for key, rkey, touched in (("c", "reason", touched_c), ("u", "reason_u", touched_u)):
+        for q in np.where(touched)[0]:
+            rem = np.isfinite(m[key][q]) & (m[rkey][q] == 0)
+            D._one_run(rem, m["snr"][q], min_points, m[rkey][q])
+    return D.accepted(m["reason"], m["c"]), D.accepted(m["reason_u"], m["u"])
 
 
 def reject_outliers(m, ok, ok_u, k_mad, min_points):

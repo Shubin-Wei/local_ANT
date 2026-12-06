@@ -55,12 +55,13 @@ disp:                         # step 3: phase and group velocities (lant disp)
   max_wavelengths: 12.0       # maximum path length in wavelengths (Xu et al. 2021; null: no limit)
   max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c or U (null: not used); a pair
                               #   with fewer than 3 sub-stacks has no error estimate and is then rejected
-  reference_error: 0.1        # largest relative error of the reference assumed where the cycle count is set: the
+  reference_error: 0.15       # largest relative error of the reference assumed where the cycle count is set: the
                               #   count is taken only where the path is at most 1 / (2 x this) wavelengths long
   slip_cycles: 0.3            # the phase is followed from frequency to frequency; a jump larger than this
                               #   fraction of a cycle ends the curve
   slope_range: [-1.5, 0.3]    # [min, max] of d ln c / d ln f between adjacent frequencies (Xu et al. 2021; null: off)
   outlier_mad: 3.0            # reject per-frequency values beyond k x 1.4826 MAD from median (Ma et al. 2024; null: off)
+  spatial_consistency: true   # reject values inconsistent with overlapping nearby paths (Xu et al. 2021)
   min_points: 6               # a curve needs at least this many consecutive frequencies
 
 inv:                          # step 4: 3-D inversion (lant inv)

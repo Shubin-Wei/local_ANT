@@ -35,7 +35,7 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
     with np.errstate(all="ignore"):
         med = np.array([np.median(m["c"][ok[:, k], k]) if ok[:, k].sum() else np.nan for k in range(len(freqs))])
     fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi)
-    curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi)
+    curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi, vrange=vrange)
     curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi)
     rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
@@ -82,7 +82,7 @@ def fj_reference(ref, med, vrange, out, dpi):
     style.save(fig, out, dpi)
 
 
-def curves(v, ok, freqs, v_ref, label, out, dpi):
+def curves(v, ok, freqs, v_ref, label, out, dpi, vrange=None):
     rows = np.where(ok.any(axis=1))[0]
     fig, ax = plt.subplots(figsize=(8.0, 5.4))
     step = max(1, rows.size // 2000)
@@ -113,7 +113,12 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
     if good.size:
         lo, hi = np.percentile(good, [1.0, 99.0])
         pad = 0.08 * (hi - lo)
-        ax.set_ylim(lo - pad, hi + pad)
+        lo, hi = lo - pad, hi + pad
+        if vrange is not None:
+            lo, hi = min(float(vrange[0]), lo), max(float(vrange[1]), hi)
+        ax.set_ylim(lo, hi)
+    elif vrange is not None:
+        ax.set_ylim(float(vrange[0]), float(vrange[1]))
     ax.set_ylabel(label)
     ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
     style.save(fig, out, dpi)

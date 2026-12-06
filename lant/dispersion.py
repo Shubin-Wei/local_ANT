@@ -72,6 +72,7 @@ REASONS = {
     "out_of_range": 2048,
     "slope": 4096,
     "outlier": 8192,
+    "spatial": 16384,
     "short_run": 256,
     "not_longest_run": 512,
 }
@@ -141,14 +142,74 @@ def group_times(freqs, f_inst, tg):
     return out
 
 
-def _arrivals(an, fs, dist, u_ref, window, ks):
-    """Group times and instantaneous frequencies at the filter indices ks of one analytic bank [nf, nt]."""
-    tg, fi = np.full(an.shape[0], np.nan), np.full(an.shape[0], np.nan)
-    env = np.abs(an)
+def group_arrivals_dp(env, an, fs, dist, freqs, u_ref, window, ks):
+    """Continuous DP group-velocity ridge tracking over interior envelope peaks -> (tg, f_inst, peak_idx)."""
+    nf, nt = env.shape
+    tg = np.full(nf, np.nan)
+    fi = np.full(nf, np.nan)
+    jj = np.full(nf, -1, int)
+    cands = {}
     for k in ks:
-        t, j = group_arrival(env[k], fs, dist, u_ref[k], window)
-        if j > 0:
-            tg[k], fi[k] = t, instantaneous_frequency(an[k], j, fs)
+        t0, t1 = dist / ((1 + window) * u_ref[k]), dist / ((1 - window) * u_ref[k])
+        i0, i1 = max(1, int(np.floor(t0 * fs))), min(nt - 2, int(np.ceil(t1 * fs)))
+        if i1 - i0 < 2:
+            continue
+        seg = env[k, i0 : i1 + 1]
+        vmax = float(seg.max())
+        if vmax <= 0:
+            continue
+        rel_pks = np.where((seg[1:-1] >= seg[:-2]) & (seg[1:-1] > seg[2:]))[0] + 1
+        if not rel_pks.size:
+            continue
+        pks = rel_pks + i0
+        pks = pks[env[k, pks] >= 0.25 * vmax]
+        if pks.size > 6:
+            pks = pks[np.argsort(env[k, pks])[-6:]]
+        lst = []
+        for j in pks:
+            y0, y1, y2 = env[k, j - 1], env[k, j], env[k, j + 1]
+            den = y0 - 2 * y1 + y2
+            frac = 0.5 * (y0 - y2) / den if den < 0 else 0.0
+            tp = (j + frac) / fs
+            lst.append((tp, int(j), dist / tp, float(np.log(max(y1 / vmax, 1e-6)))))
+        if lst:
+            cands[int(k)] = lst
+    has = np.array([k in cands for k in range(nf)])
+    for r0, r1 in runs_of(has):
+        dp, back = [], []
+        for k in range(r0, r1):
+            cl = cands[k]
+            node = np.array([lh - 0.5 * (np.log(u / u_ref[k]) / window) ** 2 for _, _, u, lh in cl])
+            if k == r0:
+                dp.append(node)
+                back.append(np.full(len(cl), -1, int))
+            else:
+                prev_cl, prev_dp = cands[k - 1], dp[-1]
+                sig_step = max(0.05, 1.5 * abs(float(np.log(freqs[k] / freqs[k - 1]))))
+                dref = float(np.log(u_ref[k] / u_ref[k - 1]))
+                cur = np.full(len(cl), -np.inf)
+                bp = np.full(len(cl), -1, int)
+                for m, (_, _, u, _) in enumerate(cl):
+                    du = np.array([np.log(u / pu) - dref for _, _, pu, _ in prev_cl])
+                    scores = prev_dp - 0.5 * (du / sig_step) ** 2
+                    best_p = int(np.argmax(scores))
+                    cur[m] = node[m] + scores[best_p]
+                    bp[m] = best_p
+                dp.append(cur)
+                back.append(bp)
+        m = int(np.argmax(dp[-1]))
+        for idx_r in range(r1 - r0 - 1, -1, -1):
+            k = r0 + idx_r
+            tp, j, _, _ = cands[k][m]
+            tg[k], jj[k] = tp, j
+            fi[k] = instantaneous_frequency(an[k], j, fs)
+            m = back[idx_r][m]
+    return tg, fi, jj
+
+
+def _arrivals(an, fs, dist, freqs, u_ref, window, ks):
+    """Group times and instantaneous frequencies at the filter indices ks of one analytic bank [nf, nt]."""
+    tg, fi, _ = group_arrivals_dp(np.abs(an), an, fs, dist, freqs, u_ref, window, ks)
     return tg, fi
 
 
@@ -218,16 +279,19 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     env = np.abs(an)
     nt = sym.size
     t = np.arange(nt) / fs
-    tg = np.full(nf, np.nan)
-    f_inst = np.full(nf, np.nan)
-    for k in np.where(have_ref & ~short & ((out["reason"] & R["path_long"]) == 0))[0]:
-        tg[k], j = group_arrival(env[k], fs, dist, u_ref[k], p["group_window"])
+    ks = np.where(have_ref & ~short & ((out["reason"] & R["path_long"]) == 0))[0]
+    tg, f_inst, jj = group_arrivals_dp(env, an, fs, dist, freqs, u_ref, p["group_window"], ks)
+    for k in ks:
+        j = int(jj[k])
         if j < 0:
             out["reason"][k] |= R["no_arrival"]
             continue
-        f_inst[k] = instantaneous_frequency(an[k], j, fs)
         t_end = dist / ((1 - p["group_window"]) * u_ref[k]) + 2.0 / freqs[k]
-        m = t > min(t_end, 0.85 * t[-1])
+        t_n0 = min(t_end, 0.85 * t[-1])
+        t_n1 = min(t[-1], t_n0 + 20.0 / freqs[k])
+        m = (t > t_n0) & (t <= t_n1)
+        if not m.any():
+            m = t > 0.85 * t[-1]
         noise = np.sqrt(np.mean(np.real(an[k, m]) ** 2)) + 1e-30
         out["snr"][k] = env[k, j] / noise
         if out["snr"][k] < p["snr_min"]:
@@ -310,7 +374,7 @@ def _group(out, sym, subsets, dist, fs, freqs, u_ref, p, tg, f_inst, usable):
         an = analytic_bank(np.asarray(subsets), fs, freqs, alpha_of(dist))
         uj = np.empty((len(subsets), len(freqs)))
         for g in range(len(subsets)):
-            tj, fj_ = _arrivals(an[g], fs, dist, u_ref, p["group_window"], ks)
+            tj, fj_ = _arrivals(an[g], fs, dist, freqs, u_ref, p["group_window"], ks)
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_, tj)
         g = len(subsets)

@@ -490,3 +490,63 @@ def test_dispersion_max_wavelengths_velocity_range_slope_and_outlier():
     ok_c2, _ = disp_run.reject_outliers(m, ok_c, ok_u, 3.0, 6)
     assert not ok_c2[0, 6] and (m["reason"][0, 6] & D.REASONS["outlier"]) > 0
     assert ok_c2[0, :6].sum() == 6 and not ok_c2[0, 7]
+
+
+def test_dp_ridge_20t_snr_and_spatial_consistency():
+    from lant import disp_run
+
+    # 1. group_arrivals_dp stays on the continuous ridge despite a stronger competing peak at one frequency
+    fs, nt = 50.0, 1500
+    dist = 6.0
+    freqs = grid_freqs(1.0, 3.0)[:8]
+    u_ref = np.full(len(freqs), 2.5)
+    t = np.arange(nt) / fs
+    env = np.zeros((len(freqs), nt))
+    an = np.zeros((len(freqs), nt), np.complex128)
+    for k, f0 in enumerate(freqs):
+        t_true = dist / 2.4
+        env[k] = 1.0 * np.exp(-0.5 * ((t - t_true) / 0.12) ** 2)
+        if k == 4:
+            # Stronger competing fast-mode peak at 3.1 km/s
+            env[k] += 1.4 * np.exp(-0.5 * ((t - dist / 3.1) / 0.12) ** 2)
+        an[k] = env[k] * np.exp(1j * 2 * np.pi * f0 * t)
+    tg, _, _ = D.group_arrivals_dp(env, an, fs, dist, freqs, u_ref, 0.35, np.arange(len(freqs)))
+    assert np.allclose(dist / tg, 2.4, atol=0.05)
+
+    # 2. 20-period SNR window gives identical SNR when maxlag is doubled (20 s -> 40 s)
+    ccf20 = j0_correlations(np.array([4.0]))  # uses MAXLAG=14s
+    pos, neg = branches(ccf20, FS, MAXLAG)
+    sym20 = 0.5 * (pos + neg)[0]
+    sym40 = np.r_[sym20, np.zeros_like(sym20)]
+    f_snr = grid_freqs(2.0, 5.0)
+    r20 = D.measure_pair(sym20, np.zeros((0, sym20.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), settings())
+    r40 = D.measure_pair(sym40, np.zeros((0, sym40.size)), 4.0, FS, f_snr, C_TRUE(f_snr), reference.group_velocity(f_snr, C_TRUE(f_snr)), settings())
+    ok20 = D.accepted(r20["reason"], r20["c"])
+    assert ok20.any() and np.allclose(r20["snr"][ok20], r40["snr"][ok20], rtol=1e-3)
+
+    # 3. reject_spatial drops a cycle-jumped pair among overlapping paths while keeping a consistent anomalous cluster
+    n_pairs = 12
+    f_sp = grid_freqs(1.5, 4.0)[:8]
+    # 6 overlapping paths around (0,0)-(5km,0) with c=2.5, except pair 0 has a cycle jump at f_sp[6:]
+    # 6 overlapping paths around (0,3.3km)-(5km,3.3km) with genuinely slow c=1.9 (all 6 agree!)
+    off = np.linspace(0, 0.005, 6)
+    stag = np.array([0.0, 0.0015] * 3)
+    lon1 = np.r_[off, off]
+    lat1 = np.r_[30.0 + stag, 30.03 + stag]
+    lon2 = np.r_[0.05 + off, 0.05 + off]
+    lat2 = np.r_[30.0 + stag, 30.03 + stag]
+    coords = dict(lon1=lon1, lat1=lat1, lon2=lon2, lat2=lat2)
+    dist_sp = np.full(n_pairs, 5.0)
+    m = dict(
+        c=np.vstack([np.full((6, 8), 2.5), np.full((6, 8), 1.9)]),
+        u=np.vstack([np.full((6, 8), 2.3), np.full((6, 8), 1.8)]),
+        snr=np.full((n_pairs, 8), 10.0),
+        reason=np.zeros((n_pairs, 8), np.int32),
+        reason_u=np.zeros((n_pairs, 8), np.int32),
+    )
+    m["c"][2, 6:] = 2.0  # cycle-jumped outlier at high freq (middle of cluster: 5 neighbors within 2 x spacing)
+    ok_c = np.ones((n_pairs, 8), dtype=bool)
+    ok_u = np.ones((n_pairs, 8), dtype=bool)
+    ok_c2, _ = disp_run.reject_spatial(m, ok_c, ok_u, f_sp, coords, dist_sp, 0.3, 3.0, 6)
+    assert not ok_c2[2, 6] and (m["reason"][2, 6] & D.REASONS["spatial"]) > 0
+    assert ok_c2[6:, :].all()  # consistent slow cluster preserved!

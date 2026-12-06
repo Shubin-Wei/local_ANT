@@ -30,12 +30,14 @@ class _Tee:
 
     def write(self, text):
         self.stream.write(text)
-        self.fh.write(text)
+        if not self.fh.closed:
+            self.fh.write(text)
         return len(text)
 
     def flush(self):
         self.stream.flush()
-        self.fh.flush()
+        if not self.fh.closed:
+            self.fh.flush()
 
 
 class Step:

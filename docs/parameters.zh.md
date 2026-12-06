@@ -60,10 +60,11 @@
 | `min_wavelengths` | 2 | 最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
 | `max_wavelengths` | 12 | 最长路径（波长数；Xu et al. 2021 第 5.2 节：高频散射与整周模糊限制可靠频散在约 10–20 λ 以内）；`null` 不限 |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限（约定；`null` 为不用） |
-| `reference_error` | 0.1 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
+| `reference_error` | 0.15 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
 | `slip_cycles` | 0.3 | 相位跳动超过这么多周时曲线结束（AFTAN） |
 | `slope_range` | `[-1.5, 0.3]` | 相邻频点对数斜率 `d ln c / d ln f` 的允许范围（Xu et al. 2021；Yao 2015）；`null` 关闭 |
 | `outlier_mad` | 3 | 逐频率剔除偏离中位数超过 k × 1.4826 MAD 的离群测值（Ma et al. 2024；Leys et al. 2013）；`null` 关闭 |
+| `spatial_consistency` | `true` | 剔除与端点相近的重叠路径群组明显不一致的测值（Xu et al. 2021 第 5.1 节） |
 | `min_points` | 6 | 接受曲线的最少连续频点数（约定） |
 
 ## inv（第 4 步）

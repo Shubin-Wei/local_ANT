@@ -60,10 +60,11 @@ Every setting of the configuration file, its default and its basis. The template
 | `min_wavelengths` | 2 | shortest path in wavelengths (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
 | `max_wavelengths` | 12 | longest path in wavelengths (Xu et al. 2021 sect. 5.2: high-frequency scattering and 2π ambiguity limit reliable curves at ~10–20 λ); `null`: no limit |
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c (convention; `null`: not used) |
-| `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
+| `reference_error` | 0.15 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
 | `slope_range` | `[-1.5, 0.3]` | allowed range of `d ln c / d ln f` between adjacent frequencies (Xu et al. 2021; Yao 2015); `null`: off |
 | `outlier_mad` | 3 | per-frequency rejection beyond k × 1.4826 MAD from the median (Ma et al. 2024; Leys et al. 2013); `null`: off |
+| `spatial_consistency` | `true` | reject measurements inconsistent with overlapping nearby station-pair paths (Xu et al. 2021 sect. 5.1) |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 
 ## inv (step 4)
