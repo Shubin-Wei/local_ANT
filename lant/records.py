@@ -79,7 +79,11 @@ def _scan(path, want_codes=None, channel=None):
         s = tr.stats
         ci = s.sac.get("cmpinc") if "sac" in s else None
         grouped[(s.network, s.station, s.location, s.channel, float(s.sampling_rate))].append(
-            (s.starttime.timestamp, s.endtime.timestamp + 1.0 / s.sampling_rate, "" if ci is None or ci == -12345.0 else float(ci))
+            (
+                s.starttime.timestamp,
+                s.endtime.timestamp + 1.0 / s.sampling_rate,
+                "" if ci is None or ci == -12345.0 else float(ci),
+            )
         )
     rows = []
     for (net, sta, loc, cha, fs), spans in grouped.items():
@@ -91,10 +95,7 @@ def _scan(path, want_codes=None, channel=None):
             by_hr = defaultdict(list)
             for a, b, ci in spans:
                 by_hr[int(a // 3600)].append((a, b, ci))
-            spans = [
-                (min(x[0] for x in v), max(x[1] for x in v), v[0][2])
-                for _, v in sorted(by_hr.items())
-            ]
+            spans = [(min(x[0] for x in v), max(x[1] for x in v), v[0][2]) for _, v in sorted(by_hr.items())]
         for a, b, ci in spans:
             rows.append(
                 dict(

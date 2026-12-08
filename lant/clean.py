@@ -184,10 +184,7 @@ def run(cfg):
             for f, why in bad:
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
         else:
-            step.say(
-                "  %d files skipped (not seismic records): %s ..."
-                % (len(bad), ", ".join(f for f, _ in bad[:5]))
-            )
+            step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
         recs, notes = R.match(rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]))
         for n in notes:
             step.say("  " + n)
@@ -218,7 +215,9 @@ def run(cfg):
         os.makedirs(out_dir, exist_ok=True)
         shared = dict(opt=opt, records=recs, out_dir=out_dir, inv=inv)
         hours = {}
-        total_sd = sum(1 for t in days for rows in recs.values() if any(r["end"] > t and r["start"] < t + R.DAY for r in rows))
+        total_sd = sum(
+            1 for t in days for rows in recs.values() if any(r["end"] > t and r["start"] < t + R.DAY for r in rows)
+        )
         done = Value("i", 0)
         with Pool(nproc, initializer=_init, initargs=(shared, threads, done)) as pool:
             it = pool.imap_unordered(_one_day, days)

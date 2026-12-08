@@ -172,7 +172,8 @@ def main():
     os.makedirs(os.path.join(a.out, "output", "3_disp", "data"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "output", "1_clean", "data"), exist_ok=True)
     shutil.copy(
-        os.path.join(cfg["output_dir"], "1_clean", "data", "stations_used.csv"), os.path.join(a.out, "output", "1_clean", "data")
+        os.path.join(cfg["output_dir"], "1_clean", "data", "stations_used.csv"),
+        os.path.join(a.out, "output", "1_clean", "data"),
     )
     with open(os.path.join(a.out, "output", "3_disp", "data", "dispersion.csv"), "w") as fh:
         fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr\n")

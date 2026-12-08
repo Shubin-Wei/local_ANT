@@ -60,9 +60,7 @@ def make(cfg, step, pdir):
     draw_sections = is_line or cfg["plots"]["sections"]
     lines = maps.section_lines(sta, line=is_line) if draw_sections else None
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
-    vr = cfg["plots"]["vs_range_kms"] or list(
-        _nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98)))
-    )
+    vr = cfg["plots"]["vs_range_kms"] or list(_nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98))))
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
@@ -193,7 +191,9 @@ def residuals(pdir, out, dpi):
     rms1 = float(np.sqrt(np.mean(r1**2))) if r1.size else 0.0
     vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else 0.0
     ax.hist(r0, bins, color="0.75", label="starting model, rms %.1f ms" % rms0)
-    ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms (var. red. %.0f%%)" % (rms1, vr))
+    ax.hist(
+        r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms (var. red. %.0f%%)" % (rms1, vr)
+    )
     ax.set_xlabel("Travel-time residual, observed - predicted (ms)")
     ax.set_ylabel("Travel times")
     ax.set_ylim(0, 1.3 * ax.get_ylim()[1])  # room for the legend above the histograms

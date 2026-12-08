@@ -386,7 +386,11 @@ def pair_errors(cdir, output):
     nf = int(np.sum((t["sta1"] == t["sta1"][0]) & (t["sta2"] == t["sta2"][0])))
     truth = {(t["sta1"][k], t["sta2"][k]): k for k in range(0, len(t), nf)}
     d = np.genfromtxt(
-        os.path.join(output, "3_disp", "data", "dispersion.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8"
+        os.path.join(output, "3_disp", "data", "dispersion.csv"),
+        delimiter=",",
+        names=True,
+        dtype=None,
+        encoding="utf-8",
     )
     freqs = np.unique(d["frequency_hz"])
     ff = t["frequency_hz"][:nf]
@@ -476,20 +480,22 @@ def setup(out, start_model_csv=None):
     bg_src = draw_sources(7, 5)
     one_src = draw_sources(17, 1)
 
-    fig, (ax, bx) = plt.subplots(
-        1, 2, figsize=(11.4, 5.0), gridspec_kw=dict(width_ratios=[1.12, 1.0], wspace=0.24)
-    )
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(11.4, 5.0), gridspec_kw=dict(width_ratios=[1.12, 1.0], wspace=0.24))
     th = np.linspace(0, 2 * np.pi, 361)
     ax.plot(3.0 * r0 * np.cos(th), 3.0 * r0 * np.sin(th), "--", color="0.5", lw=1.0, label="Source disk (3R)")
     ax.scatter(bg_src[:, 0], bg_src[:, 1], s=10, color="0.72", lw=0, zorder=1, label="Sources (5 windows)")
-    ax.scatter(one_src[:, 0], one_src[:, 1], s=18, color="#e67e22", lw=0, zorder=2, label="60 sources (one 100 s window)")
+    ax.scatter(
+        one_src[:, 0], one_src[:, 1], s=18, color="#e67e22", lw=0, zorder=2, label="60 sources (one 100 s window)"
+    )
 
     gapped = {"S008", "S043"}
     dead = {"S091"}
     m_ok = np.array([n not in gapped and n not in dead for n in names])
     m_gap = np.array([n in gapped for n in names])
     m_dead = np.array([n in dead for n in names])
-    ax.scatter(xy[m_ok, 0], xy[m_ok, 1], marker="^", s=30, fc=PHASE, ec="white", lw=0.4, zorder=4, label="Stations (97)")
+    ax.scatter(
+        xy[m_ok, 0], xy[m_ok, 1], marker="^", s=30, fc=PHASE, ec="white", lw=0.4, zorder=4, label="Stations (97)"
+    )
     ax.scatter(xy[m_gap, 0], xy[m_gap, 1], marker="^", s=42, fc="white", ec=GROUP, lw=1.2, zorder=5, label="Gapped (2)")
     ax.scatter(xy[m_dead, 0], xy[m_dead, 1], marker="x", s=48, color="k", lw=1.4, zorder=5, label="No data (1)")
     ax.set_aspect("equal")

@@ -16,7 +16,6 @@ pair_<pair>.png       three pairs (short, middle, long path): the symmetric corr
                       (dashed)
 """
 
-
 import h5py
 import numpy as np
 from scipy.signal import butter, resample, sosfiltfilt
@@ -97,7 +96,9 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
     n = ok.sum(axis=0)
     full = n >= max(5, min(50, rows.size // 20))
     with np.errstate(all="ignore"):
-        pct = np.array([np.percentile(v[ok[:, k], k], [16, 50, 84]) if full[k] else [np.nan] * 3 for k in range(len(freqs))])
+        pct = np.array(
+            [np.percentile(v[ok[:, k], k], [16, 50, 84]) if full[k] else [np.nan] * 3 for k in range(len(freqs))]
+        )
     ax.plot([], [], "-", color="0.45", lw=1.5, label="Pairs (%d)" % rows.size)
     ax.plot(freqs, pct[:, 1], "-", color="k", lw=2.2, zorder=6, label="Median")
     ax.plot(freqs, pct[:, 0], "--", color="k", lw=1.1, zorder=6, label="16\u201384 %")
@@ -126,7 +127,9 @@ def rejections(m, ok, ok_u, f, out, dpi):
     fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.2), sharey=True, gridspec_kw={"wspace": 0.06})
     names_r = [r for r in D.REASONS if r != "no_data"]
     cmap = plt.get_cmap("tab20" if len(names_r) > 10 else "tab10")
-    colours = {r: cmap(i / max(1, len(names_r) - 1)) if len(names_r) > 10 else cmap.colors[i] for i, r in enumerate(names_r)}
+    colours = {
+        r: cmap(i / max(1, len(names_r) - 1)) if len(names_r) > 10 else cmap.colors[i] for i, r in enumerate(names_r)
+    }
     lines, top = {}, 0
     for ax, key, good, title in (
         (axs[0], "reason", ok, "Phase velocity"),

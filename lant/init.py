@@ -148,7 +148,9 @@ def within(recs, first, last):
     lo, hi = first * R.DAY, (last + 1) * R.DAY
     out = {}
     for n, rs in recs.items():
-        kept = [dict(r, start=max(r["start"], lo), end=min(r["end"], hi)) for r in rs if r["end"] > lo and r["start"] < hi]
+        kept = [
+            dict(r, start=max(r["start"], lo), end=min(r["end"], hi)) for r in rs if r["end"] > lo and r["start"] < hi
+        ]
         if kept:
             out[n] = kept
     return out
@@ -234,7 +236,10 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
     common, per_day = common_hours(recs, names)
     rates = sorted({r[0]["fs"] for r in recs.values()})
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
-    sug["data.start_date"] = (R.day_name(first * R.DAY), "first day of the run of consecutive days with the most station-days")
+    sug["data.start_date"] = (
+        R.day_name(first * R.DAY),
+        "first day of the run of consecutive days with the most station-days",
+    )
     sug["data.end_date"] = (R.day_name(last * R.DAY), "its last day: records on other days are not used")
     nlag = 2 * int(round(sug["cc.maxlag_s"][0] * sug["clean.fs_hz"][0])) + 1
     sub, rule, sub_table = substack(common, per_day, nlag)

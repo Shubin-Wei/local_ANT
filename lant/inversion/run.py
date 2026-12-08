@@ -346,12 +346,11 @@ def results(pdir, out, z, vs, step):
             "var_reduction_pct,rms_rel_final_pct,robust_sd_final_s\n"
         )
         for r in rows:
-            fh.write(
-                "%.6f,%s,%d,%d,%.6f,%.6f,%.1f,%.2f,%.6f\n"
-                % (r[0], "group" if r[1] else "phase", *r[2:])
-            )
+            fh.write("%.6f,%s,%d,%d,%.6f,%.6f,%.1f,%.2f,%.6f\n" % (r[0], "group" if r[1] else "phase", *r[2:]))
             if np.isfinite(r[6]) and r[6] < 0:
-                step.say("  note: %.4g s (%d pairs) final rms %.1f ms > start %.1f ms" % (r[0], r[2], 1e3 * r[5], 1e3 * r[4]))
+                step.say(
+                    "  note: %.4g s (%d pairs) final rms %.1f ms > start %.1f ms" % (r[0], r[2], 1e3 * r[5], 1e3 * r[4])
+                )
     k0, k1 = first[:, 5] > 0, last[:, 5] > 0
     rms0 = _rms(first[k0, 2] - first[k0, 1])
     rms1 = _rms(last[k1, 2] - last[k1, 1])

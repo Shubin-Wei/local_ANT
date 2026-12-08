@@ -87,7 +87,9 @@ def main():
 
     os.makedirs(os.path.join(a.out, "output", "2_cc", "data", "days"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "output", "1_clean", "data"), exist_ok=True)
-    shutil.copy(os.path.join(adir, "1_clean", "data", "stations_used.csv"), os.path.join(a.out, "output", "1_clean", "data"))
+    shutil.copy(
+        os.path.join(adir, "1_clean", "data", "stations_used.csv"), os.path.join(a.out, "output", "1_clean", "data")
+    )
     with h5py.File(os.path.join(a.out, "output", "2_cc", "data", "stack.h5"), "w") as h:
         h["ccf"] = subs.mean(axis=0)
         h["count"] = np.full(len(c), SUBSTACKS * SEGMENTS, np.int64)
