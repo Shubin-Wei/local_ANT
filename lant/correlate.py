@@ -13,7 +13,7 @@ outside data.start_date / end_date.  For every day:
      -maxlag..+maxlag.  Positive lag: energy travelling from station 1 to station 2 of the pair (names sorted).
 The stack is the average of all segments (linear stack, Bensen et al. 2007).
 
-Results in OUTPUT/2_cc:
+Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
   days/YYYY-MM-DD.h5   sub-stacks of one day: ccf [sub-stack, pair, lag], count [sub-stack, pair] (segments),
                        pair (index into stack.h5), stations; a day computed with the same settings from the same
                        cleaned day is reused
@@ -34,7 +34,7 @@ from . import cc_kernel as K
 from . import clean, geo, resources, stations
 from . import config as C
 from . import records as R
-from .step import Step, need
+from .step import Step, data_dir, need
 
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
@@ -288,7 +288,7 @@ def pairs_of(names, coords, max_dist=None):
 
 def _cleaned(cfg):
     """The cleaned days and stations of lant clean within the selection of data.* -> (files, names, coords, fs)."""
-    folder = os.path.join(cfg["output_dir"], "1_clean")
+    folder = data_dir(cfg, "1_clean")
     table = need(os.path.join(folder, "stations_used.csv"), "clean")
     coords = stations.read_csv(table)
     names = sorted(set(coords) - set(cfg["data"]["exclude_stations"]))
@@ -388,23 +388,14 @@ def run(cfg):
         ccf, cnt = stack_days(files, iu.size, nlag)
         valid = cnt > 0
         lines = detect_spectral_lines(ccf[valid], fs, opt["fmin"], opt["fmax"]) if valid.any() else []
-        nh = cfg["cc"]["notch_hz"]
-        if nh is None:
-            notches = []
-            if lines:
-                desc = ", ".join("%.2f Hz (%.1fx)" % (fc, r) for fc, _, r in lines[:8])
-                if len(lines) > 8:
-                    desc += " ..."
-                step.say(
-                    "WARNING: %d narrowband spectral spike(s) in stack: %s; set cc.notch_hz: auto (or explicit list) "
-                    "and run `lant cc` again to apply zero-phase notches" % (len(lines), desc)
-                )
-        elif nh == "auto":
-            notches = [(round(fc, 4), hw) for fc, hw, _ in lines]
-            if not notches:
-                step.say("cc.notch_hz = auto: no narrowband spectral spikes above threshold")
-        else:
-            notches = [(float(fc), float(hw)) for fc, hw in nh]
+        notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
+        if lines and not notches:
+            desc = ", ".join("%.2f Hz (%.1fx)" % (fc, r) for fc, _, r in lines[:8]) + (" ..." * (len(lines) > 8))
+            step.say(
+                "WARNING: %d narrowband spectral line(s) in the stack: %s; they leave vertical stripes in the pair "
+                "figures of lant disp; to notch them, list them in cc.notch_hz ([[f_Hz, half_width_Hz], ...]) and "
+                "run `lant cc` again" % (len(lines), desc)
+            )
         if notches:
             ccf = apply_notches(ccf, fs, notches)
             step.say(

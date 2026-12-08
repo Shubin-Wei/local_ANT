@@ -42,8 +42,8 @@ Every setting of the configuration file, its default and its basis. The template
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the std of its station-day is not used (NoisePy, Jiang & Denolle 2020); 0: off |
 | `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/days` for each length: shorter keeps short overlaps, longer saves disk and time |
-| `notch_hz` | `null` | narrowband spectral lines in the stacked correlations: `null` diagnoses and warns without modifying; `auto` applies zero-phase raised-cosine notches to coherent spikes; or `[[f_Hz, half_width_Hz], ...]` |
 | `max_distance_km` | `null` | correlate only pairs up to this distance (saves memory and disk for very large arrays) |
+| `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase: `[[f_Hz, half_width_Hz], ...]`; `null`: none (lant cc lists the lines it finds in the log) |
 
 ## disp (step 3)
 
@@ -58,14 +58,10 @@ Every setting of the configuration file, its default and its basis. The template
 | `group_window` | 0.3 | group arrival searched within ±30 % of the reference group velocity: a window that follows the reference with period, as EGFAnalysisTimeFreq takes it from a reference curve (refWinDisp.txt); the width 30 % is a convention |
 | `snr_min` | 5 | lowest SNR of the arrival (the default of EGFAnalysisTimeFreq, Yao et al. 2006; literature 5–15) |
 | `min_wavelengths` | 2 | shortest path in wavelengths for phase velocity c (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
-| `group_min_wavelengths` | 3 | shortest path in wavelengths for group velocity U (Bensen et al. 2007 sect. 5) |
-| `max_wavelengths` | 12 | longest path in wavelengths (Xu et al. 2021 sect. 5.2: high-frequency scattering and 2π ambiguity limit reliable curves at ~10–20 λ); `null`: no limit |
+| `group_min_wavelengths` | 3 | shortest path in wavelengths for group velocity U (Bensen et al. 2007, sect. 5) |
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c (convention; `null`: not used) |
-| `reference_error` | 0.15 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
+| `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
-| `slope_range` | `[-1.5, 0.3]` | allowed range of `d ln c / d ln f` between adjacent frequencies (Xu et al. 2021; Yao 2015); `null`: off |
-| `outlier_mad` | 3 | per-frequency rejection beyond k × 1.4826 MAD from the median (Ma et al. 2024; Leys et al. 2013); `null`: off |
-| `spatial_consistency` | `true` | reject measurements inconsistent with overlapping nearby station-pair paths (Xu et al. 2021 sect. 5.1) |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 
 ## inv (step 4)
@@ -97,6 +93,6 @@ Every setting of the configuration file, its default and its basis. The template
 | `plots.relief` | `auto` | relief under the maps: `auto` uses the `LANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief_03s` (needs internet; maps without relief when not available), a grid file, or `null` |
 | `plots.sections` | `true` | areal array: draw the two automatic principal-axis sections (`sections.png`) and their lines on `slices.png` (`false` skips them; line arrays always draw the section along the line) |
 | `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
-| `plots.slice_depths_km` | `null` | depths of the map slices (`null`: up to 8 depth nodes) |
+| `plots.slice_depths_km` | `null` | depths of the map slices (`null`: every inverted depth node, at most 12) |
 | `plots.dpi` | 300 | resolution of the PNG figures |
 | `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a number |

@@ -89,8 +89,8 @@ For each pair and each measurement frequency f (the 1-2-5 grid: in each segment 
 
 | Criterion | Default | Basis |
 |---|---|---|
-| SNR ≥ `snr_min` (trailing background window from `max(t_end, 0.5 × maxlag)` to `maxlag`) | 5 | common choice 5–15 (Bensen et al. 2007 use a late background noise window and 10 for long-period data) |
-| path ≥ `min_wavelengths` × λ (c) / `group_min_wavelengths` × λ (U) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocity; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities; the unit test on exact J₀ correlations: within 1.5 % from 3 wavelengths, 0.4 % beyond 5 |
+| SNR ≥ `snr_min` | 5 | common choice 5–15 (Bensen et al. 2007 use 10 for their long-period data) |
+| path ≥ `min_wavelengths` × λ for c, `group_min_wavelengths` × λ for U (λ = c/f, measured c) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocities; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities; the unit test on exact J₀ correlations: within 1.5 % from 3 wavelengths, 0.4 % beyond 5 |
 | σ ≤ `max_jackknife_rel` × c (or × U) | 2 % | convention; `null` switches it off |
 | one run of at least `min_points` frequencies | 6 | one segment per pair (EGFAnalysisTimeFreq manual, Yao et al.); length a convention |
 
@@ -110,7 +110,7 @@ Every rejected value keeps its reasons (bit masks `reason` for c and `reason_u` 
 
   min (1/N) ‖W(G Δm − r)‖² + (w²/n) ‖L(m + Δm − m₀)‖² + (d²/n) ‖m + Δm − m₀‖²
 
-r: travel-time residuals; G: travel-time derivatives; W: 0/1 weights of the rejection; N kept travel times; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours, with horizontal edges weighted by `(l_ref / dx_km)^2` and `(l_ref / dy_km)^2` so `inv.weight` is independent of `inv.grid_km`); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
+r: travel-time residuals; G: travel-time derivatives; W: 0/1 weights of the rejection; N kept travel times; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
 
 - smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that the result does not depend on the number of iterations;
 - data and model terms are means, so the same weight means the same for any number of data and nodes;
@@ -122,7 +122,7 @@ Because of the first two points, the values of `inv.weight` and `inv.damping` ar
 
 **Rejection**: a travel time further than `inv.outlier_mad` × 1.4826 MAD from the median residual of its period gets weight 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013). Per period (and for phase and group apart), because a phase error becomes a travel-time error proportional to the period.
 
-The project in `4_inv/dsurftomo/` is in DSurfTomo's file format and runs with the original program (with DSurfTomo's own regularization).
+The project in `4_inv/data/dsurftomo/` is in DSurfTomo's file format and runs with the original program (with DSurfTomo's own regularization).
 
 ## 7. Resolution test (`lant checker`)
 

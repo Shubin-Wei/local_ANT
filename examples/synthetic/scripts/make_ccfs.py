@@ -11,8 +11,8 @@ unit tests), over the band of the correlations.  Three sub-stacks, each with ind
 noise of `noise` times the largest correlation amplitude, give the jackknife.  The noise-to-correlation step is part
 A's test; this part tests lant disp and lant inv on an array whose pairs differ by tens of percent.
 
-Writes C_DIR/config.yaml (part A's settings, output in C_DIR/output), C_DIR/output/1_clean/stations_used.csv,
-C_DIR/output/2_cc/stack.h5 and days/*.h5 (as lant cc writes them) and C_DIR/pairs_true.csv (the true phase and
+Writes C_DIR/config.yaml (part A's settings, output in C_DIR/output), C_DIR/output/1_clean/data/stations_used.csv,
+C_DIR/output/2_cc/data/stack.h5 and days/*.h5 (as lant cc writes them) and C_DIR/pairs_true.csv (the true phase and
 group velocity of every pair at the frequencies of the maps).  Then lant disp, lant inv as usual.
 """
 
@@ -45,7 +45,7 @@ def main():
         if os.path.isabs(cfg["output_dir"])
         else os.path.join(os.path.dirname(a.a_config), cfg["output_dir"])
     )
-    with h5py.File(os.path.join(adir, "2_cc", "stack.h5"), "r") as h:
+    with h5py.File(os.path.join(adir, "2_cc", "data", "stack.h5"), "r") as h:
         meta = {k: h[k][:] for k in h if k not in ("ccf", "count")}
         attrs = dict(h.attrs)
         nlag = h["ccf"].shape[1]
@@ -85,19 +85,19 @@ def main():
         n = np.c_[n[:, -L:], n[:, : L + 1]]
         subs[s] = green + level * n / n.std()
 
-    os.makedirs(os.path.join(a.out, "output", "2_cc", "days"), exist_ok=True)
-    os.makedirs(os.path.join(a.out, "output", "1_clean"), exist_ok=True)
-    shutil.copy(os.path.join(adir, "1_clean", "stations_used.csv"), os.path.join(a.out, "output", "1_clean"))
-    with h5py.File(os.path.join(a.out, "output", "2_cc", "stack.h5"), "w") as h:
+    os.makedirs(os.path.join(a.out, "output", "2_cc", "data", "days"), exist_ok=True)
+    os.makedirs(os.path.join(a.out, "output", "1_clean", "data"), exist_ok=True)
+    shutil.copy(os.path.join(adir, "1_clean", "data", "stations_used.csv"), os.path.join(a.out, "output", "1_clean", "data"))
+    with h5py.File(os.path.join(a.out, "output", "2_cc", "data", "stack.h5"), "w") as h:
         h["ccf"] = subs.mean(axis=0)
         h["count"] = np.full(len(c), SUBSTACKS * SEGMENTS, np.int64)
         for k, v in meta.items():
             h[k] = v
         h.attrs.update(attrs)
-    day = sorted(glob.glob(os.path.join(adir, "2_cc", "days", "*.h5")))[0]
+    day = sorted(glob.glob(os.path.join(adir, "2_cc", "data", "days", "*.h5")))[0]
     with (
         h5py.File(day, "r") as src,
-        h5py.File(os.path.join(a.out, "output", "2_cc", "days", os.path.basename(day)), "w") as h,
+        h5py.File(os.path.join(a.out, "output", "2_cc", "data", "days", os.path.basename(day)), "w") as h,
     ):
         h["ccf"] = subs
         h["count"] = np.full((SUBSTACKS, len(c)), SEGMENTS, np.int32)

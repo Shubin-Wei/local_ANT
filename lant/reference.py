@@ -11,7 +11,7 @@ sources, the common ones in the literature:
          GSpecDisp does (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
-         or a 3-D model, lant inv's 4_inv/vs_model.csv: each pair gets its own reference, the phase slowness of the
+         or a 3-D model, lant inv's 4_inv/data/vs_model.csv: each pair gets its own reference, the phase slowness of the
          model averaged along the straight line between its stations (predictions of a 3-D model along the path,
          Levshin & Ritzwoller 2001), so that pairs far from the average velocity are measured as reliably as the
          others;

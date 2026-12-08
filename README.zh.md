@@ -57,15 +57,18 @@ lant checker -c my.yaml --size 2
 ## 结果
 
 ```
-OUT/1_clean/       days/*.h5（清洗后的台站日）, availability.csv, stations_used.csv, record_index.csv
-OUT/2_cc/          stack.h5, days/*.h5（子叠加）
-OUT/3_disp/        dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
-OUT/4_inv/         vs_model.csv, start_model.csv, residuals.csv, dsurftomo/
-OUT/5_checker_*/   recovery.csv
-每一步还有：       params.yaml, log.txt, summary.txt, figures/
+OUT/<步骤>/figures/     要检查的图
+OUT/<步骤>/params.yaml  所用设置、推出的值及其规则
+OUT/<步骤>/log.txt      打印的全部内容，最后是关键数字
+OUT/<步骤>/data/        结果数据：
+  1_clean   days/*.h5（清洗后的台站日）, stations_used.csv, availability.csv, record_index.csv
+  2_cc      stack.h5, days/*.h5（子叠加）
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_checker recovery.csv
 ```
 
-大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/dsurftomo/` 是 DSurfTomo 格式的工程。
+大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
 
 ## 合成数据示例
 

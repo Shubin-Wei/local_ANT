@@ -6,9 +6,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      alpha from the pair distance as in EGFAnalysisTimeFreq (alpha_of);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
-     signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal in the trailing background
-     window (from max(two periods after the signal window, half the lag window) to the end, at least the last 15 %;
-     Bensen et al. 2007);
+     signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
+     after its end to the end of the lag window, at least the last 15 %);
      group velocity: t_g belongs to the instantaneous frequency of the filtered signal at the arrival, not to the
      centre of the filter (Levshin et al. 1972; Bensen et al. 2007); within each run of consecutive arrivals the
      group times are interpolated (in ln f) from the instantaneous frequencies back onto the measurement
@@ -30,7 +29,7 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      Stein 1981), sigma^2 = (g - 1) / g sum (c_i - mean)^2, for c and for U; it measures the repeatability over
      time only;
   7. quality control (every threshold in disp), for c and U separately: SNR >= snr_min; path >= min_wavelengths
-     wavelengths (Bensen et al. 2007; Luo et al. 2015); sigma <= max_jackknife_rel x the velocity; then of the
+     wavelengths for c (Luo et al. 2015), group_min_wavelengths for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of the
      accepted frequencies the longest consecutive run, at least min_points long, is the pair's curve (one segment
      per pair, as the manual of EGFAnalysisTimeFreq advises).  The cycle count and the phase tracking concern c
      only; U needs no cycle count.
@@ -41,6 +40,7 @@ import json
 
 import numpy as np
 
+from .correlate import apply_notches
 from .signal import analytic_bank, branches, runs_of
 
 # Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
@@ -64,16 +64,11 @@ REASONS = {
     "no_data": 1,
     "no_reference": 2,
     "path_short": 4,
-    "path_long": 1024,
     "no_arrival": 8,
     "snr": 16,
     "cycle_ambiguous": 32,
     "phase_slip": 64,
     "jackknife": 128,
-    "out_of_range": 2048,
-    "slope": 4096,
-    "outlier": 8192,
-    "spatial": 16384,
     "short_run": 256,
     "not_longest_run": 512,
 }
@@ -143,93 +138,15 @@ def group_times(freqs, f_inst, tg):
     return out
 
 
-def group_arrivals_dp(env, an, fs, dist, freqs, u_ref, window, ks):
-    """Continuous DP group-velocity ridge tracking over interior envelope peaks -> (tg, f_inst, peak_idx)."""
-    nf, nt = env.shape
-    tg = np.full(nf, np.nan)
-    fi = np.full(nf, np.nan)
-    jj = np.full(nf, -1, int)
-    cands = {}
-    for k in ks:
-        t0, t1 = dist / ((1 + window) * u_ref[k]), dist / ((1 - window) * u_ref[k])
-        i0, i1 = max(1, int(np.floor(t0 * fs))), min(nt - 2, int(np.ceil(t1 * fs)))
-        if i1 - i0 < 2:
-            continue
-        seg = env[k, i0 : i1 + 1]
-        vmax = float(seg.max())
-        if vmax <= 0:
-            continue
-        rel_pks = np.where((seg[1:-1] >= seg[:-2]) & (seg[1:-1] > seg[2:]))[0] + 1
-        if not rel_pks.size:
-            continue
-        pks = rel_pks + i0
-        pks = pks[env[k, pks] >= 0.25 * vmax]
-        if pks.size > 6:
-            pks = pks[np.argsort(env[k, pks])[-6:]]
-        lst = []
-        for j in pks:
-            y0, y1, y2 = env[k, j - 1], env[k, j], env[k, j + 1]
-            den = y0 - 2 * y1 + y2
-            frac = 0.5 * (y0 - y2) / den if den < 0 else 0.0
-            tp = (j + frac) / fs
-            lst.append((tp, int(j), dist / tp, float(np.log(max(y1 / vmax, 1e-6)))))
-        if lst:
-            cands[int(k)] = lst
-    has = np.array([k in cands for k in range(nf)])
-    for r0, r1 in runs_of(has):
-        dp, back = [], []
-        for k in range(r0, r1):
-            cl = cands[k]
-            node = np.array([lh - 0.5 * (np.log(u / u_ref[k]) / window) ** 2 for _, _, u, lh in cl])
-            if k == r0:
-                dp.append(node)
-                back.append(np.full(len(cl), -1, int))
-            else:
-                prev_cl, prev_dp = cands[k - 1], dp[-1]
-                sig_step = max(0.05, 1.5 * abs(float(np.log(freqs[k] / freqs[k - 1]))))
-                dref = float(np.log(u_ref[k] / u_ref[k - 1]))
-                cur = np.full(len(cl), -np.inf)
-                bp = np.full(len(cl), -1, int)
-                for m, (_, _, u, _) in enumerate(cl):
-                    du = np.array([np.log(u / pu) - dref for _, _, pu, _ in prev_cl])
-                    scores = prev_dp - 0.5 * (du / sig_step) ** 2
-                    best_p = int(np.argmax(scores))
-                    cur[m] = node[m] + scores[best_p]
-                    bp[m] = best_p
-                dp.append(cur)
-                back.append(bp)
-        m = int(np.argmax(dp[-1]))
-        for idx_r in range(r1 - r0 - 1, -1, -1):
-            k = r0 + idx_r
-            tp, j, _, _ = cands[k][m]
-            tg[k], jj[k] = tp, j
-            fi[k] = instantaneous_frequency(an[k], j, fs)
-            m = back[idx_r][m]
-    return tg, fi, jj
-
-
-def _arrivals(an, fs, dist, freqs, u_ref, window, ks):
+def _arrivals(an, fs, dist, u_ref, window, ks):
     """Group times and instantaneous frequencies at the filter indices ks of one analytic bank [nf, nt]."""
-    tg, fi, _ = group_arrivals_dp(np.abs(an), an, fs, dist, freqs, u_ref, window, ks)
+    tg, fi = np.full(an.shape[0], np.nan), np.full(an.shape[0], np.nan)
+    env = np.abs(an)
+    for k in ks:
+        t, j = group_arrival(env[k], fs, dist, u_ref[k], window)
+        if j > 0:
+            tg[k], fi[k] = t, instantaneous_frequency(an[k], j, fs)
     return tg, fi
-
-
-def _check_slope(c, freqs, slope_range, reason):
-    """Mark adjacent steps outside slope_range [min, max] of d ln c / d ln f (Xu et al. 2021)."""
-    slo, shi = float(slope_range[0]), float(slope_range[1])
-    ok = np.isfinite(c) & (reason == 0)
-    for k0, k1 in runs_of(ok):
-        if k1 - k0 < 2:
-            continue
-        s = np.diff(np.log(c[k0:k1])) / np.diff(np.log(freqs[k0:k1]))
-        bad = (s < slo) | (s > shi)
-        if not bad.any():
-            continue
-        for i in np.where(bad)[0]:
-            if i == 0 and (len(s) == 1 or not bad[1]):
-                reason[k0] |= REASONS["slope"]
-            else:
-                reason[k0 + i + 1] |= REASONS["slope"]
 
 
 def _one_run(ok, snr, min_points, reason):
@@ -272,26 +189,21 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     out["reason"][~have_ref] |= R["no_reference"]
     short = dist < p["min_wavelengths"] * c_ref / freqs
     out["reason"][have_ref & short] |= R["path_short"]
-    if p.get("max_wavelengths") is not None:
-        long_ = dist > p["max_wavelengths"] * c_ref / freqs
-        out["reason"][have_ref & long_] |= R["path_long"]
     alpha = alpha_of(dist)
     an = analytic_bank(sym[None, :], fs, freqs, alpha)[0]
     env = np.abs(an)
     nt = sym.size
     t = np.arange(nt) / fs
-    ks = np.where(have_ref & ~short & ((out["reason"] & R["path_long"]) == 0))[0]
-    tg, f_inst, jj = group_arrivals_dp(env, an, fs, dist, freqs, u_ref, p["group_window"], ks)
-    for k in ks:
-        j = int(jj[k])
+    tg = np.full(nf, np.nan)
+    f_inst = np.full(nf, np.nan)
+    for k in np.where(have_ref & ~short)[0]:
+        tg[k], j = group_arrival(env[k], fs, dist, u_ref[k], p["group_window"])
         if j < 0:
             out["reason"][k] |= R["no_arrival"]
             continue
+        f_inst[k] = instantaneous_frequency(an[k], j, fs)
         t_end = dist / ((1 - p["group_window"]) * u_ref[k]) + 2.0 / freqs[k]
-        t_n0 = min(max(t_end, 0.5 * t[-1]), 0.85 * t[-1])
-        m = t > t_n0
-        if not m.any():
-            m = t > 0.85 * t[-1]
+        m = t > min(t_end, 0.85 * t[-1])
         noise = np.sqrt(np.mean(np.real(an[k, m]) ** 2)) + 1e-30
         out["snr"][k] = env[k, j] / noise
         if out["snr"][k] < p["snr_min"]:
@@ -328,17 +240,9 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     with np.errstate(invalid="ignore"):
         lam_short = ok & (dist < p["min_wavelengths"] * out["c"] / freqs)
         out["reason"][lam_short] |= R["path_short"]
-        if p.get("max_wavelengths") is not None:
-            lam_long = ok & (dist > p["max_wavelengths"] * out["c"] / freqs)
-            out["reason"][lam_long] |= R["path_long"]
-        if p.get("velocity_range") is not None:
-            vmin, vmax = (float(v) for v in p["velocity_range"])
-            out["reason"][ok & ((out["c"] < vmin) | (out["c"] > vmax))] |= R["out_of_range"]
         if p["max_jackknife_rel"] is not None:
             bad = ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])
             out["reason"][bad] |= R["jackknife"]
-    if p.get("slope_range") is not None:
-        _check_slope(out["c"], freqs, p["slope_range"], out["reason"])
     ok = np.isfinite(out["c"]) & (out["reason"] == 0)
     _one_run(ok, out["snr"], p["min_points"], out["reason"])
     return out
@@ -364,11 +268,9 @@ def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usab
     tgc = np.where(usable, tg, np.nan)
     tgu = group_times(freqs, np.where(usable, f_inst, np.nan), tgc)
     covered = np.isfinite(tgu)
-    reason[covered] &= R["no_reference"] | R["path_short"] | R["path_long"]  # inside a run of good arrivals
+    reason[covered] &= R["no_reference"] | R["path_short"]  # inside a run of good arrivals: it has a group time
     reason[~covered & (reason == 0)] |= R["no_arrival"]
-    g_min = float(p.get("group_min_wavelengths", p["min_wavelengths"]))
-    have_ref = np.isfinite(c_ref)
-    reason[have_ref & (dist < g_min * c_ref / freqs)] |= R["path_short"]
+    reason[dist < p["group_min_wavelengths"] * c_ref / freqs] |= R["path_short"]
     with np.errstate(divide="ignore", invalid="ignore"):
         u = dist / tgu
     out["u"] = u
@@ -377,7 +279,7 @@ def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usab
         an = analytic_bank(np.asarray(subsets), fs, freqs, alpha_of(dist))
         uj = np.empty((len(subsets), len(freqs)))
         for g in range(len(subsets)):
-            tj, fj_, _ = group_arrivals_dp(np.abs(an[g]), an[g], fs, dist, freqs, u_ref, p["group_window"], ks)
+            tj, fj_ = _arrivals(an[g], fs, dist, u_ref, p["group_window"], ks)
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_, tj)
         g = len(subsets)
@@ -413,23 +315,20 @@ def _init(shared):
     resources.limit_threads(1)
     # the stack and the day files stay open in the worker, their pair indices read once (not again for every task)
     G["stack_file"] = h5py.File(G["stack"], "r")
-    raw_n = G["stack_file"].attrs.get("notches_hz", "[]")
-    G["notches"] = json.loads(raw_n.decode() if isinstance(raw_n, bytes) else raw_n)
+    G["notches"] = json.loads(G["stack_file"].attrs.get("notches_hz", "[]"))
     G["days"] = [h5py.File(f, "r") for f in G["day_files"]]
     G["day_pairs"] = [h["pair"][:] for h in G["days"]]
 
 
 def _chunk(idx):
     """Measure the pairs idx (increasing indices of the stack)."""
-    from .correlate import apply_notches
-
     fs, maxlag = G["fs"], G["maxlag"]
     h = G["stack_file"]
     x = h["ccf"][idx].astype(np.float64)
     dist = h["dist_km"][idx]
     cnt = h["count"][idx]
     subs, wts = _substacks(idx)
-    if G["notches"] and subs.size:
+    if G["notches"] and subs.size:  # the sub-stacks get the notches of the stack (lant cc, cc.notch_hz)
         subs = apply_notches(subs, fs, G["notches"])
     total = x * cnt[:, None]
     res = []

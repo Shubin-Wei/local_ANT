@@ -10,8 +10,8 @@ travel times of every pair and period are computed by ray tracing in the phase-v
 fine as the one lant inv derives, then each gets Gaussian noise with the jackknife error of its measurement in part
 A (sigma_t = dist sigma_c / c^2), as in the synthetic tests of Fang et al. (2015) and Rawlinson & Spakman (2016).
 
-Writes B_DIR/config.yaml (part A's settings, output in B_DIR/output), B_DIR/output/3_disp/dispersion.csv (the
-input of lant inv), B_DIR/output/1_clean/stations_used.csv (for the maps) and B_DIR/true_model.csv.  Then:
+Writes B_DIR/config.yaml (part A's settings, output in B_DIR/output), B_DIR/output/3_disp/data/dispersion.csv (the
+input of lant inv), B_DIR/output/1_clean/data/stations_used.csv (for the maps) and B_DIR/true_model.csv.  Then:
     lant inv -c B_DIR/config.yaml
     lant checker -c B_DIR/config.yaml --size 1
 """
@@ -98,12 +98,12 @@ def main():
     from lant.signal import on_grid
 
     cfg = C.load(a.config)
-    tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"))
+    tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "data", "dispersion.csv"))
     tab = tab[np.isfinite(tab["c_kms"])]
     tab = tab[on_grid(tab["frequency_hz"], P.INV_EVERY)]  # the frequencies lant inv uses
     recs, periods = P.records(tab, "phase")
     sta = np.genfromtxt(
-        os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"),
+        os.path.join(cfg["output_dir"], "1_clean", "data", "stations_used.csv"),
         delimiter=",",
         names=True,
         dtype=None,
@@ -169,12 +169,12 @@ def main():
         st = d * sc / c0**2
         tt = float(ob) + rng.normal() * st
         out_rows.append((s, rcv, d, t, d / tt, sc))
-    os.makedirs(os.path.join(a.out, "output", "3_disp"), exist_ok=True)
-    os.makedirs(os.path.join(a.out, "output", "1_clean"), exist_ok=True)
+    os.makedirs(os.path.join(a.out, "output", "3_disp", "data"), exist_ok=True)
+    os.makedirs(os.path.join(a.out, "output", "1_clean", "data"), exist_ok=True)
     shutil.copy(
-        os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"), os.path.join(a.out, "output", "1_clean")
+        os.path.join(cfg["output_dir"], "1_clean", "data", "stations_used.csv"), os.path.join(a.out, "output", "1_clean", "data")
     )
-    with open(os.path.join(a.out, "output", "3_disp", "dispersion.csv"), "w") as fh:
+    with open(os.path.join(a.out, "output", "3_disp", "data", "dispersion.csv"), "w") as fh:
         fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr\n")
         for s, rcv, d, t, c, sc in out_rows:
             fh.write(

@@ -16,7 +16,6 @@ pair_<pair>.png       three pairs (short, middle, long path): the symmetric corr
                       (dashed)
 """
 
-import os
 
 import h5py
 import numpy as np
@@ -24,6 +23,7 @@ from scipy.signal import butter, resample, sosfiltfilt
 
 from .. import dispersion as D
 from ..signal import analytic_bank, branches, grid_step, sample_at_times
+from ..step import data_dir
 from . import style
 from .style import plt
 
@@ -35,8 +35,8 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
     with np.errstate(all="ignore"):
         med = np.array([np.median(m["c"][ok[:, k], k]) if ok[:, k].sum() else np.nan for k in range(len(freqs))])
     fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi)
-    curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi, vrange=vrange)
-    curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi, vrange=vrange)
+    curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi)
+    curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi)
     rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
@@ -82,45 +82,41 @@ def fj_reference(ref, med, vrange, out, dpi):
     style.save(fig, out, dpi)
 
 
-def curves(v, ok, freqs, v_ref, label, out, dpi, vrange=None):
+def curves(v, ok, freqs, v_ref, label, out, dpi):
+    """Every accepted curve (thin lines, darker where many overlap), their median and 16-84 % range and the reference;
+    below, the number of pairs at each frequency."""
+    from matplotlib.collections import LineCollection
+
     rows = np.where(ok.any(axis=1))[0]
-    fig, ax = plt.subplots(figsize=(8.0, 5.4))
-    step = max(1, rows.size // 2000)
-    for q in rows[::step]:
-        y = np.where(ok[q], v[q], np.nan)
-        ax.plot(freqs, y, "-", color="0.6", lw=0.25, alpha=0.25, rasterized=True)
+    fig, (ax, axn) = plt.subplots(
+        2, 1, figsize=(8.0, 7.0), sharex=True, gridspec_kw=dict(height_ratios=[3.2, 1], hspace=0.05)
+    )
+    segs = [np.c_[freqs[ok[q]], v[q, ok[q]]] for q in rows]
+    alpha = float(np.clip(40.0 / max(rows.size, 1), 0.03, 0.5))  # about 40 overlapping curves reach full grey
+    ax.add_collection(LineCollection(segs, colors="0.3", linewidths=0.5, alpha=alpha, rasterized=True))
     n = ok.sum(axis=0)
     full = n >= max(5, min(50, rows.size // 20))
     with np.errstate(all="ignore"):
-        med = np.array([np.median(v[ok[:, k], k]) if full[k] else np.nan for k in range(len(freqs))])
-        p16 = np.array([np.percentile(v[ok[:, k], k], 16) if full[k] else np.nan for k in range(len(freqs))])
-        p84 = np.array([np.percentile(v[ok[:, k], k], 84) if full[k] else np.nan for k in range(len(freqs))])
-    bars = (np.arange(len(freqs)) % 4 == 2) & full
-    ax.plot(
-        [],
-        [],
-        "-",
-        color="0.6",
-        lw=1.5,
-        label="Pairs (%d%s)" % (rows.size, "" if step == 1 else ", every %d-th drawn" % step),
-    )
-    yerr = np.vstack([med[bars] - p16[bars], p84[bars] - med[bars]])
-    ax.errorbar(freqs[bars], med[bars], yerr=yerr, fmt="none", ecolor="k", elinewidth=1.4, capsize=4, zorder=5)
-    ax.plot(freqs, med, "-", color="k", lw=2.6, zorder=6, label="Median and 16–84 %")
-    ax.plot(freqs, v_ref, "--", color=style.RED, lw=1.6, zorder=7, label="Reference")
+        pct = np.array([np.percentile(v[ok[:, k], k], [16, 50, 84]) if full[k] else [np.nan] * 3 for k in range(len(freqs))])
+    ax.plot([], [], "-", color="0.45", lw=1.5, label="Pairs (%d)" % rows.size)
+    ax.plot(freqs, pct[:, 1], "-", color="k", lw=2.2, zorder=6, label="Median")
+    ax.plot(freqs, pct[:, 0], "--", color="k", lw=1.1, zorder=6, label="16\u201384 %")
+    ax.plot(freqs, pct[:, 2], "--", color="k", lw=1.1, zorder=6)
+    ax.plot(freqs, v_ref, "-", color=style.RED, lw=1.6, zorder=7, label="Reference")
     style.freq_axis(ax, freqs)
+    ax.set_xlabel("")
     good = v[ok]
     if good.size:
         lo, hi = np.percentile(good, [1.0, 99.0])
-        pad = 0.08 * (hi - lo)
-        lo, hi = lo - pad, hi + pad
-        if vrange is not None:
-            lo, hi = min(float(vrange[0]), lo), max(float(vrange[1]), hi)
-        ax.set_ylim(lo, hi)
-    elif vrange is not None:
-        ax.set_ylim(float(vrange[0]), float(vrange[1]))
+        pad = 0.1 * (hi - lo)
+        ax.set_ylim(lo - pad, hi + pad)
     ax.set_ylabel(label)
     ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
+    axn.fill_between(freqs, n, step="mid", color="0.75", lw=0)
+    axn.step(freqs, n, where="mid", color="0.3", lw=1.0)
+    axn.set_ylim(0, max(1, n.max()) * 1.12)
+    axn.set_ylabel("Pairs")
+    axn.set_xlabel("Frequency (Hz)")
     style.save(fig, out, dpi)
 
 
@@ -154,7 +150,7 @@ def rejections(m, ok, ok_u, f, out, dpi):
 
 
 def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
-    with h5py.File(os.path.join(cfg["output_dir"], "2_cc", "stack.h5"), "r") as h:
+    with h5py.File(data_dir(cfg, "2_cc", "stack.h5"), "r") as h:
         x = h["ccf"][q].astype(np.float64)
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
     pos, neg = branches(x[None, :], fs, maxlag)

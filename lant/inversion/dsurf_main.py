@@ -90,7 +90,6 @@ from . import dsurf_input, dsurf_kernels, dsurf_system
 from .dsurf_forward import SYNTHETIC_DICING, forward
 from .least_squares import solve
 from .model_regularization import Regularization
-from .project import KM_PER_DEG
 
 F = np.float32
 # main.f90 lines 521-526: largest velocity change per iteration, km/s.
@@ -305,15 +304,7 @@ def run(directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen
             true_vs = dsurf_input.read_true_model(directory / "MOD.true", c.nx, c.ny, c.nz)
             noise_file = directory / NOISE_FILE if (directory / NOISE_FILE).exists() else None
             obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file)
-        lat_mid = float(c.goxd) - 0.5 * (c.nx - 1) * float(c.dvxd)
-        dx_km = float(c.dvxd) * KM_PER_DEG
-        dy_km = float(c.dvzd) * KM_PER_DEG * max(1e-6, math.cos(math.radians(lat_mid)))
-        c0 = 0.92 * float(np.median(project.vs[:-1, 1:-1, 1:-1]))
-        l_ref = 0.25 * c0 * float(np.exp(np.mean(np.log(c.periods_all))))
-        hx, hy = (l_ref / dx_km) ** 2, (l_ref / dy_km) ** 2
-        reg = Regularization(
-            c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp, hx=hx, hy=hy
-        )
+        reg = Regularization(c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp)
         timings = [
             _iteration(
                 out,

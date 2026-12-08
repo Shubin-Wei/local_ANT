@@ -1,11 +1,11 @@
-"""What every step leaves in its folder besides its results, so that nothing it did is hidden:
+"""Every step's folder, OUTPUT/<n_step>:
 
+figures/      its figures
 params.yaml   the settings it used (the sections of the configuration), the values it derived, each with the
               rule that gave it, and the fixed constants of its methods with their basis
-log.txt       everything it printed (standard output and errors), with the time; when it stops on an error, the
-              full traceback
-summary.txt   the key numbers at the end
-figures/      its figures
+log.txt       everything it printed (standard output and errors), with the time, and its key numbers at the end;
+              when it stops on an error, the full traceback
+data/         its results, the input of the next steps (listed in each step's module)
 """
 
 import datetime
@@ -40,6 +40,11 @@ class _Tee:
             self.fh.flush()
 
 
+def data_dir(cfg, folder, *parts):
+    """A result of the step folder (e.g. "2_cc"): OUTPUT/folder/data/parts."""
+    return os.path.join(cfg["output_dir"], folder, "data", *parts)
+
+
 class Step:
     """One step's folder, log, parameters and summary:
 
@@ -51,6 +56,7 @@ class Step:
         self.cfg = cfg
         self.dir = os.path.join(cfg["output_dir"], folder)
         self.figures = os.path.join(self.dir, "figures")
+        self.data = os.path.join(self.dir, "data")
         self.sections = sections
         self.derived = {}
         self.constants = {}
@@ -58,6 +64,7 @@ class Step:
 
     def __enter__(self):
         os.makedirs(self.figures, exist_ok=True)
+        os.makedirs(self.data, exist_ok=True)
         for name in os.listdir(self.figures):  # the figures of an earlier run of this step
             if name.endswith((".png", ".pdf")):
                 os.remove(os.path.join(self.figures, name))
@@ -78,9 +85,8 @@ class Step:
         dt = time.time() - self.t0
         if kind is None:
             self.numbers["run time (s)"] = round(dt, 1)
-            with open(os.path.join(self.dir, "summary.txt"), "w") as fh:
-                fh.write(summary_text(self.numbers))
-            self.say("done in %.0f s; results in %s" % (dt, self.dir))
+            print("summary\n" + summary_text(self.numbers), end="", flush=True)
+            self.say("done in %.0f s; figures in %s" % (dt, self.figures))
         else:
             self.say("STOPPED after %.0f s: %s" % (dt, value))
             self._log.write("".join(traceback.format_exception(kind, value, tb)))
@@ -97,7 +103,8 @@ class Step:
         return os.path.join(self.figures, name)
 
     def path(self, *parts):
-        return os.path.join(self.dir, *parts)
+        """A result file of this step: in its data/ folder."""
+        return os.path.join(self.data, *parts)
 
     def derive(self, key, value, rule):
         """A value the step computed from the data: kept in params.yaml with its rule, and printed."""

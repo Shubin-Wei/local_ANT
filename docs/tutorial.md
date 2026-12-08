@@ -8,10 +8,10 @@ Every step writes into its own folder of the output directory:
 
 | File | Content |
 |---|---|
-| `params.yaml` | the settings the step used, and every value it derived with the rule that gave it |
-| `log.txt` | everything the step printed (with times) |
-| `summary.txt` | the key numbers |
 | `figures/` | the figures to check |
+| `params.yaml` | the settings the step used, and every value it derived with the rule that gave it |
+| `log.txt` | everything the step printed (with times), ending with the key numbers |
+| `data/` | the results, the input of the next steps (not usually opened) |
 
 ## 0. Input and configuration
 
@@ -36,7 +36,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 For a line of stations add `--array line` (or set `data.array: line` in the file): `lant inv` and `lant checker` then draw sections along the line instead of depth slices and a checkerboard that varies along it. The default, `areal`, is for a 2-D array.
 
-`lant init` reads the record headers, prints the days with records (a file with a wrong time, e.g. 1970-01-01, shows up there: leave it out with `data.start_date`) and writes `my.yaml` with suggested numbers for the sampling rate, the correlation band, the lag window, the segment length and the sub-stack length. The sub-stacks are the groups of the jackknife error, which needs three: the suggestion is the longest that gives three to every pair whose stations recorded together for at least 3 hours, and `lant init` lists for each length how many pairs it would lose and how large the correlation days would be. Above each suggestion it writes the rule and the numbers of your array that gave it (for example `2 x v_fast 3 km/s / longest pair 9.8 km = ...`). Open the file and read it: every setting has a comment. Change what you know better (e.g. `data.response` if your stations do not all have the same instrument). [`examples/example.yaml`](../examples/example.yaml) shows a complete configuration written by `lant init`.
+`lant init` reads the record headers, prints the days with records and writes `my.yaml` with suggested numbers for the first and last day, the sampling rate, the correlation band, the lag window, the segment length and the sub-stack length. The days are the run of consecutive days with the most station-days (the deployment): files with a wrong time (e.g. 1970-01-01) and the scattered records of installation or retrieval fall outside it. The sub-stacks are the groups of the jackknife error, which needs three: 24 hours, the daily correlations of Bensen et al. (2007), when the median pair recorded together for at least 3 days; `lant init` lists for each length how many pairs would have fewer than three and how large the correlation days would be. The suggested sampling rate is the highest the raw rate reaches by an integer factor: how high the measurements go is decided by the data. The log gives the size of the cleaned days; a lower `clean.fs_hz` (with `cc.fmax_hz` at most 0.4 times it) saves disk in proportion. Above each suggestion it writes the rule and the numbers of your array that gave it (for example `2 x v_fast 3 km/s / longest pair 9.8 km = ...`). Open the file and read it: every setting has a comment. Change what you know better (e.g. `data.response` if your stations do not all have the same instrument). [`examples/example.yaml`](../examples/example.yaml) shows a complete configuration written by `lant init`.
 
 ## 1. Cleaning the records: `lant clean -c my.yaml`
 
@@ -44,11 +44,10 @@ What it does: indexes the records, matches them to the stations, and writes ever
 
 Check:
 
-- **`log.txt`**: the station matching (stations without records, records of stations not in the table, stations with several sensors), files that are not seismic records, days that were reused.
+- **`log.txt`**: the station matching (stations without records, records of stations not in the table, stations with several sensors), files that are not seismic records, days that were reused; a line for every day cleaned, and at least once a minute the station-days read so far.
 - **`figures/stations.png`**: are all stations there, in the right place?
-- **`figures/availability.png`** and `availability.csv`: hours of data per station and day. Stations that started late, stopped early or have many gaps show up here.
 
-Results: `days/YYYY-MM-DD.h5` (one array per day: station × sample, NaN where there is no valid sample), `stations_used.csv`, `availability.csv`, `record_index.csv`. A day is cleaned again only when its raw files or the settings change.
+Results (in `data/`): `days/YYYY-MM-DD.h5` (one array per day: station × sample, NaN where there is no valid sample), `stations_used.csv`, `availability.csv`, `record_index.csv`. A day is cleaned again only when its raw files or the settings change.
 
 ## 2. Cross-correlation: `lant cc -c my.yaml`
 
@@ -60,7 +59,7 @@ Check:
 - **`figures/ccf_<band>Hz.png`**: correlations against distance, one figure per sub-band of the correlation band, with edges at periods on the 1-2-5 sequence (… 0.5, 1, 2, 5, 10 s), all periods below 0.5 s in one band (a narrower period range filters a trace to little more than a single period), e.g. 0.1–0.2, 0.2–0.5, 0.5–1, 1–2 and 2–20 Hz for 0.1–20 Hz. Above an image, below wiggles of the correlations averaged in distance bins as wide as the station spacing (rounded to 1-2-5, so a line gives one trace per spacing; doubled until there are at most 250), each pair normalised to its largest value. The lags of a band reach 20 periods of its lowest frequency or 1.1 × the slowest velocity's arrival at the longest pair, whichever is shorter (rounded up to 1-2-5, at most `cc.maxlag_s`), and the distances reach as far as the slowest velocity gets in that time: high bands show the short distances their signal reaches. The log gives the lags, distances and bin width of each band. To redraw them from an existing `2_cc`: `python -m lant.plotting.cc_figures -c config.yaml`. Surface waves are a moveout between the two dashed lines (the velocity range). Seen on both sides of zero lag when the noise comes from all directions; mostly on one side when it comes from one direction.
 - **`figures/ccf_time_*.png`**: three pairs: the stack with its signal window (grey) and noise window (blue), the sub-stacks in time order, and the signal-to-noise ratio of the stack of the first n sub-stacks. The arrival should be stable and the ratio should grow with n. A sub-stack that differs points at a station problem on that day (clock, instrument) or a strong local source. Leave such a station out with `data.exclude_stations`, or such days with `data.start_date` / `end_date`, and run the step again.
 
-Results: `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant export-sac -c my.yaml -o DIR` writes the stack as SAC files for other programs.
+Results (in `data/`): `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant export-sac -c my.yaml -o DIR` writes the stack as SAC files for other programs.
 
 ## 3. Phase and group velocities: `lant disp -c my.yaml`
 
@@ -82,21 +81,21 @@ Check, in this order:
    ```yaml
    disp:
      reference: model
-     reference_file: OUTPUT/4_inv/vs_model.csv
+     reference_file: OUTPUT/4_inv/data/vs_model.csv
    ```
 
-   With the 3-D model (`vs_model.csv`) every pair gets its own reference, the model's phase velocity averaged along the line between its stations (Levshin & Ritzwoller 2001); with the 1-D starting model (`start_model.csv`) all pairs share one. Where the pairs differ by more than about 10 % (basins, faults), a reference centred on the average rejects the pairs that differ most, and the accepted ones are biased towards the average: in the [synthetic example](../examples/synthetic/README.md) (part C) the 3-D reference keeps more of the slow pairs.
+   With the 3-D model (`vs_model.csv`) every pair gets its own reference, the model's phase velocity averaged along the line between its stations (Levshin & Ritzwoller 2001); with the 1-D starting model (`start_model.csv`) all pairs share one.
 
-   With a 3-D reference, repeat `lant inv` and `lant disp` (the configuration stays as it is: each `lant disp` reads the `vs_model.csv` of the last `lant inv` and keeps a copy of it, `3_disp/reference_input_vs_model.csv`; copy `OUTPUT` to keep the results of a pass) until the measurements settle: `lant disp` compares its phase velocities with those of the `dispersion.csv` it replaces and says how many moved by more than half a cycle ("against the previous dispersion.csv: ..."). In part C of the synthetic example 1.5 %, 1.0 % and 0.13 % moved in the second, third and fourth pass; after the fourth no accepted pair was a cycle off (after the second 7 % at one frequency).
+   When the F-J reference covers the measurement band, none of this is needed. The cycle count is chosen from the reference only at the first frequency of each run, where most paths are about 2 wavelengths long and neighbouring counts differ by about 50 % in velocity, so differences between pairs of up to ten-odd percent do not change it; higher frequencies follow the phase. The reference also sets the window of the group arrival (reference group velocity ±`disp.group_window`), so another reference changes which frequencies are accepted, and the accepted values lean towards the reference: a slower reference accepts more of the slow pairs. Using the model of the previous inversion as the reference again and again amplifies this.
 
    On a line array the F-J spectrum is often unclear (few pairs, unevenly spread distances). Then use a 1-D model or a curve from a nearby areal array or from the literature (`disp.reference: model` or `file`).
-2. **`median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.
-3. **`figures/phase_curves.png`**, **`figures/group_curves.png`**: every accepted curve with the median and standard deviation; **`figures/rejections.png`**: how many pairs are accepted at each frequency, and why the others were rejected (reason names in methods, section 5).
+2. **`data/median_vs_reference.csv`**: a deviation of 20 % or more, or one that jumps between frequencies, means wrong cycle counts (the reference is wrong); a steady offset of a few percent is a real difference from the reference.
+3. **`figures/phase_curves.png`**, **`figures/group_curves.png`**: every accepted curve (darker where many overlap), the median, the 16–84 % range and the reference, and below the number of pairs at each frequency; **`figures/rejections.png`**: how many pairs are accepted at each frequency, and why the others were rejected (reason names in methods, section 5).
 4. **`figures/pair_*.png`**: three example pairs: the correlation with the window between the two velocities, the group-velocity image (left) and the phase-velocity image (right; its crests are the possible cycle counts), each with the reference (dashed). The accepted phase velocities should lie on one crest and the group velocities on the energy maximum.
 
 Do not loosen the quality control to get more points: the numbers in `disp` have the bases listed in [parameters.md](parameters.md).
 
-Results: `dispersion.csv` (the accepted values, one row per pair and frequency, columns `c_kms` and `u_kms` with their jackknife errors `sigma_kms` and `u_sigma_kms`, a rejected one left empty; the input of `lant inv`), `measurements.h5` (all values and the reasons of every rejection), `reference.csv`, `fj.h5`, `median_vs_reference.csv`.
+Results (in `data/`): `dispersion.csv` (the accepted values, one row per pair and frequency, columns `c_kms` and `u_kms` with their jackknife errors `sigma_kms` and `u_sigma_kms`, a rejected one left empty; the input of `lant inv`), `measurements.h5` (all values and the reasons of every rejection), `reference.csv`, `fj.h5`, `median_vs_reference.csv`.
 
 ## 4. 3-D inversion: `lant inv -c my.yaml`
 
@@ -105,11 +104,11 @@ What it does: the average curves, the depth nodes and the 1-D starting model, th
 Check:
 
 - **`figures/start_model.png`**: does the starting model fit the average curve?
-- **`figures/residuals.png`** and `residuals.csv`: the residuals of the final model should be smaller than those of the starting model; the rms per period tells where the model fits worse.
+- **`figures/residuals.png`** and `data/residuals.csv`: the residuals of the final model should be smaller than those of the starting model; the rms per period tells where the model fits worse.
 - **`figures/paths.png`**: where the data are.
-- **`figures/slices.png`**, **`figures/sections.png`**: the model in depth slices and along the two sections drawn on the slices. Interpret it only where the resolution test recovers the anomalies.
+- **`figures/slices.png`**, **`figures/sections.png`**: the model at every inverted depth node (at most 12) and along the two sections drawn on the slices. Interpret it only where the resolution test recovers the anomalies.
 
-Results: `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node), `start_model.csv`, `average_curve.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
+Results (in `data/`): `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node), `start_model.csv`, `start_fit.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
 
 ## 5. Resolution test: `lant checker -c my.yaml --size KM`
 
@@ -121,7 +120,7 @@ lant checker -c my.yaml --size 3
 lant checker -c my.yaml --size 3 --flip-depth 0.5
 ```
 
-Check `figures/checker.png` (input and output at each depth) and `recovery.csv` (correlation and slope per depth; the slope is the fraction of the anomaly recovered).
+Check `figures/checker.png` (input and output at each depth) and `data/recovery.csv` (correlation and slope per depth; the slope is the fraction of the anomaly recovered).
 
 ## When something goes wrong
 

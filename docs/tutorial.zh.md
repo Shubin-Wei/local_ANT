@@ -8,10 +8,10 @@
 
 | 文件 | 内容 |
 |---|---|
-| `params.yaml` | 这一步用的设置，以及它推出的每个值和推出规则 |
-| `log.txt` | 这一步打印的全部内容（带时间） |
-| `summary.txt` | 关键数字 |
 | `figures/` | 要检查的图 |
+| `params.yaml` | 这一步用的设置，以及它推出的每个值和推出规则 |
+| `log.txt` | 这一步打印的全部内容（带时间），最后是关键数字 |
+| `data/` | 结果数据，下一步的输入（一般不用打开） |
 
 ## 0. 输入和配置
 
@@ -36,7 +36,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 测线台阵加 `--array line`（或在配置文件里设 `data.array: line`）：`lant inv` 和 `lant checker` 改画沿测线的剖面和沿测线变化的棋盘，不画深度切片。默认的 `areal` 用于面状台阵。
 
-`lant init` 读记录头，列出有记录的日期（时间错的文件，例如 1970-01-01，会在这里显出来，用 `data.start_date` 排除），写出 `my.yaml`，给出采样率、互相关频带、时延窗、段长和子叠加长度的建议值。子叠加是刀切误差的组，至少要 3 组：建议值是让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加；`lant init` 还列出每种长度会丢多少台对、互相关日文件有多大。每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
+`lant init` 读记录头，列出有记录的日期，写出 `my.yaml`，给出起止日期、采样率、互相关频带、时延窗、段长和子叠加长度的建议值。起止日期取台站·天数最多的那段连续日期（布设期间）：时间错的文件（例如 1970-01-01）和布台、收台期间零星的记录不在其中。子叠加是刀切误差的组，至少要 3 组：台对的中位同时记录时间够 3 天时取 24 小时，即 Bensen et al.（2007）的逐日互相关；`lant init` 还列出每种长度会有多少台对不足 3 组、互相关日文件有多大。采样率建议的是原始采样率能整数降到的最高值，能测到多高的频率要由数据决定；日志里写着清洗后数据的大小，降低 `clean.fs_hz`（`cc.fmax_hz` 不超过它的 0.4 倍）可按比例省盘。每个建议值上方写明规则和代入的本台阵数字（例如 `2 x v_fast 3 km/s / longest pair 9.8 km = ...`）。打开文件读一遍，每个设置都有注释；你更清楚的就改（例如台站仪器不全相同时填 `data.response`）。[`examples/example.yaml`](../examples/example.yaml) 是 `lant init` 写出的一份完整配置示例。
 
 ## 1. 数据清洗：`lant clean -c my.yaml`
 
@@ -44,11 +44,10 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 检查：
 
-- **`log.txt`**：台站对应情况（没有记录的台站、表外台站的记录、有多个传感器的台站）、不是地震记录的文件、复用的天。
+- **`log.txt`**：台站对应情况（没有记录的台站、表外台站的记录、有多个传感器的台站）、不是地震记录的文件、复用的天；每清洗完一天写一行，一天较长时至少每分钟写一次已读的台站·天数。
 - **`figures/stations.png`**：台站是否齐全、位置是否正确。
-- **`figures/availability.png`** 和 `availability.csv`：每个台站每天有多少小时数据。开始晚、结束早、缺数多的台站在这里能看出来。
 
-结果：`days/YYYY-MM-DD.h5`（每天一个数组：台站 × 样点，没有有效样点处为 NaN）、`stations_used.csv`、`availability.csv`、`record_index.csv`。只有原始文件或设置变了的天才会重新清洗。
+结果（在 `data/` 里）：`days/YYYY-MM-DD.h5`（每天一个数组：台站 × 样点，没有有效样点处为 NaN）、`stations_used.csv`、`availability.csv`、`record_index.csv`。只有原始文件或设置变了的天才会重新清洗。
 
 ## 2. 互相关：`lant cc -c my.yaml`
 
@@ -60,7 +59,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 - **`figures/ccf_<频段>Hz.png`**：互相关随台距排列，互相关频带按周期的 1-2-5 序列（… 0.5、1、2、5、10 s）分成子频段各画一张，0.5 s 以下的周期合成一段（周期范围更窄时滤波后的波形接近单个周期），例如 0.1–20 Hz 分为 0.1–0.2、0.2–0.5、0.5–1、1–2、2–20 Hz。上为图像，下为按台距分组平均的波形，分组宽度为台间距（取到 1-2-5，测线上大致一个台间距一道；超过 250 组时加倍），每个台对先按自身最大值归一化。每个频段的时窗取该频段最低频率的 20 个周期和最慢速度在最长台对处到时的 1.1 倍中较短者（向上取到 1-2-5，不超过 `cc.maxlag_s`），台距画到最慢速度在这段时间内走到的距离：高频段只显示其信号能到达的短台距。日志里写着每个频段的时窗、台距和分组宽度。已有 `2_cc` 时重画这些图：`python -m lant.plotting.cc_figures -c config.yaml`。面波表现为两条虚线（速度范围）之间的时距同相轴。噪声来自各个方向时零时延两侧都有；来自一个方向时主要在一侧。
 - **`figures/ccf_time_*.png`**：三个台对：叠加波形及其信号窗（灰）和噪声窗（蓝），按时间排列的子叠加，以及前 n 个子叠加的叠加信噪比。到时应稳定，信噪比应随 n 增大。某个子叠加明显不同，说明当天某台有问题（钟差、仪器）或有强的局部源。可用 `data.exclude_stations` 去掉该台，或用 `data.start_date` / `end_date` 去掉这些天，再重跑这一步。
 
-结果：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用。
+结果（在 `data/` 里）：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用。
 
 ## 3. 相速度和群速度：`lant disp -c my.yaml`
 
@@ -82,21 +81,21 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
    ```yaml
    disp:
      reference: model
-     reference_file: OUTPUT/4_inv/vs_model.csv
+     reference_file: OUTPUT/4_inv/data/vs_model.csv
    ```
 
-   用三维模型（`vs_model.csv`）时，每个台对有自己的参考，即模型沿两台连线平均的相速度（Levshin & Ritzwoller 2001）；用一维起始模型（`start_model.csv`）时所有台对共用一条。台对之间相差超过约 10 %（盆地、断裂）时，以平均值为中心的参考会剔掉相差最多的台对，被接受的台对偏向平均值：[合成数据示例](../examples/synthetic/README.zh.md)的 C 部分中，三维参考保留了更多的慢台对。
+   用三维模型（`vs_model.csv`）时，每个台对有自己的参考，即模型沿两台连线平均的相速度（Levshin & Ritzwoller 2001）；用一维起始模型（`start_model.csv`）时所有台对共用一条。
 
-   用三维参考时，反复跑 `lant inv` 和 `lant disp`（配置不用改：每次 `lant disp` 读上一次 `lant inv` 的 `vs_model.csv`，并在 `3_disp/reference_input_vs_model.csv` 留一份副本；要保留某一遍的结果就复制 `OUTPUT`），直到测量值稳定：`lant disp` 会把它的相速度与它要替换的 `dispersion.csv` 比较，报告有多少变了半周以上（“against the previous dispersion.csv: ...”）。合成数据示例的 C 部分，第二、三、四遍分别有 1.5 %、1.0 %、0.13 % 变了半周以上；第四遍后没有被接受的台对差一周（第二遍后单个频率上还有 7 %）。
+   F-J 参考覆盖了测量频段时，不需要这样做。整周数只在每段曲线的起始频率上按参考选，多数台对在那里约为 2 个波长长，相邻整周数的速度差约 50 %，台对之间十几个百分点以内的差别不会选错；更高的频率沿相位连续追踪。参考还决定群到时的搜索窗（参考群速度 ±`disp.group_window`），换参考会改变哪些频率被接受，接受的值偏向参考：参考偏慢，多接受的就是慢的台对。用上一遍反演的模型反复作参考会放大这种偏向。
 
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
-2. **`median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。
-3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线及其中位数和标准差；**`figures/rejections.png`**：每个频率接受了多少台对，其余的被拒原因（原因名称见方法第 5 节）。
+2. **`data/median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。
+3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线（重叠越多颜色越深）、中位数、16–84 % 范围和参考，下方是每个频率的台对数；**`figures/rejections.png`**：每个频率接受了多少台对，其余的被拒原因（原因名称见方法第 5 节）。
 4. **`figures/pair_*.png`**：三个示例台对：互相关及两个速度之间的窗口，左边群速度图像、右边相速度图像（波峰对应各种可能的整周数），虚线为参考。接受的相速度应落在同一条波峰上，群速度应在能量极大上。
 
 不要为了多出点而放宽质控：`disp` 里的数字及其依据见 [parameters.zh.md](parameters.zh.md)。
 
-结果：`dispersion.csv`（接受的值，每行一个台对和频率，`c_kms`、`u_kms` 两列及其刀切误差 `sigma_kms`、`u_sigma_kms`，被拒的一项留空；是 `lant inv` 的输入）、`measurements.h5`（全部值及每个被拒值的原因）、`reference.csv`、`fj.h5`、`median_vs_reference.csv`。
+结果（在 `data/` 里）：`dispersion.csv`（接受的值，每行一个台对和频率，`c_kms`、`u_kms` 两列及其刀切误差 `sigma_kms`、`u_sigma_kms`，被拒的一项留空；是 `lant inv` 的输入）、`measurements.h5`（全部值及每个被拒值的原因）、`reference.csv`、`fj.h5`、`median_vs_reference.csv`。
 
 ## 4. 三维反演：`lant inv -c my.yaml`
 
@@ -105,11 +104,11 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 检查：
 
 - **`figures/start_model.png`**：起始模型是否拟合平均曲线。
-- **`figures/residuals.png`** 和 `residuals.csv`：最终模型的残差应比起始模型小；按周期的均方根说明哪里拟合较差。
+- **`figures/residuals.png`** 和 `data/residuals.csv`：最终模型的残差应比起始模型小；按周期的均方根说明哪里拟合较差。
 - **`figures/paths.png`**：数据覆盖在哪里。
-- **`figures/slices.png`**、**`figures/sections.png`**：模型的深度切片，以及沿切片上所画两条剖面线的剖面。只在分辨率检验能恢复异常的地方解释。
+- **`figures/slices.png`**、**`figures/sections.png`**：模型在反演的每个深度节点（最多 12 个）的切片，以及沿切片上所画两条剖面线的剖面。只在分辨率检验能恢复异常的地方解释。
 
-结果：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`average_curve.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
+结果（在 `data/` 里）：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`start_fit.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
 
 ## 5. 分辨率检验：`lant checker -c my.yaml --size 公里数`
 
@@ -121,7 +120,7 @@ lant checker -c my.yaml --size 3
 lant checker -c my.yaml --size 3 --flip-depth 0.5
 ```
 
-看 `figures/checker.png`（各深度的输入与输出）和 `recovery.csv`（按深度的相关系数和斜率；斜率即恢复的比例）。
+看 `figures/checker.png`（各深度的输入与输出）和 `data/recovery.csv`（按深度的相关系数和斜率；斜率即恢复的比例）。
 
 ## 出错时
 

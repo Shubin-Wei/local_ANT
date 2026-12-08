@@ -38,8 +38,8 @@ def station_map(cfg, stations, out, log=print):
             x=lon,
             y=lat,
             style="t%.2fc" % sym,
-            fill="white",
-            pen="0.6p,black",
+            fill="#d62728",
+            pen="0.5p,black",
             region=R,
             projection=J,
             label="Stations (%d)" % len(stations),
@@ -55,10 +55,8 @@ def station_map(cfg, stations, out, log=print):
             box=Box(fill="white@30", clearance="0.1c"),
         )
         fig.legend(position="jTR+o0.15c", box="+p0.3p,gray60+gwhite@10")
-        if relief:
-            cv.colorbar(6.0, cmap=relief["cpt"], position="JBC+w6c/0.25c+h+o0c/1.0c", frame=["xaf+lElevation (m)"])
 
-    return G.draw(cfg, make, out, log, region=(W, E, S, N), palette="geo")
+    return G.draw(cfg, make, out, log, region=(W, E, S, N), palette="gray")
 
 
 def hull_ring(lon, lat):

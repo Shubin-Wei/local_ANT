@@ -18,6 +18,8 @@ import csv
 import math
 import os
 
+from .step import data_dir
+
 COLUMNS = {
     "network": ("network", "net"),
     "station": ("station", "sta", "name"),
@@ -168,5 +170,5 @@ def read_csv(path):
 def used(cfg):
     """The stations of lant cc and the steps after it: those of the cleaned days (1_clean/stations_used.csv) without
     data.exclude_stations."""
-    sta = read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
+    sta = read_csv(data_dir(cfg, "1_clean", "stations_used.csv"))
     return {k: v for k, v in sta.items() if k not in set(cfg["data"]["exclude_stations"])}

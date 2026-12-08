@@ -46,27 +46,3 @@ def test_damping_rows_pull_towards_the_starting_model():
     np.add.at(A, (rows, cols), vals)
     dv = np.linalg.lstsq(A[8:], rhs[8:], rcond=None)[0]
     assert np.allclose(m.ravel() + dv, 1.0, atol=1e-6)
-
-
-def test_scaled_laplacian_is_grid_spacing_invariant():
-    l_ref = 1.0
-    box_km = 12.0
-    rms_list = []
-    for dx in (0.3, 0.4):
-        nx = int(round(box_km / dx)) + 1
-        ny = nx
-        nz = 1
-        h = (l_ref / dx) ** 2
-        rows, cols, vals = model_regularization.laplacian(nx, ny, nz, hx=h, hy=h, hz=1.0)
-        L = np.zeros((nx * ny, nx * ny))
-        np.add.at(L, (rows, cols), vals)
-        assert np.allclose(L, L.T) and np.allclose(L.sum(1), 0, atol=1e-4)
-        x = np.arange(nx) * dx
-        y = np.arange(ny) * dx
-        yy, xx = np.meshgrid(y, x, indexing="ij")
-        m = np.cos(np.pi * xx / 3.0) * np.cos(np.pi * yy / 3.0)
-        lm = (L @ m.ravel()).reshape(ny, nx)
-        interior = lm[2:-2, 2:-2]
-        rms_list.append(float(np.sqrt(np.mean(interior**2))))
-    ratio = rms_list[0] / rms_list[1]
-    assert 0.85 < ratio < 1.15

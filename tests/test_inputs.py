@@ -7,9 +7,9 @@ from lant import clean, config, init, records, stations
 
 
 def test_stations_after_lant_cc_leave_out_the_excluded(tmp_path):
-    (tmp_path / "1_clean").mkdir()
+    (tmp_path / "1_clean" / "data").mkdir(parents=True)
     stations.write_csv(
-        str(tmp_path / "1_clean" / "stations_used.csv"),
+        str(tmp_path / "1_clean" / "data" / "stations_used.csv"),
         {n: dict(lon=100.0 + k, lat=30.0, elev=0.0) for k, n in enumerate(("XX.A1", "XX.A2", "XX.A3"))},
     )
     cfg = {"output_dir": str(tmp_path), "data": {"exclude_stations": ["XX.A2"]}}
@@ -432,8 +432,10 @@ def test_init_substack_from_the_hours_pairs_recorded_together():
     assert common[0, 1] == 96 and common[0, 2] == 14 and common[0, 3] == 1 and common[2, 3] == 1
     assert per_day == {0: 2, 1: 2, 2: 2, 3: 4, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1}
     sub, rule, table = init.substack(common, per_day, nlag=101)
-    assert sub == 4 and "shortest 14.0 h" in rule and "3 pairs for less" in rule
-    assert table[0][:2] == (24, 2) and table[4][:2] == (4, 0)  # 24 h loses A-C and B-C; 4 h none
+    assert sub == 2 and "median pair recorded together for 8 h" in rule  # hours 96, 14, 14, 1, 1, 1
+    assert table[0][:2] == (24, 5) and table[4][:2] == (4, 3)  # 24 h: all but A-B; 4 h: the 1-h pairs
+    assert init.deployment({0: 160, 2300: 5, 2301: 6, 2302: 6}) == (0, 0)
+    assert init.deployment({0: 160, 2300: 100, 2301: 100}) == (2300, 2301)
     assert "1970-01-01 (1 station); 1970-01-03 to 1970-01-04 (2 days, 2-3 stations)" == init.day_runs(
         {0: 1, 2: 2, 3: 3}
     )

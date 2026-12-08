@@ -15,7 +15,7 @@
      solves for the update with
      smoothing (inv.weight) and damping (inv.damping) of the model itself (lant.inversion.model_regularization).
 
-Results in OUTPUT/4_inv:
+Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
   dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its final outputs (log,
                       residuals, final model, DWS); the same files run with the original DSurfTomo once
                       weight, damp and threshold of DSurfTomo.in are set on its scale (they hold lant's)
@@ -32,7 +32,7 @@ import numpy as np
 
 from .. import resources
 from ..geo import ROUND, nice_number, round_step
-from ..step import Step, need
+from ..step import Step, data_dir, need
 from . import project as P
 from . import start_model as S
 
@@ -52,7 +52,7 @@ def run(cfg):
     from .. import config as C
 
     C.check_inv(cfg)
-    disp = need(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"), "disp")
+    disp = need(data_dir(cfg, "3_disp", "dispersion.csv"), "disp")
     if cfg["data"]["array"] == "areal":  # stations on a line have no hull for the maps: say so before the inversion
         from .. import stations
         from ..plotting import maps
@@ -193,7 +193,7 @@ def run(cfg):
         if inv["grid_km"] is None and n_inner > 25000:
             step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
         solve(pdir, n_cores, step)
-        results(pdir, step.dir, z, vs, step)
+        results(pdir, step.data, z, vs, step)
         from ..plotting import inv_figures
 
         inv_figures.make(cfg, step, pdir)
@@ -226,12 +226,6 @@ def constants(step):
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
         ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
         ("grid margin (cells)", P.MARGIN_CELLS, "nodes beyond the stations on each side (project.MARGIN_CELLS)"),
-        (
-            "horizontal smoothing reference scale",
-            "0.25 x 0.92 median(Vs0) x exp(mean(ln T))",
-            "physical length scale l_ref so (l_ref / dx)^2 in the horizontal Laplacian keeps inv.weight "
-            "independent of inv.grid_km and isotropic in km",
-        ),
     ):
         step.constant(key, value, basis)
 

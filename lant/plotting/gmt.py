@@ -87,30 +87,41 @@ class Canvas:
             self.fig.colorbar(**kw, **extra)
 
 
+RELIEF_SAMPLES = 1000  # nodes across the relief of a map, at least (resampled for display)
+
+
 def relief_source(setting):
     if setting in (None, False, "none", "null"):
         return None
     return (os.environ.get("LANT_RELIEF") or "@earth_relief_03s") if setting == "auto" else str(setting)
 
 
-def relief(canvas, src, region, palette="gray"):
-    """dict(topo, shade, cpt) of the relief cut to region (a little wider): the grid, its hill shading and a colour
-    table, pale grey under model maps, coloured under the station map."""
+def relief(canvas, src, region, palette="pale"):
+    """dict(topo, shade, cpt) of the relief cut to region (a little wider): when it has fewer than RELIEF_SAMPLES nodes
+    across, smoothed (Gaussian, 5 nodes wide) and resampled (bicubic) to that, so that it shows no blocks; its hill
+    shading and a grey colour table, pale under
+    model maps (palette "pale"), darker under the station map ("gray")."""
     import pygmt
 
     W, E, S, N = region
     pad = 0.01
     topo = pygmt.grdcut(grid=src, region=[W - pad, E + pad, S - pad, N + pad])
-    shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="t%g" % (0.22 if palette != "gray" else 0.5))
+    x = topo[topo.dims[-1]].values
+    step = abs(float(x[1] - x[0]))
+    if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
+        topo = pygmt.grdfilter(grid=topo, filter="g%.10g" % (5 * step * 111.195), distance="geo_flatearth1")  # km
+        topo = pygmt.grdsample(grid=topo, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
+    shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="t0.4")
     a, b = float(topo.min()), float(topo.max())
-    if palette == "gray":
+    b = b if b > a else a + 1
+    if palette == "pale":
         cpt = canvas.cpt("relief", "gray", a - 2.5 * (b - a) - 1, b + 0.3 * (b - a) + 1)
     else:
-        cpt = canvas.cpt("relief", "geo", a, b if b > a else a + 1)
+        cpt = canvas.cpt("relief", "gray", a - 0.8 * (b - a), b + 0.15 * (b - a))
     return dict(topo=topo, shade=shade, cpt=cpt)
 
 
-def draw(cfg, make, out, log=print, region=None, palette="gray"):
+def draw(cfg, make, out, log=print, region=None, palette="pale"):
     """make(canvas, relief or None) draws the figure, with the relief of region (W, E, S, N) if possible, else without
     it (and said so) -> out.png."""
     import pygmt
@@ -125,7 +136,7 @@ def draw(cfg, make, out, log=print, region=None, palette="gray"):
             try:
                 with pygmt.config(**THEME):
                     make(canvas, attempt and relief(canvas, attempt, region, palette))
-                    canvas.fig.savefig(out + ".png", dpi=int(cfg["plots"]["dpi"]), crop=True)
+                    canvas.fig.savefig(out + ".png", dpi=int(cfg["plots"]["dpi"]), crop="+m0.1c")  # margin: descenders
                 return out + ".png"
             except pygmt.exceptions.GMTError as exc:
                 if attempt is None:

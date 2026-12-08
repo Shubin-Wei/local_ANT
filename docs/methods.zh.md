@@ -89,8 +89,8 @@ c 等于某个模式的相速度时最大。与开源的 CC-FJpy（Li et al. 202
 
 | 判据 | 默认 | 依据 |
 |---|---|---|
-| 信噪比 ≥ `snr_min`（远滞后背景窗 `max(t_end, 0.5 × maxlag)` 到 `maxlag`） | 5 | 文献常用 5–15（Bensen et al. 2007 取远离面波的尾端噪声窗，对长周期数据用 10） |
-| 路径 ≥ `min_wavelengths` × λ（c）/ `group_min_wavelengths` × λ（U） | 2 / 3 | 远场近似：Bensen et al.（2007）对群速度要求 3 个波长；Luo et al.（2015）表明相速度 1–2 个波长即可；精确 J₀ 互相关的单元测试：3 个波长以上误差在 1.5 % 以内，5 个以上在 0.4 % 以内 |
+| 信噪比 ≥ `snr_min` | 5 | 文献常用 5–15（Bensen et al. 2007 对长周期数据用 10） |
+| 路径 ≥ `min_wavelengths`（c）/ `group_min_wavelengths`（U）个波长（λ = c/f，用实测 c） | 2 / 3 | 远场近似：Bensen et al.（2007）对群速度要求 3；Luo et al.（2015）表明相速度 1–2 个波长即可；精确 J₀ 互相关的单元测试：3 个波长以上误差在 1.5 % 以内，5 个以上在 0.4 % 以内 |
 | σ ≤ `max_jackknife_rel` × c（或 × U） | 2 % | 约定取值；设为 `null` 即不用 |
 | 只留一段连续、至少 `min_points` 个频点 | 6 | 每个台对一段（EGFAnalysisTimeFreq 手册，Yao 等）；长度为约定取值 |
 
@@ -110,7 +110,7 @@ c 等于某个模式的相速度时最大。与开源的 CC-FJpy（Li et al. 202
 
   min (1/N) ‖W(G Δm − r)‖² + (w²/n) ‖L(m + Δm − m₀)‖² + (d²/n) ‖m + Δm − m₀‖²
 
-r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为保留的走时条数，n 为参数个数，L 为整个网格的 7 点 Laplacian（每个节点用它实有的邻点，水平边按 `(l_ref / dx_km)^2` 和 `(l_ref / dy_km)^2` 归一致使 `inv.weight` 不随 `inv.grid_km` 变化），m₀ 为起始模型，w = `inv.weight`，d = `inv.damping`。与 DSurfTomo 的不同：
+r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为保留的走时条数，n 为参数个数，L 为整个网格的 7 点 Laplacian（每个节点用它实有的邻点），m₀ 为起始模型，w = `inv.weight`，d = `inv.damping`。与 DSurfTomo 的不同：
 
 - 平滑和阻尼作用于模型本身而不是每轮更新量（Occam 的 "jumping" 形式；Constable et al. 1987），结果与迭代次数无关；
 - 数据项和模型项取均值，同一权重对任何数据量和节点数含义相同；
@@ -122,7 +122,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 
 **剔除**：残差偏离本周期残差中位数超过 `inv.outlier_mad` × 1.4826 MAD 的走时权重置 0（Rousseeuw & Croux 1993；k = 3 为"非常保守"，Leys et al. 2013）。按周期（相速度和群速度分开）分别算，因为相位误差换成走时误差与周期成正比。
 
-`4_inv/dsurftomo/` 里的工程是 DSurfTomo 的文件格式，原版程序可以直接运行（用原版自己的正则化）。
+`4_inv/data/dsurftomo/` 里的工程是 DSurfTomo 的文件格式，原版程序可以直接运行（用原版自己的正则化）。
 
 ## 7. 分辨率检验（`lant checker`）
 

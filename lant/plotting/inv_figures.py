@@ -32,12 +32,16 @@ def grid_model(rows):
     return lon, lat, dep, V
 
 
+MAX_SLICES = 12  # depth slices drawn at most (three rows of four): every inverted node up to that
+
+
 def slice_depths(cfg, dep):
     want = cfg["plots"]["slice_depths_km"]
     if want:
         return [float(dep[np.argmin(np.abs(dep - z))]) for z in want]
-    idx = np.unique(np.round(np.linspace(0, len(dep) - 1, min(8, len(dep)))).astype(int))
-    return [float(dep[i]) for i in idx]
+    free = dep[:-1] if len(dep) > 1 else dep  # the last node is the fixed half-space, not inverted
+    idx = np.unique(np.round(np.linspace(0, len(free) - 1, min(MAX_SLICES, len(free)))).astype(int))
+    return [float(free[i]) for i in idx]
 
 
 def make(cfg, step, pdir):
@@ -251,7 +255,7 @@ def checker(cfg, step, pdir, z, vs1d):
     true = np.loadtxt(os.path.join(pdir, "Vs_model.real"), ndmin=2)
     syn = np.loadtxt(os.path.join(pdir, "DSurfTomo.inSyn.dat"), ndmin=2)
     dep = np.unique(np.round(syn[:, 2], 4))
-    zs = slice_depths(cfg, dep)[:7]
+    zs = slice_depths(cfg, dep)[: MAX_SLICES - 1]
     layers, labels = [], []
 
     def lay(a, zk):

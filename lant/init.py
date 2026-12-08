@@ -13,11 +13,13 @@ gives; each one is written into the file with the rule that gave it, and every o
   maxlag  r_max / (0.6 v_slow) + 4 / fmin: the group velocity of strongly dispersive layers can be well below the
         slowest phase velocity (0.6: an empirical margin), and four periods after the arrival give the noise window;
   segment  max(2.5 maxlag, 10 / fmin): longer than twice the lag window (circular correlation) and ten periods;
-  substack_hours  the longest of 24, 12, 8, 6, 4, 3, 2, 1 h that gives at least 3 sub-stacks (the jackknife error
-        of lant disp needs 3) to every pair whose stations recorded together for at least 3 h (3 one-hour
-        sub-stacks), so that no pair that can be measured is lost; the hours the two stations of each pair recorded
-        together are counted on an hourly grid.  The log lists, for each length, the pairs it loses and the size of
-        the correlation days: a longer one may be chosen to save disk and time at the cost of those pairs.
+  dates  the run of consecutive UTC days with the most station-days (the deployment): records on other days (a
+        logger clock that was not set, days of installation or retrieval elsewhere) are listed but not used;
+  substack_hours  24 h, the daily correlations of Bensen et al. (2007), when the median pair recorded together for
+        at least 3 days (the jackknife error of lant disp needs 3 sub-stacks); for shorter deployments the longest
+        of 12, 8, 6, 4, 3, 2, 1 h that gives the median pair 3; the hours the two stations of each pair recorded
+        together are counted on an hourly grid.  The log lists, for each length, the pairs with fewer than 3
+        sub-stacks (not measured) and the size of the correlation days.
 """
 
 import math
@@ -113,30 +115,49 @@ def substack(common, per_day, nlag):
     """-> (suggested sub-stack hours, rule, table): see the module text; per_day {UTC day number: stations}."""
     iu, ju = np.triu_indices(common.shape[0], 1)
     t = common[iu, ju]
-    meas = t >= 3.0
-    if not meas.any():
+    t = t[t > 0]
+    if not (t >= 3.0).any():
         raise R.DataError("no two stations recorded together for 3 hours")
-    sub = next(h for h in SUBSTACKS if t[meas].min() / h >= 3)
+    med = float(np.median(t))
+    sub = next((h for h in SUBSTACKS if med / h >= 3), SUBSTACKS[-1])
     pairs = sum(n * (n - 1) // 2 for n in per_day.values())
-    table = [(h, int((meas & (t / h < 3)).sum()), pairs * (24 // h) * nlag * 4 / 1e9) for h in SUBSTACKS]
-    rule = (
-        "%d pairs recorded together for at least 3 h (shortest %.1f h, median %.1f h; %d pairs for less): the "
-        "longest sub-stack giving each of them 3 for the jackknife"
-        % (meas.sum(), t[meas].min(), np.median(t[meas]), (~meas & (t > 0)).sum())
-    )
-    return sub, rule, table
+    table = [(h, int((t / h < 3).sum()), pairs * (24 // h) * nlag * 4 / 1e9) for h in SUBSTACKS]
+    how = "daily sub-stacks (Bensen et al. 2007)" if sub == 24 else "the longest sub-stack giving it 3"
+    return sub, "the median pair recorded together for %.0f h: %s" % (med, how), table
+
+
+def runs(days):
+    """UTC day numbers -> the runs of consecutive days [[day, ...], ...]."""
+    days = sorted(days)
+    out, k0 = [], 0
+    for k in range(1, len(days) + 1):
+        if k == len(days) or days[k] != days[k - 1] + 1:
+            out.append(days[k0:k])
+            k0 = k
+    return out
+
+
+def deployment(per_day):
+    """-> (first, last) UTC day number of the run of consecutive days with the most station-days."""
+    best = max(runs(per_day), key=lambda run: sum(per_day[d] for d in run))
+    return best[0], best[-1]
+
+
+def within(recs, first, last):
+    """The records cut to the UTC days first..last (day numbers); stations without records there left out."""
+    lo, hi = first * R.DAY, (last + 1) * R.DAY
+    out = {}
+    for n, rs in recs.items():
+        kept = [dict(r, start=max(r["start"], lo), end=min(r["end"], hi)) for r in rs if r["end"] > lo and r["start"] < hi]
+        if kept:
+            out[n] = kept
+    return out
 
 
 def day_runs(per_day):
     """'1970-01-01 (1 station); 2026-09-15 to 2026-09-28 (14 days, 106-164 stations)': consecutive UTC days."""
-    days = sorted(per_day)
-    runs, k0 = [], 0
-    for k in range(1, len(days) + 1):
-        if k == len(days) or days[k] != days[k - 1] + 1:
-            runs.append(days[k0:k])
-            k0 = k
     out = []
-    for run in runs:
+    for run in runs(per_day):
         n = [per_day[d] for d in run]
         sta = (
             "%d station%s" % (n[0], "" if n[0] == 1 else "s")
@@ -193,7 +214,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
     rows, bad = R.build_index(
-        raw_dir, os.path.join(out_dir, "1_clean", "record_index.csv"), n_cores, table=table, channel=channel
+        raw_dir, os.path.join(out_dir, "1_clean", "data", "record_index.csv"), n_cores, table=table, channel=channel
     )
     if 0 < len(bad) <= 5:
         for f, why in bad:
@@ -205,13 +226,18 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
         print("  " + n)
     if len(recs) < 2:
         raise R.DataError("fewer than two stations of the table have %s records under %s" % (channel, raw_dir))
-    rates = sorted({r[0]["fs"] for r in recs.values()})
-    sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
+    _, per_day = common_hours(recs, sorted(recs))
+    print("records on %s" % day_runs(per_day))
+    first, last = deployment(per_day)
+    recs = within(recs, first, last)
     names = sorted(recs)
     common, per_day = common_hours(recs, names)
-    print("records on %s" % day_runs(per_day))
+    rates = sorted({r[0]["fs"] for r in recs.values()})
+    sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
+    sug["data.start_date"] = (R.day_name(first * R.DAY), "first day of the run of consecutive days with the most station-days")
+    sug["data.end_date"] = (R.day_name(last * R.DAY), "its last day: records on other days are not used")
     nlag = 2 * int(round(sug["cc.maxlag_s"][0] * sug["clean.fs_hz"][0])) + 1
-    sub, rule, table = substack(common, per_day, nlag)
+    sub, rule, sub_table = substack(common, per_day, nlag)
     sug["cc.substack_hours"] = (sub, rule)
     values = {
         "output_dir": os.path.abspath(out_dir),
@@ -227,33 +253,12 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
         "%d stations with records, longest pair %.3f km, median station spacing %.3f km"
         % (geom["stations"], geom["longest_pair_km"], geom["median_spacing_km"])
     )
-    lon = np.array([table[n]["lon"] for n in names])
-    lat = np.array([table[n]["lat"] for n in names])
-    iu, ju = np.triu_indices(len(names), 1)
-    dists = np.atleast_1d(geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0])
-    valid_d = dists[dists > 0.01]
-    if valid_d.size:
-        d05 = float(np.percentile(valid_d, 5))
-        f_hi = 2.0 * float(vrange[0]) / d05
-        fmax_need = f_hi * (1.0 + HALF)
-        if fmax_need < sug["cc.fmax_hz"][0]:
-            print(
-                "  short-pair reach (5%% distance %.2f km at %g km/s): ~%.2g Hz "
-                "(cc.fmax_hz >= %.2g Hz, clean.fs_hz >= %.2g Hz preserves the full data limit)"
-                % (d05, float(vrange[0]), f_hi, geo.nice_number(fmax_need, "up", geo.ROUND), geo.nice_number(fmax_need / 0.4, "up", geo.ROUND))
-            )
     for k, (v, rule) in sug.items():
         print("  %s = %s   (%s)" % (k, v, rule))
     print(
-        "  sub-stack hours: pairs with fewer than 3 sub-stacks (not measured), size of 2_cc/days:  "
-        + ",  ".join("%d h: %d, %.3g GB" % row for row in table)
+        "  sub-stack hours: pairs with fewer than 3 sub-stacks (not measured), size of 2_cc/data/days:  "
+        + ",  ".join("%d h: %d, %.3g GB" % row for row in sub_table)
     )
-    est_gb = next(gb for h, _, gb in table if h == sub)
-    if est_gb > 10.0:
-        print(
-            "  note: 2_cc/days is ~%.3g GB at %d h; choose a longer cc.substack_hours above to save disk and time"
-            % (est_gb, sub)
-        )
     nsd, fs = sum(per_day.values()), sug["clean.fs_hz"][0]
     print(
         "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x 4 bytes); a lower "

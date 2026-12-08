@@ -4,6 +4,16 @@
 
 Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their documents.
 
+## 3.2.0 (2026-12-06)
+
+**Each step folder shows the figures and the settings only**: `figures/`, `params.yaml` and `log.txt` at the top of the step folder, every other result in `data/` (e.g. `3_disp/data/dispersion.csv`, `4_inv/data/vs_model.csv`); the key numbers end `log.txt`, there is no `summary.txt`. A 3.1 project needs its results moved into `data/` to be continued.
+
+- `lant init` suggests the first and last day: the run of consecutive days with the most station-days (the deployment), leaving out records with a wrong clock and the scattered records of installation and retrieval; the sub-stack length is 24 h (the daily correlations of Bensen et al. 2007) when the median pair recorded together for 3 days, no longer as short as 1 h so as to lose no pair at all; the "short-pair reach" note, which contradicted the suggested sampling rate, is gone.
+- `lant clean` reports the station-days read at least once a minute while a day takes long.
+- Rules without a mature basis removed: dynamic-programming tracking of the group ridge (back to the envelope maximum in the window), the spatial-consistency rejection, `disp.max_wavelengths`, `disp.slope_range`, `disp.outlier_mad`, `cc.notch_hz: auto`, the wavelength scaling of the horizontal Laplacian; the SNR noise window is again from two periods after the signal window to the end of the lags; `disp.reference_error` is 0.1 again. Kept: at least 3 wavelengths for group velocities (`disp.group_min_wavelengths`, Bensen et al. 2007) and manual notches `cc.notch_hz: [[f, half_width], ...]` (`lant cc` lists the lines it finds in the log).
+- No data-availability figure any more (`availability.csv` stays in `1_clean/data`); the station map on grey hill-shaded relief with red stations, the relief smoothed and resampled when zoomed in, without blocks; the dispersion-curve figures draw every curve (darker where many overlap), the median, 16–84 % and the reference, with the number of pairs per frequency below; depth slices and checkerboards at every inverted depth node (at most 12).
+- Tutorial: with an F-J reference that covers the measurement band one pass is enough; the reference also sets the window of the group arrival, so another reference makes the accepted values lean towards it, and using the previous model as the reference again and again amplifies this.
+
 ## 3.1.0 (2026-11-27)
 
 **New step `lant clean`** before `lant cc`: every UTC day of every station is cleaned (gaps kept, median removed, response removed if given, low-pass and decimation) and written to `1_clean/days/YYYY-MM-DD.h5`, with `availability.csv` and `figures/availability.png` (hours of data per station and day). `lant cc` reads these days; it can be run again with other settings, stations or days without reading the raw records.

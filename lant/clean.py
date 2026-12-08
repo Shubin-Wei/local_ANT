@@ -5,7 +5,7 @@ cleaned (lant.records.read_day): the samples of the UTC day 00:00-24:00, gaps ke
 instrument response removed when data.response is given, anti-alias low-pass and decimation to clean.fs_hz.
 Nothing is discarded here for its amplitude: lant cc leaves out the segments with gaps or large amplitudes.
 
-Results in OUTPUT/1_clean:
+Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
   record_index.csv     every raw record found (headers)
   stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data (and start, end: the
                        station's time at its place, when the table gives it)
@@ -19,7 +19,7 @@ import hashlib
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool
+from multiprocessing import Pool, TimeoutError, Value
 
 import h5py
 import numpy as np
@@ -87,12 +87,14 @@ def _reusable(path, opt, src):
         return False
 
 
+PROGRESS_S = 60  # a progress line at least this often (s)
 G = {}  # per worker process (set by _init)
 
 
-def _init(shared, threads):
+def _init(shared, threads, done):
     G.update(shared)
     G["threads"] = threads
+    G["done"] = done  # station-days read so far, by all workers (the progress lines)
     resources.limit_threads(1)
 
 
@@ -106,6 +108,8 @@ def _one_day(t0):
         with h5py.File(path, "r") as h:
             names = [s.decode() for s in h["stations"][:]]
             hours = dict(zip(names, h["hours"][:].tolist()))
+        with G["done"].get_lock():
+            G["done"].value += len(want)
         return name, "reused (same settings and raw files)", hours
     start = time.time()
     band = tuple(opt["prefilter_hz"]) if G.get("inv") is not None else None
@@ -119,6 +123,9 @@ def _one_day(t0):
             return s, R.read_day(recs[s], t0, opt["fs"], G.get("inv"), band)
         except Exception as exc:
             return s, exc
+        finally:
+            with G["done"].get_lock():
+                G["done"].value += 1
 
     with ThreadPoolExecutor(min(READ_THREADS, G["threads"])) as ex:
         for s, got in ex.map(read, want):
@@ -211,10 +218,18 @@ def run(cfg):
         os.makedirs(out_dir, exist_ok=True)
         shared = dict(opt=opt, records=recs, out_dir=out_dir, inv=inv)
         hours = {}
-        with Pool(nproc, initializer=_init, initargs=(shared, threads)) as pool:
-            for k, (day, msg, h) in enumerate(pool.imap_unordered(_one_day, days)):
-                step.say("  day %s: %s   [%d/%d]" % (day, msg, k + 1, len(days)))
+        total_sd = sum(1 for t in days for rows in recs.values() if any(r["end"] > t and r["start"] < t + R.DAY for r in rows))
+        done = Value("i", 0)
+        with Pool(nproc, initializer=_init, initargs=(shared, threads, done)) as pool:
+            it = pool.imap_unordered(_one_day, days)
+            while len(hours) < len(days):
+                try:
+                    day, msg, h = it.next(timeout=PROGRESS_S)
+                except TimeoutError:  # a day takes long (many stations, high rate): the station-days read so far
+                    step.say("  station-days read: %d / %d" % (done.value, total_sd))
+                    continue
                 hours[day] = h
+                step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
         keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))

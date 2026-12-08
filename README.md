@@ -57,15 +57,18 @@ What to look at after each step: [tutorial](docs/tutorial.md).
 ## Results
 
 ```
-OUT/1_clean/       days/*.h5 (cleaned station-days), availability.csv, stations_used.csv, record_index.csv
-OUT/2_cc/          stack.h5, days/*.h5 (sub-stacks)
-OUT/3_disp/        dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
-OUT/4_inv/         vs_model.csv, start_model.csv, residuals.csv, dsurftomo/
-OUT/5_checker_*/   recovery.csv
-every step also:   params.yaml, log.txt, summary.txt, figures/
+OUT/<step>/figures/   the figures to check
+OUT/<step>/params.yaml  settings used, values derived and their rules
+OUT/<step>/log.txt    everything printed, ending with the key numbers
+OUT/<step>/data/      the results:
+  1_clean   days/*.h5 (cleaned station-days), stations_used.csv, availability.csv, record_index.csv
+  2_cc      stack.h5, days/*.h5 (sub-stacks)
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_checker recovery.csv
 ```
 
-Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/dsurftomo/` is a project in DSurfTomo's format.
+Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.
 
 ## Synthetic example
 

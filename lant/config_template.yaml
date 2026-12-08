@@ -32,8 +32,8 @@ cc:                           # step 2: cross-correlation (lant cc)
                               #   (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off
   substack_hours: 24          # length of the sub-stacks kept for the error estimate (24: one per day)
   max_distance_km: null       # correlate only pairs up to this distance (null: all pairs)
-  notch_hz: null              # narrowband spectral lines (e.g. logger clock or machinery): null (diagnose & warn),
-                              #   auto (zero-phase notch coherent spikes in the stack), or [[f_Hz, half_width_Hz], ...]
+  notch_hz: null              # narrowband spectral lines (e.g. logger clock or machinery) to notch out, zero-phase:
+                              #   [[f_Hz, half_width_Hz], ...]; null: none (lant cc warns of the lines it finds)
 
 disp:                         # step 3: phase and group velocities (lant disp)
   fmin_hz: null               # measurement band (null: the correlation band); measured at 1.0, 1.1, ... 1.9, 2.0,
@@ -53,16 +53,12 @@ disp:                         # step 3: phase and group velocities (lant disp)
   snr_min: 5.0                # signal-to-noise ratio of the arrival at least this (EGFAnalysisTimeFreq: 5)
   min_wavelengths: 2.0        # path at least this many wavelengths (EGFAnalysisTimeFreq: 2; Bensen et al. 2007: 3)
   group_min_wavelengths: 3.0  # path at least this many wavelengths for group velocity U (Bensen et al. 2007)
-  max_wavelengths: 12.0       # maximum path length in wavelengths (Xu et al. 2021; null: no limit)
   max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c or U (null: not used); a pair
                               #   with fewer than 3 sub-stacks has no error estimate and is then rejected
-  reference_error: 0.15       # largest relative error of the reference assumed where the cycle count is set: the
+  reference_error: 0.1        # largest relative error of the reference assumed where the cycle count is set: the
                               #   count is taken only where the path is at most 1 / (2 x this) wavelengths long
   slip_cycles: 0.3            # the phase is followed from frequency to frequency; a jump larger than this
                               #   fraction of a cycle ends the curve
-  slope_range: [-1.5, 0.3]    # [min, max] of d ln c / d ln f between adjacent frequencies (Xu et al. 2021; null: off)
-  outlier_mad: 3.0            # reject per-frequency values beyond k x 1.4826 MAD from median (Ma et al. 2024; null: off)
-  spatial_consistency: true   # reject values inconsistent with overlapping nearby paths (Xu et al. 2021)
   min_points: 6               # a curve needs at least this many consecutive frequencies
 
 inv:                          # step 4: 3-D inversion (lant inv)
@@ -89,7 +85,7 @@ plots:
   sections: true              # areal array: draw automatic principal-axis sections (sections.png) and their
                               #   lines on slices.png (line arrays always draw the section along the line)
   vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % under the stations)
-  slice_depths_km: null       # depths of the map slices (null: up to 8 depth nodes)
+  slice_depths_km: null       # depths of the map slices (null: every inverted depth node, at most 12)
   dpi: 300
 
 cores: auto                   # auto: 80 % of the idle cores; or a number

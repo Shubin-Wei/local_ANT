@@ -42,8 +42,8 @@
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 10 | 最大振幅超过该台站日标准差这么多倍的段不用（NoisePy，Jiang & Denolle 2020）；0 为不用 |
 | `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组，不足的台对不测量）。`lant init` 建议让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加，并列出每种长度丢的台对数和 `2_cc/days` 的大小：短的保住重叠短的台对，长的省磁盘和时间 |
-| `notch_hz` | `null` | 叠加互相关中的窄带单频干扰：`null` 仅诊断报警不修改；`auto` 自动检测并做零相位升余弦陷波；或手动指定 `[[f_Hz, 半宽_Hz], ...]` |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对（超大台阵省内存和磁盘） |
+| `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带单频干扰：`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波（lant cc 在日志中列出它找到的谱线） |
 
 ## disp（第 3 步）
 
@@ -59,13 +59,9 @@
 | `snr_min` | 5 | 到时的最低信噪比（EGFAnalysisTimeFreq 的默认值，Yao et al. 2006；文献常用 5–15） |
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
 | `group_min_wavelengths` | 3 | 群速度 U 的最短路径（波长数）（Bensen et al. 2007 第 5 节） |
-| `max_wavelengths` | 12 | 最长路径（波长数；Xu et al. 2021 第 5.2 节：高频散射与整周模糊限制可靠频散在约 10–20 λ 以内）；`null` 不限 |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限（约定；`null` 为不用） |
-| `reference_error` | 0.15 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
+| `reference_error` | 0.1 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
 | `slip_cycles` | 0.3 | 相位跳动超过这么多周时曲线结束（AFTAN） |
-| `slope_range` | `[-1.5, 0.3]` | 相邻频点对数斜率 `d ln c / d ln f` 的允许范围（Xu et al. 2021；Yao 2015）；`null` 关闭 |
-| `outlier_mad` | 3 | 逐频率剔除偏离中位数超过 k × 1.4826 MAD 的离群测值（Ma et al. 2024；Leys et al. 2013）；`null` 关闭 |
-| `spatial_consistency` | `true` | 剔除与端点相近的重叠路径群组明显不一致的测值（Xu et al. 2021 第 5.1 节） |
 | `min_points` | 6 | 接受曲线的最少连续频点数（约定） |
 
 ## inv（第 4 步）
@@ -97,6 +93,6 @@
 | `plots.relief` | `auto` | 地图底下的地形：`auto` 优先使用环境变量 `LANT_RELIEF`，未设置时用 GMT 的 `@earth_relief_03s`（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
 | `plots.sections` | `true` | 面状台阵：是否画两条主方向自动剖面（`sections.png`）并在 `slices.png` 上叠画剖面线（`false` 跳过；线状台阵始终沿测线画剖面） |
 | `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张切片有各自的色标 |
-| `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：最多 8 个深度节点） |
+| `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：反演的每个深度节点，最多 12 个） |
 | `plots.dpi` | 300 | PNG 图的分辨率 |
 | `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或给数字 |

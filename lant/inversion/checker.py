@@ -9,7 +9,7 @@ same settings as the real data.  Noise: checker.noise auto takes, per period, th
 (1.4826 MAD) of the residuals the 3-D model leaves (so the synthetic data are about as noisy as the real data,
 Rawlinson & Spakman 2016); a number is used as the standard deviation in seconds for every period.
 
-Results in OUTPUT/5_checker_<size>km[_flip<depth>km]:
+Results in OUTPUT/5_checker_<size>km[_flip<depth>km]/data (the figures in its figures/):
   dsurftomo/     the project (MOD.true is the true model)
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
                  perturbation; the slope is the fraction of the anomaly the inversion recovers at that size
@@ -21,7 +21,7 @@ import shutil
 import numpy as np
 
 from .. import resources
-from ..step import Step, need
+from ..step import Step, data_dir, need
 from . import dsurf_input
 from . import project as P
 from .run import DIR as INV_DIR
@@ -51,7 +51,7 @@ def run(cfg, size, flip=None):
     from .. import config as C
 
     C.check_checker(cfg, size, flip)
-    src = os.path.join(cfg["output_dir"], INV_DIR, PROJECT)
+    src = data_dir(cfg, INV_DIR, PROJECT)
     need(os.path.join(src, "DSurfTomo.inMeasure.dat"), "inv")
     with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])

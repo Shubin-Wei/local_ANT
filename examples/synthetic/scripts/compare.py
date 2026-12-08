@@ -61,7 +61,7 @@ def dispersion(out, configs):
     for col, path in enumerate(configs):
         cfg = C.load(path)
         name = open(os.path.join(os.path.dirname(cfg["output_dir"]), "info.txt")).read().split()[1].rstrip(";")
-        tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "dispersion.csv"))
+        tab = read_dispersion(os.path.join(cfg["output_dir"], "3_disp", "data", "dispersion.csv"))
         modes = M.read_table(os.path.join(M.HERE, "modes_%s.csv" % name))
         f0, c0, u0, _ = modes[0]
         freqs = np.unique(tab["frequency_hz"])
@@ -120,8 +120,8 @@ def model(out, bdir, depths=(0.06, 0.15, 0.3, 0.4)):
     from lant.plotting.inv_figures import grid_model
 
     cfg = C.load(os.path.join(bdir, "config.yaml"))
-    sta = ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "stations_used.csv"))
-    r = np.loadtxt(os.path.join(cfg["output_dir"], "4_inv", "vs_model.csv"), delimiter=",", skiprows=1)
+    sta = ST.read_csv(os.path.join(cfg["output_dir"], "1_clean", "data", "stations_used.csv"))
+    r = np.loadtxt(os.path.join(cfg["output_dir"], "4_inv", "data", "vs_model.csv"), delimiter=",", skiprows=1)
     from scipy.interpolate import RegularGridInterpolator
 
     rays = grid_model(r[:, [0, 1, 2, 5]])[3] > 0  # DWS > 0 [nlon, nlat, nz]
@@ -386,7 +386,7 @@ def pair_errors(cdir, output):
     nf = int(np.sum((t["sta1"] == t["sta1"][0]) & (t["sta2"] == t["sta2"][0])))
     truth = {(t["sta1"][k], t["sta2"][k]): k for k in range(0, len(t), nf)}
     d = np.genfromtxt(
-        os.path.join(output, "3_disp", "dispersion.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8"
+        os.path.join(output, "3_disp", "data", "dispersion.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8"
     )
     freqs = np.unique(d["frequency_hz"])
     ff = t["frequency_hz"][:nf]
