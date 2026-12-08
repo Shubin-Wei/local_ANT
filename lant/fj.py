@@ -35,15 +35,16 @@ def fj_integral(X, r, k):
 
 
 def image(ccf, dist, fs, freqs, c, log=None):
-    """|I(f, c)| [nfreq, nc] of the correlations ccf [npair, 2L+1] at distances dist (km); log: a line per tenth of
-    the frequencies."""
+    """max(I(f, c), 0) [nfreq, nc] of the correlations ccf [npair, 2L+1] at distances dist (km): the positive main
+    lobes, as Wang et al. (2019) and CC-FJpy (Li et al. 2021) (|I| would turn the negative side lobes of J0 into
+    false ridges); log: a line per tenth of the frequencies."""
     L = (ccf.shape[1] - 1) // 2
     lag = np.arange(-L, L + 1) / fs
     X = spectrum_at(ccf, lag, freqs)
     out = np.zeros((len(freqs), len(c)))
     every = max(1, len(freqs) // 10)
     for i, f in enumerate(freqs):
-        out[i] = np.abs(fj_integral(X[:, i], dist, 2 * np.pi * f / c))
+        out[i] = np.maximum(fj_integral(X[:, i], dist, 2 * np.pi * f / c), 0.0)
         if log and ((i + 1) % every == 0 or i + 1 == len(freqs)):
             log("  F-J spectrum: %d / %d frequencies" % (i + 1, len(freqs)))
     return out

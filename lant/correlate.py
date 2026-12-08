@@ -3,9 +3,9 @@
 Input: the cleaned days of lant clean (1_clean/days), without the stations of data.exclude_stations and the days
 outside data.start_date / end_date.  For every day:
   1. segments of cc.segment_s, overlapping by cc.overlap (Welch averaging, Seats et al. 2012); a segment is not used
-     when it has a gap or when its largest |amplitude| exceeds cc.max_over_std x the standard deviation of the
-     station-day (earthquakes, glitches; NoisePy's max_over_std, Jiang & Denolle 2020); each segment: linear trend
-     removed, 5 % cosine taper;
+     when it has a gap or when its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
+     (1.4826 MAD, Rousseeuw & Croux 1993; Leys et al. 2013) of the station-day (earthquakes, glitches; NoisePy's
+     max_over_std, Jiang & Denolle 2020); each segment: linear trend removed, 5 % cosine taper;
   2. cross-coherence of the two spectra, C_ij(f) = F_i*(f) F_j(f) / (|F_i(f)| |F_j(f)|): spectral whitening of both
      records (Bensen et al. 2007), the form compared and recommended by Xu et al. (2021) for high-frequency dense
      arrays; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
@@ -57,6 +57,12 @@ def segment_starts(n_samples, seg, overlap):
     return np.arange(0, n_samples - seg + 1, step)
 
 
+def robust_std(x):
+    """1.4826 MAD: the standard deviation of Gaussian noise, which a blast taking part of the day does not inflate
+    (the plain standard deviation of such a day lets through segments many times the noise)."""
+    return 1.4826 * np.median(np.abs(x - np.median(x)))
+
+
 def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     """Cross-coherence of the pairs (iu, ju) of one day.
 
@@ -75,7 +81,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     win[:tl], win[-tl:] = w, w[::-1]
     ns, npair = X.shape[0], iu.size
     starts = segment_starts(X.shape[1], n, opt["overlap"])
-    day_std = np.array([X[i, OK[i]].std() if OK[i].any() else np.nan for i in range(ns)])
+    day_std = np.array([robust_std(X[i, OK[i]]) if OK[i].any() else np.nan for i in range(ns)])
     sub_len = X.shape[1] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
     ccf = np.zeros((nsub, npair, 2 * L + 1), np.float32)

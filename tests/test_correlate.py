@@ -46,3 +46,25 @@ def test_detect_spectral_lines_and_zero_phase_notch():
     sym_pulse = np.exp(-0.5 * (t / 0.2) ** 2)[None, :]
     out = apply_notches(sym_pulse, fs, [(4.5, 0.06)])
     assert np.allclose(out[0], out[0, ::-1], atol=1e-12)
+
+
+def test_robust_std_leaves_out_interference_on_a_day_with_a_blast():
+    from lant.correlate import day_ccf, robust_std, segment_starts
+
+    fs, seg = 10.0, 600.0
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(3, int(86400 * fs))).astype(np.float32)
+    blast = slice(int(10000 * fs), int(10030 * fs))  # 30 s at 500 x RMS
+    noise = slice(int(40000 * fs), int(40120 * fs))  # 120 s at 20 x RMS
+    X[0, blast] *= 500
+    X[0, noise] *= 20
+    OK = np.ones(X.shape, bool)
+    assert np.abs(X[0, noise]).max() < 10 * X[0].std()  # the plain standard deviation lets it through
+    assert abs(robust_std(X[0]) - 1) < 0.01
+    opt = dict(fs=fs, segment=seg, maxlag=20.0, fmin=0.5, fmax=4.0, overlap=0.5, max_over_std=10.0)
+    iu, ju = np.triu_indices(3, 1)
+    _, _, used, _ = day_ccf(X, OK, iu, ju, opt, 1)
+    starts = segment_starts(X.shape[1], int(seg * fs), 0.5)
+    hit = lambda s: (starts < s.stop) & (starts + int(seg * fs) > s.start)
+    assert used[1] == used[2] == starts.size
+    assert used[0] == starts.size - (hit(blast) | hit(noise)).sum()

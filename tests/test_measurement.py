@@ -432,6 +432,9 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
         h.attrs["stack_size"] = st.st_size
         h.attrs["stack_mtime"] = st.st_mtime_ns
         h.attrs["fj_max_distance_km"] = -1.0
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None) is None  # of lant <= 3.2: |I|
+    with h5py.File(fj_path, "a") as h:
+        h.attrs["fj_format"] = disp_run.FJ_FORMAT
 
     got = disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None)
     assert got is not None and np.allclose(got, img)
@@ -450,3 +453,22 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
     msgs = []
     out = reference.build(cfg, None, None, 50.0, freqs, log=msgs.append, fj_image=fake_img)
     assert out["fj_image"] is fake_img and any("reused from fj.h5" in m for m in msgs)
+
+
+def test_fj_spectrum_negative_side_lobes_give_no_ridge():
+    rng = np.random.default_rng(31)
+    x, y = rng.uniform(-4, 4, 20), rng.uniform(-4, 4, 20)
+    iu, ju = np.triu_indices(20, 1)
+    dist = np.hypot(x[iu] - x[ju], y[iu] - y[ju])
+    ccf = j0_correlations(dist)
+    f = np.array([2.0])
+    c = np.arange(1.0, 4.5, 0.005)
+    L = int(MAXLAG * FS)
+    X = fj.spectrum_at(ccf, np.arange(-L, L + 1) / FS, f)[:, 0]
+    I = fj.fj_integral(X, dist, 2 * np.pi * f[0] / c)
+    lobe = int(np.argmin(I))  # the deepest negative side lobe: |I| makes it a peak
+    assert I[lobe] < -0.2 * I.max() and 0 < lobe < len(c) - 1
+    img = fj.image(ccf, dist, FS, f, c)[0]
+    assert img[lobe] == 0 and img.min() == 0
+    assert np.array_equal(img, np.maximum(I, 0))
+    assert abs(c[np.argmax(img)] / C_TRUE(2.0) - 1) < 0.015

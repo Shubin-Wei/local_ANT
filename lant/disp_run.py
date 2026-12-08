@@ -3,7 +3,7 @@
 Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   reference.csv            the reference curve used, its group velocity and the F-J picks
   reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
-  fj.h5                    the F-J spectrum (frequencies, velocities, |I|)
+  fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0))
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS)
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
@@ -56,6 +56,9 @@ def measurement_band(cfg, step):
     return f
 
 
+FJ_FORMAT = 2  # fj.h5 holding max(I, 0); the files of lant <= 3.2 (no fj_format) hold |I| and are not reused
+
+
 def _reusable_fj(path, stack_path, freqs, c_scan, max_dist):
     if not os.path.exists(path):
         return None
@@ -64,7 +67,8 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist):
     try:
         with h5py.File(path, "r") as h:
             same = (
-                h.attrs.get("stack_size") == st.st_size
+                h.attrs.get("fj_format") == FJ_FORMAT
+                and h.attrs.get("stack_size") == st.st_size
                 and h.attrs.get("stack_mtime") == st.st_mtime_ns
                 and float(h.attrs.get("fj_max_distance_km", -2.0)) == want_dist
                 and h["freqs"].shape == freqs.shape
@@ -128,6 +132,7 @@ def run(cfg):
         md = cfg["disp"]["fj_max_distance_km"]
         with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
+            h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["stack_size"] = st.st_size
             h.attrs["stack_mtime"] = st.st_mtime_ns
             h.attrs["fj_max_distance_km"] = -1.0 if md is None else float(md)
