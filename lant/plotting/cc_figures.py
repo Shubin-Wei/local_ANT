@@ -19,6 +19,15 @@ ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-ban
                     arrival means a stable correlation; a sub-stack that differs points at a problem of a station on
                     that day or at a strong local source), and the signal-to-noise ratio of the symmetric component of
                     the stack of the first n sub-stacks.
+noise_direction.png the noise directionality (Stehly et al. 2006; Yang & Ritzwoller 2008), one polar panel per
+                    sub-band: the signal-to-noise ratio of each branch of each pair (lant.dispersion.branch_snr: the
+                    peak between the fastest and the slowest velocity over the rms after it) at the geographic
+                    azimuth the energy travels to (the positive lags travel from station 1 to station 2, azimuth
+                    az_deg; the negative lags the other way, az_deg + 180), dots, and their median in 10-degree
+                    sectors, line; the noise comes from the opposite azimuth.  Pairs at least disp.min_wavelengths
+                    wavelengths of the fastest velocity at the band centre long (the window clear of zero lag), whose
+                    signal window ends inside the lag window.  The station order does not matter: swapping the
+                    stations swaps the branches and turns the azimuth by 180 degrees.
 In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
 
 Redraw them from an existing 2_cc:  python -m lant.plotting.cc_figures -c config.yaml [-o folder]
@@ -33,7 +42,9 @@ import numpy as np
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 from scipy.signal import butter, sosfiltfilt
 
+from ..dispersion import branch_snr
 from ..geo import nearest_neighbour_km, nice_number
+from ..signal import branches
 from . import style
 from .style import plt
 
@@ -42,6 +53,7 @@ STEPS = (1.0, 2.0, 5.0)
 MAX_BINS = 250
 SHORT_S = 0.5  # periods below this go into one band
 PERIODS = 20  # lag shown: at most this many periods of a band's lowest frequency (display choice)
+SECTOR = 10.0  # degrees: azimuth sectors of the median in noise_direction.png
 
 
 def bands(fmin, fmax):
@@ -103,7 +115,7 @@ def make(cfg, step):
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
-        cnt, dist = h["count"][:], h["dist_km"][:]
+        cnt, dist, az = h["count"][:], h["dist_km"][:], h["az_deg"][:]
         idx = np.where(cnt > 0)[0]
         if idx.size < 2:
             return
@@ -125,6 +137,11 @@ def make(cfg, step):
                 % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), tm, dm, w)
             )
         bs = list(view)
+        # noise direction: pairs whose signal window is clear of zero lag and ends inside the lag window
+        dlim = {
+            b: (float(cfg["disp"]["min_wavelengths"]) * v_fast / math.sqrt(b[0] * b[1]), v_slow * maxlag) for b in bs
+        }
+        snr_az = {b: ([], []) for b in bs}
         acc = {
             b: [np.zeros((len(e) - 1, k.sum())), np.zeros(len(e) - 1), np.zeros(len(e) - 1)]
             for b, (k, _, e) in view.items()
@@ -145,8 +162,17 @@ def make(cfg, step):
                 np.add.at(a[0], i, y)
                 np.add.at(a[1], i, 1)
                 np.add.at(a[2], i, d[n])
+            for b, (d0, d1) in dlim.items():
+                n = (d >= d0) & (d <= d1)
+                if not n.any():
+                    continue
+                y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)
+                sp, sn = branch_snr(*branches(y, fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
+                snr_az[b][0].append(np.r_[az[sel][n], (az[sel][n] + 180.0) % 360.0])
+                snr_az[b][1].append(np.r_[sp, sn])
     for b, (keep, dm, edges) in view.items():
         section(acc[b], edges, dm, lag[keep], b, (v_fast, v_slow), step.fig("ccf_%g-%gHz" % b), dpi)
+    noise_direction(step, {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs}, dpi)
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones
@@ -218,6 +244,55 @@ def section(a, edges, dm, t, band, vel, out, dpi):
     a2.xaxis.set_major_formatter(FuncFormatter(lambda x, _: ("%g" % x).replace("-", "\u2212")))
     a2.set_xlabel("Lag time (s)")
     style.save(fig, out, dpi)
+
+
+def noise_direction(step, data, dpi):
+    """Polar panels (north up, clockwise) of {band: (azimuths, SNR)}; the log names the sectors of the largest and the
+    smallest median SNR."""
+    have = [b for b, (a, _) in data.items() if a.size]
+    if not have:
+        step.say("  noise direction: no pair long enough for its signal window")
+        return
+    nc = min(3, len(have))
+    nr = math.ceil(len(have) / nc)
+    fig = plt.figure(figsize=(4.6 * nc, 4.9 * nr))
+    edges = np.arange(0.0, 360.0 + SECTOR, SECTOR)
+    mid = np.radians(edges[:-1] + SECTOR / 2)
+    for k, b in enumerate(have):
+        a, r = data[b]
+        i = np.minimum((a // SECTOR).astype(int), len(mid) - 1)
+        med = np.array([np.median(r[i == j]) if (i == j).any() else np.nan for j in range(len(mid))])
+        ax = fig.add_subplot(nr, nc, k + 1, projection="polar")
+        ax.set_theta_zero_location("N")
+        ax.set_theta_direction(-1)
+        ax.plot(
+            np.radians(a), r, ".", ms=2.5, color="0.6", alpha=float(np.clip(300.0 / r.size, 0.05, 0.6)), rasterized=True
+        )
+        ax.plot(np.r_[mid, mid[:1]], np.r_[med, med[:1]], "-", color=style.RED, lw=2.2)
+        ax.set_rlim(0, 1.1 * np.percentile(r, 98))
+        ax.set_thetagrids(range(0, 360, 45), ["N", "45", "E", "135", "S", "225", "W", "315"])
+        ax.set_rlabel_position(22.5)
+        ax.tick_params(axis="y", labelsize=10)
+        ax.set_title(
+            "%g–%g Hz (%s–%s s), %d pairs" % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), r.size // 2),
+            fontsize=13,
+            pad=14,
+        )
+        j0, j1 = int(np.nanargmax(med)), int(np.nanargmin(med))
+        step.say(
+            "  noise direction %g-%g Hz: %d pairs; median SNR %.3g towards %g-%g deg (largest), %.3g towards %g-%g deg"
+            % (*b, r.size // 2, med[j0], edges[j0], edges[j0 + 1], med[j1], edges[j1], edges[j1 + 1])
+        )
+    fig.text(
+        0.5,
+        0.01,
+        "Azimuth the noise travels to (it comes from the opposite side); radius: SNR, line: median per %g°" % SECTOR,
+        ha="center",
+        va="bottom",
+        fontsize=12,
+    )
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    style.save(fig, step.fig("noise_direction"), dpi)
 
 
 def _pair_rows(step, p):

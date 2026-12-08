@@ -1,7 +1,11 @@
 """Two-station Rayleigh phase and group velocities of every pair (lant disp, with lant.reference).
 
 For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of lant.signal.grid_freqs in the band):
-  1. symmetric component: the average of the positive and the time-reversed negative lags (Bensen et al. 2007);
+  1. one-sided signal: with disp.branch = symmetric the average of the positive and the time-reversed negative lags
+     (Bensen et al. 2007); with disp.branch = stronger the one of the two with the higher signal-to-noise ratio
+     (branch_snr), chosen per pair on the stack and kept for its delete-one-group stacks (step 6), for noise that
+     comes mostly from one side (Bensen et al. 2007; Yang & Ritzwoller 2008); it raises the signal-to-noise ratio,
+     it does not remove the apparent speed-up 1 / cos(theta) of noise arriving at an angle theta to the path;
   2. narrow-band analytic signals, Gaussian filters exp(-alpha ((f' - f) / f)^2) (FTAN; Levshin & Ritzwoller 2001),
      alpha from the pair distance as in EGFAnalysisTimeFreq (alpha_of);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
@@ -178,9 +182,44 @@ def track(tp0, ffine, tg, dist, c_ref, slip):
     return tp
 
 
+def branch_snr(pos, neg, dist, fs, vel, f_low):
+    """Signal-to-noise ratio of the positive lags pos and the time-reversed negative lags neg [n, nt] of pairs dist
+    [n] km apart -> (snr_pos [n], snr_neg [n]): the largest |amplitude| between the arrivals of the velocities vel =
+    (fastest, slowest) over the rms after that window (two periods of f_low after its end to the end of the lag
+    window, at least the last 15 %), the windows of measure_pair (Bensen et al. 2007)."""
+    t = np.arange(pos.shape[-1]) / fs
+    d = np.atleast_1d(np.asarray(dist, float))[:, None]
+    end = d / vel[1]
+    sig = (t >= d / vel[0] - 0.5 / fs) & (t <= end + 0.5 / fs)  # at least one sample
+    noise = t > np.minimum(end + 2.0 / f_low, 0.85 * t[-1])
+
+    def snr(y):
+        rms = np.sqrt(np.sum(np.where(noise, y, 0.0) ** 2, axis=-1) / noise.sum(axis=-1))
+        return np.max(np.where(sig, np.abs(y), 0.0), axis=-1) / (rms + 1e-30)
+
+    return snr(pos), snr(neg)
+
+
+SIDES = {0: (0.5, 0.5), 1: (1.0, 0.0), -1: (0.0, 1.0)}  # side: weights of the positive and the negative lags
+
+
+def side_of(pos, neg, dist, fs, vel, f_low, branch):
+    """Branch measured for a pair (one-sided pos, neg [nt]): 0 the symmetric component, or with branch = stronger 1
+    (positive lags) or -1 (negative lags), the one with the higher branch_snr."""
+    if branch == "symmetric":
+        return 0
+    sp, sn = branch_snr(pos[None], neg[None], dist, fs, vel, f_low)
+    return 1 if sp[0] >= sn[0] else -1
+
+
+def one_sided(pos, neg, side):
+    a, b = SIDES[side]
+    return a * pos + b * neg
+
+
 def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
-    """One pair.  sym: one-sided symmetric component of the stack; subsets: those of the delete-one-group stacks
-    [g, nt]; p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
+    """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
+    of the delete-one-group stacks [g, nt]; p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
     (group), snr."""
     nf = len(freqs)
     out = empty_result(nf)
@@ -257,6 +296,7 @@ def empty_result(nf, reason=0):
         u_sigma=np.full(nf, np.nan),
         reason_u=np.full(nf, reason, np.int32),
         snr=np.full(nf, np.nan),
+        side=0,
     )
 
 
@@ -337,23 +377,25 @@ def _chunk(idx):
             res.append(empty_result(len(G["freqs"]), REASONS["no_data"]))
             continue
         pos, neg = branches(x[q : q + 1], fs, maxlag)
-        sym = 0.5 * (pos + neg)[0]
-        sets = delete_one_stacks(total[q], cnt[q], subs[:, q], wts[:, q], fs, maxlag, sym.size)
+        side = side_of(pos[0], neg[0], dist[q], fs, G["vel"], G["freqs"][0], G["p"]["branch"])
+        sym = one_sided(pos[0], neg[0], side)
+        sets = delete_one_stacks(total[q], cnt[q], subs[:, q], wts[:, q], fs, maxlag, sym.size, side)
         cr, ur = (r[idx[q]] if r.ndim == 2 else r for r in (G["c_ref"], G["u_ref"]))  # one per pair: 3-D model
         res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"]))
+        res[-1]["side"] = side
     return idx, res
 
 
-def delete_one_stacks(total, count, subs, wts, fs, maxlag, nt):
-    """Symmetric components of the stacks without one sub-stack each -> [g, nt] (g = 0 when the pair's data come
-    from fewer than two sub-stacks).  total: the stack times its segment count; subs, wts: the sub-stacks and their
-    segment counts."""
+def delete_one_stacks(total, count, subs, wts, fs, maxlag, nt, side=0):
+    """One-sided signals (side as chosen on the stack, one_sided) of the stacks without one sub-stack each -> [g, nt]
+    (g = 0 when the pair's data come from fewer than two sub-stacks).  total: the stack times its segment count;
+    subs, wts: the sub-stacks and their segment counts."""
     sets = []
     for s in range(len(subs)):
         w = count - wts[s]
         if wts[s] > 0 and w > 0:
             p2, n2 = branches(((total - wts[s] * subs[s]) / w)[None, :], fs, maxlag)
-            sets.append(0.5 * (p2 + n2)[0])
+            sets.append(one_sided(p2[0], n2[0], side))
     return np.array(sets) if sets else np.zeros((0, nt))
 
 
@@ -375,8 +417,9 @@ def _substacks(idx):
     return np.array(out).reshape(len(out), len(idx), G["nlag"]), np.array(wts).reshape(len(wts), len(idx))
 
 
-def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, n_cores, log=print):
-    """Every pair of the stack -> dict of arrays [npair, nf]."""
+def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log=print):
+    """Every pair of the stack -> dict of arrays [npair, nf], and side [npair] (the branch measured, side_of); vel:
+    (fastest, slowest) velocity, the signal window of disp.branch = stronger."""
     from multiprocessing import Pool
 
     import h5py
@@ -391,6 +434,7 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, n_cores, log=prin
         c_ref=c_ref,
         u_ref=u_ref,
         p=p,
+        vel=vel,
         fs=fs,
         maxlag=maxlag,
         nlag=nlag,
@@ -406,6 +450,7 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, n_cores, log=prin
     out = {k: np.full((npair, nf), np.nan) for k in ("c", "sigma", "u", "u_sigma", "snr")}
     out["reason"] = np.zeros((npair, nf), np.int32)
     out["reason_u"] = np.zeros((npair, nf), np.int32)
+    out["side"] = np.zeros(npair, np.int8)
     done = 0
     with Pool(max(1, min(n_cores, len(chunks))), initializer=_init, initargs=(shared,)) as pool:
         for idx, res in pool.imap_unordered(_chunk, chunks):

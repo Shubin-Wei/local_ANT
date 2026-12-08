@@ -7,8 +7,9 @@ phase_curves.png      every accepted phase-velocity curve (grey), their median w
                       reference
 group_curves.png      the same for the group velocities
 rejections.png        per frequency: the accepted phase and group velocities and the values rejected for each reason
-pair_<pair>.png       three pairs (short, middle, long path): the symmetric correlation with the window between the
-                      fastest and slowest velocity; below, as EGFAnalysisTimeFreq shows them, the group image on the
+pair_<pair>.png       three pairs (short, middle, long path): the correlation measured (symmetric component, or the
+                      stronger branch with disp.branch: stronger) with the window between the fastest and slowest
+                      velocity; below, as EGFAnalysisTimeFreq shows them, the group image on the
                       left (squared envelope of the measurement filters at t = dist / U) and the phase-velocity image
                       on the right (real part of a band-pass as wide as the step of the measurement frequencies there,
                       at t = dist / c and shifted by the far-field pi/4: its crests are the 2 pi branches), both in
@@ -157,7 +158,8 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
         x = h["ccf"][q].astype(np.float64)
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
     pos, neg = branches(x[None, :], fs, maxlag)
-    sym = 0.5 * (pos + neg)
+    side = int(m["side"][q])
+    sym = D.one_sided(pos, neg, side)
     v = np.linspace(0.8 * vrange[0], 1.1 * vrange[1], 300)
     fine = image_freqs(freqs, dist, v[0])
     t = np.broadcast_to(dist / v, (len(fine), len(v)))
@@ -192,7 +194,8 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     ax.set_xlabel("Lag time (s)")
     ax.set_ylabel("Amplitude")
     ax.legend(loc="upper right", ncol=2, fontsize=12)
-    title = "%s, %.2f km: symmetric component, %.3g-%.3g Hz" % (name.replace("_", " - "), dist, *band)
+    what = {0: "symmetric component", 1: "positive lags", -1: "negative lags"}[side]
+    title = "%s, %.2f km: %s, %.3g-%.3g Hz" % (name.replace("_", " - "), dist, what, *band)
     ax.set_title(title, loc="left", fontsize=13)
     # group velocity on the left, phase velocity on the right, both in the energy colours (as EGFAnalysisTimeFreq
     # shows them side by side); the phase image is the real part, -1 to 1

@@ -5,7 +5,8 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
   fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0))
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
-                           u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS)
+                           u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS); side: the
+                           branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags)
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `lant inv`
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
@@ -92,6 +93,7 @@ def settings(cfg):
         max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),
         slip_cycles=float(d["slip_cycles"]),
         min_points=int(d["min_points"]),
+        branch=d["branch"],
     )
 
 
@@ -165,12 +167,13 @@ def run(cfg):
             )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
+        vel = [float(v) for v in cfg["data"]["velocity_range_kms"]][::-1]
         m = D.measure_all(
-            stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, n_cores, step.say
+            stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, vel, n_cores, step.say
         )
         with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
             for k, v in m.items():
-                h[k] = v if k.startswith("reason") else v.astype(np.float32)
+                h[k] = v if k.startswith("reason") or k == "side" else v.astype(np.float32)
             h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
             h["sta1"], h["sta2"], h["dist_km"] = np.array(sta1, "S"), np.array(sta2, "S"), dist_all
             h.attrs.update(
@@ -191,6 +194,10 @@ def run(cfg):
         step.say("rejected phase velocities (a value can have several reasons): %s" % _reasons(counts))
         step.say("rejected group velocities: %s" % _reasons(counts_u))
         step.number("pairs measured", int(len(use)))
+        if p["branch"] == "stronger":
+            n_pos, n_neg = int((m["side"][use] == 1).sum()), int((m["side"][use] == -1).sum())
+            step.say("branch: stronger: positive lags for %d pairs, negative lags for %d" % (n_pos, n_neg))
+            step.number("pairs measured on positive / negative lags", [n_pos, n_neg])
         step.number("pairs with a phase-velocity curve", int(ok.any(axis=1).sum()))
         step.number("accepted phase velocities", int(ok.sum()))
         step.number("pairs with a group-velocity curve", int(ok_u.any(axis=1).sum()))

@@ -159,6 +159,14 @@ def test_configuration_rules(tmp_path):
     cfg["cc"].update(segment_s=60, max_distance_km=0)
     with pytest.raises(config.ConfigError, match="cc.max_distance_km"):
         config.check_cc(cfg)
+    cfg["data"]["velocity_range_kms"] = [1.0, 4.0]
+    assert cfg["disp"]["branch"] == "symmetric"
+    config.check_disp(cfg)
+    cfg["disp"]["branch"] = "stronger"
+    config.check_disp(cfg)
+    cfg["disp"]["branch"] = "positive"
+    with pytest.raises(config.ConfigError, match="disp.branch"):
+        config.check_disp(cfg)
     p.write_text("clean:\n  fs_hzz: 50\n")
     with pytest.raises(config.ConfigError, match="did you mean 'fs_hz'"):
         config.load(str(p))

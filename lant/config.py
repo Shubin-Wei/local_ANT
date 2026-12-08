@@ -161,6 +161,8 @@ def check_disp(cfg):
     d = cfg["disp"]
     if d["reference"] not in ("fj", "model", "file"):
         raise ConfigError("disp.reference must be fj, model or file")
+    if d["branch"] not in ("symmetric", "stronger"):
+        raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] != "fj" and not d["reference_file"]:
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
     p = d["fj_points"]

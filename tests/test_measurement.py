@@ -472,3 +472,108 @@ def test_fj_spectrum_negative_side_lobes_give_no_ridge():
     assert img[lobe] == 0 and img.min() == 0
     assert np.array_equal(img, np.maximum(I, 0))
     assert abs(c[np.argmax(img)] / C_TRUE(2.0) - 1) < 0.015
+
+
+def one_way_correlations(az, dist, toward=60.0, c=2.5, f0=2.0, spread=30.0):
+    """Correlations of plane waves travelling towards azimuths within toward +- spread degrees (noise from one side):
+    each wave arrives at lag dist cos(az - psi) / c (positive: from station 1 to station 2); Ricker pulses of
+    f0, summed over psi."""
+    lag = (np.arange(2 * int(MAXLAG * FS) + 1) - int(MAXLAG * FS)) / FS
+    out = np.zeros((len(dist), lag.size))
+    for psi in np.radians(toward + np.linspace(-spread, spread, 61)):
+        tau = dist[:, None] * np.cos(np.radians(az)[:, None] - psi) / c
+        a = (np.pi * f0 * (lag[None, :] - tau)) ** 2
+        out += (1 - 2 * a) * np.exp(-a)
+    return out + 0.02 * np.abs(out).max() * np.random.default_rng(5).standard_normal(out.shape)
+
+
+def test_stronger_branch_follows_the_noise_direction_whatever_the_station_order():
+    """Shuffled station names: pairs are (i < j) of the sorted names as in lant cc, so a pair's positive lags point
+    either way along its path; the branch chosen must be the one the noise travels along (positive when the noise
+    travels from station 1 to station 2), and swapping the stations must swap the branch."""
+    from lant.correlate import pairs_of
+
+    rng = np.random.default_rng(7)
+    n = 16
+    lon, lat = 117.0 + rng.uniform(0, 0.08, n), 40.0 + rng.uniform(0, 0.06, n)
+    names = ["S%03d" % k for k in rng.permutation(n)]  # names unrelated to the positions
+    coords = {s: dict(lon=lon[k], lat=lat[k]) for k, s in enumerate(names)}
+    srt = sorted(names)
+    iu, ju, dist, az = pairs_of(srt, coords)
+    ccf = one_way_correlations(az, dist)
+    pos, neg = branches(ccf, FS, MAXLAG)
+    vel = (3.5, 1.5)
+    cosine = np.cos(np.radians(az - 60.0))
+    clear = (np.abs(cosine) >= 0.5) & (dist >= 2.0)  # the stationary path within the sector; signal off zero lag
+    assert clear.sum() >= 30 and (cosine[clear] > 0).any() and (cosine[clear] < 0).any()
+    for q in np.where(clear)[0]:
+        side = D.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "stronger")
+        assert side == (1 if cosine[q] > 0 else -1)
+        assert D.side_of(neg[q], pos[q], dist[q], FS, vel, 1.0, "stronger") == -side  # stations swapped
+        assert D.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "symmetric") == 0
+        assert np.array_equal(D.one_sided(pos[q], neg[q], side), pos[q] if side == 1 else neg[q])
+
+
+def test_delete_one_stacks_keep_the_side_of_the_stack():
+    """With disp.branch: stronger the delete-one-group stacks use the branch chosen on the full stack."""
+    nlag = 2 * int(MAXLAG * FS) + 1
+    nt = int(MAXLAG * FS) + 1
+    subs = np.random.default_rng(3).standard_normal((3, nlag))
+    wts = np.array([4.0, 5.0, 6.0])
+    total = (wts[:, None] * subs).sum(0)
+    for side in (1, -1, 0):
+        sets = D.delete_one_stacks(total, wts.sum(), subs, wts, FS, MAXLAG, nt, side)
+        for s in range(3):
+            p, n = branches(((total - wts[s] * subs[s]) / (wts.sum() - wts[s]))[None, :], FS, MAXLAG)
+            assert np.allclose(sets[s], D.one_sided(p[0], n[0], side))
+
+
+def test_lant_disp_with_the_stronger_branch(tmp_path):
+    """lant disp end to end on 6 stations with noise from one side (one branch of the exact correlation per pair, 3
+    sub-stacks): every pair measured on the branch the noise travels along, side written to measurements.h5, the
+    pair figures drawn; 2 cores (the worker pool)."""
+    import glob
+
+    import h5py
+
+    from lant import config, disp_run
+    from lant.correlate import pairs_of
+
+    km = np.array([[0, 0], [6, 1], [2, 7], [9, 8], [4, 3.5], [11, 2]], float)
+    names = ["N%d" % k for k in (4, 1, 5, 0, 3, 2)]  # names unrelated to the positions
+    coords = {s: dict(lon=117.0 + x / 85.0, lat=40.0 + y / 111.0) for s, (x, y) in zip(names, km)}
+    srt = sorted(names)
+    iu, ju, dist, az = pairs_of(srt, coords)
+    side = np.where(np.cos(np.radians(az - 60.0)) > 0, 1, -1)  # noise travelling towards 60 degrees
+    L = int(MAXLAG * FS)
+    ccf = j0_correlations(dist)
+    for q in range(len(dist)):
+        ccf[q, L + 1 :] *= side[q] == 1
+        ccf[q, :L] *= side[q] == -1
+    rng = np.random.default_rng(2)
+    subs = ccf[None] + 0.01 * rng.standard_normal((3,) + ccf.shape)
+    cc = tmp_path / "out" / "2_cc" / "data"
+    (cc / "days").mkdir(parents=True)
+    with h5py.File(str(cc / "stack.h5"), "w") as h:
+        h["ccf"], h["count"], h["dist_km"], h["az_deg"] = subs.mean(0), np.full(len(dist), 30), dist, az
+        h["sta1"], h["sta2"] = np.array([srt[i] for i in iu], "S"), np.array([srt[j] for j in ju], "S")
+        for k, idx in (("1", iu), ("2", ju)):
+            h["lon" + k] = np.array([coords[srt[i]]["lon"] for i in idx])
+            h["lat" + k] = np.array([coords[srt[i]]["lat"] for i in idx])
+        h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=0.4, fmax=16.0)
+    for d in range(3):
+        with h5py.File(str(cc / "days" / ("2026-01-0%d.h5" % (d + 1))), "w") as h:
+            h["pair"], h["ccf"], h["count"] = np.arange(len(dist)), subs[d][None], np.full((1, len(dist)), 10)
+    f = grid_freqs(0.5, 10.0)
+    np.savetxt(str(tmp_path / "curve.txt"), np.c_[f, C_TRUE(f)])
+    (tmp_path / "config.yaml").write_text(
+        "output_dir: out\ndata:\n  velocity_range_kms: [1.5, 3.5]\ndisp:\n  fmin_hz: 1.0\n  fmax_hz: 4.0\n"
+        "  reference: file\n  reference_file: curve.txt\n  branch: stronger\ncores: 2\nplots:\n  dpi: 50\n"
+    )
+    disp_run.run(config.load(str(tmp_path / "config.yaml")))
+    out = tmp_path / "out" / "3_disp"
+    with h5py.File(str(out / "data" / "measurements.h5"), "r") as h:
+        assert np.array_equal(h["side"][:], side) and h.attrs["branch"] == "stronger"
+        c, ok = h["c"][:], D.accepted(h["reason"][:], h["c"][:])
+    assert ok.sum() >= 20 and np.abs(c[ok] / C_TRUE(grid_freqs(1.0, 4.0))[np.where(ok)[1]] - 1).max() < 0.02
+    assert glob.glob(str(out / "figures" / "pair_*.png"))
