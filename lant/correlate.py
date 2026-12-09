@@ -216,6 +216,18 @@ def _one_day(src):
     return name, "%d stations, %d pairs, %.0f s" % (len(have), gp.size, time.time() - start), int(used.sum())
 
 
+def rejected_by_station(day_files):
+    """Fraction of each station's gap-free segments not used over the days (peak above cc.max_over_std x its
+    station-day's 1.4826 MAD, or flat) -> {station: fraction}."""
+    used, gapfree = {}, {}
+    for f in day_files:
+        with h5py.File(f, "r") as h:
+            for s, u, g in zip(h["stations"][:].astype(str), h["segments_used"][:], h["segments_gapfree"][:]):
+                used[s] = used.get(s, 0) + int(u)
+                gapfree[s] = gapfree.get(s, 0) + int(g)
+    return {s: 1.0 - used[s] / gapfree[s] for s in gapfree if gapfree[s]}
+
+
 def stack_days(day_files, npair, nlag):
     """Linear stack: the average of all segments, sum_k count_k ccf_k / sum_k count_k."""
     tot = np.zeros((npair, nlag))
@@ -390,6 +402,15 @@ def run(cfg):
             step.say("  removed %s (not a day of this run)" % f)
         if not files:
             raise R.DataError("no day has two stations with data")
+        rej = rejected_by_station(files)
+        if rej:
+            worst = max(rej, key=rej.get)
+            many = sorted(s for s, r in rej.items() if r > 0.5)
+            step.say(
+                "segments not used (peak above cc.max_over_std x 1.4826 MAD of the station-day, or flat), per "
+                "station: median %.1f %%, largest %.1f %% (%s); stations above 50 %%: %s"
+                % (100 * np.median(list(rej.values())), 100 * rej[worst], worst, ", ".join(many) or "none")
+            )
         step.say("stacking %d days" % len(files))
         ccf, cnt = stack_days(files, iu.size, nlag)
         valid = cnt > 0

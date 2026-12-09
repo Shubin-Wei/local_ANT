@@ -28,8 +28,8 @@ cc:                           # step 2: cross-correlation (lant cc)
   maxlag_s: null              # REQUIRED: lags kept, -maxlag..+maxlag (s)
   segment_s: null             # REQUIRED: length of the segments that are correlated (s); at least 2 x maxlag_s
   overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
-  max_over_std: 10.0          # a segment whose peak exceeds this x the std of its station-day is not used
-                              #   (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off
+  max_over_std: 10.0          # a segment whose peak exceeds this x the robust std (1.4826 MAD) of its station-day
+                              #   is not used (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off
   substack_hours: 24          # length of the sub-stacks kept for the error estimate (24: one per day)
   max_distance_km: null       # correlate only pairs up to this distance (null: all pairs)
   notch_hz: null              # narrowband spectral lines (e.g. logger clock or machinery) to notch out, zero-phase:
@@ -41,8 +41,8 @@ disp:                         # step 3: phase and group velocities (lant disp)
                               #   end of each 1-2-5 segment: 4-10 % apart, about log-spaced as in AFTAN)
   reference: fj               # reference curve: fj (this array's F-J spectrum) | model (1-D Vs model) | file
   reference_file: null        # model: two columns depth_km Vs_km/s (nodes, linear in between; e.g. a copy of
-                              #   4_inv/start_model.csv), or a copy of 4_inv/vs_model.csv (3-D: each pair its own);
-                              #   file: two columns frequency_Hz phase_velocity_km/s
+                              #   4_inv/data/start_model.csv), or a copy of 4_inv/data/vs_model.csv (3-D: each
+                              #   pair its own); file: two columns frequency_Hz phase_velocity_km/s
   fj_band_hz: null            # fj: [lo, hi] band where the F-J fundamental-mode ridge is picked (null: whole band)
   fj_max_distance_km: null    # F-J spectrum of the pairs up to this distance (null: all pairs), read from the
                               #   correlation figures (2_cc/figures): as far as the surface waves are seen

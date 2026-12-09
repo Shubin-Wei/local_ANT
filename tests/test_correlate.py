@@ -68,3 +68,34 @@ def test_robust_std_leaves_out_interference_on_a_day_with_a_blast():
     hit = lambda s: (starts < s.stop) & (starts + int(seg * fs) > s.start)
     assert used[1] == used[2] == starts.size
     assert used[0] == starts.size - (hit(blast) | hit(noise)).sum()
+
+
+def test_rejected_segments_per_station_over_the_days(tmp_path):
+    import h5py
+
+    from lant.correlate import rejected_by_station
+
+    days = []
+    for k, (names, used, gapfree) in enumerate(((["A", "B"], [90, 40], [100, 100]), (["B", "C"], [10, 0], [100, 0]))):
+        days.append(str(tmp_path / ("%d.h5" % k)))
+        with h5py.File(days[-1], "w") as h:
+            h["stations"] = np.array(names, "S")
+            h["segments_used"] = np.array(used)
+            h["segments_gapfree"] = np.array(gapfree)
+    rej = rejected_by_station(days)
+    assert set(rej) == {"A", "B"}  # C: no gap-free segment
+    assert np.isclose(rej["A"], 0.1) and np.isclose(rej["B"], 0.75)
+
+
+def test_noise_direction_names_the_bands_it_leaves_out():
+    from lant.plotting.cc_figures import noise_direction
+
+    class Log:
+        said = []
+
+        def say(self, text):
+            self.said.append(text)
+
+    log = Log()
+    noise_direction(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 100)
+    assert len(log.said) == 1 and "0.3-0.5 Hz: not drawn, no pair 20.7-18 km long" in log.said[0]

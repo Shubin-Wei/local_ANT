@@ -172,7 +172,7 @@ def make(cfg, step):
                 snr_az[b][1].append(np.r_[sp, sn])
     for b, (keep, dm, edges) in view.items():
         section(acc[b], edges, dm, lag[keep], b, (v_fast, v_slow), step.fig("ccf_%g-%gHz" % b), dpi)
-    noise_direction(step, {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs}, dpi)
+    noise_direction(step, {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs}, dlim, dpi)
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones
@@ -246,12 +246,17 @@ def section(a, edges, dm, t, band, vel, out, dpi):
     style.save(fig, out, dpi)
 
 
-def noise_direction(step, data, dpi):
+def noise_direction(step, data, dlim, dpi):
     """Polar panels (north up, clockwise) of {band: (azimuths, SNR)}; the log names the sectors of the largest and the
-    smallest median SNR."""
+    smallest median SNR, and the bands left out (no pair within their distances dlim {band: (km, km)})."""
+    for b, (a, _) in data.items():
+        if not a.size:
+            step.say(
+                "  noise direction %g-%g Hz: not drawn, no pair %.3g-%.3g km long (signal window clear of zero lag: "
+                "disp.min_wavelengths wavelengths at the fastest velocity; inside cc.maxlag_s)" % (*b, *dlim[b])
+            )
     have = [b for b, (a, _) in data.items() if a.size]
     if not have:
-        step.say("  noise direction: no pair long enough for its signal window")
         return
     nc = min(3, len(have))
     nr = math.ceil(len(have) / nc)
