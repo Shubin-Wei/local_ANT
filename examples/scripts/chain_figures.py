@@ -83,7 +83,7 @@ def fig_setup(kind, out):
     a0.plot(*xy.T, "^", ms=2.5, mfc="C3", mec="C3")
     a0.set(xlim=(-1.08 * r3, 1.08 * r3), ylim=(-1.08 * r3, 1.08 * r3), aspect="equal", xlabel="East (km)",
            ylabel="North (km)")  # fmt: skip
-    title(a0, "a", "part 1: %d noise sources of the first hour, within 3 x the array radius (dashed)" % len(src))
+    title(a0, "a", "part 1: %d noise sources of the first hour" % len(src))
     x = np.linspace(-4, 4, 401)
     X, Y = np.meshgrid(x, x)
     ax.contourf(x, x, 100 * D.anomaly(X, Y, 0.06), levels=[-35, -20, -5], colors=["#c44e52", "#f0b8b8"], alpha=0.6)
@@ -94,16 +94,14 @@ def fig_setup(kind, out):
     ax.text(-0.75, -3.6, "fault zone (-15 %)", ha="left", fontsize=7.5, bbox=box)
     ax.text(1.2, 3.05, "buried body, 0.35 km (+10 %)", ha="center", fontsize=7.5, color="#4c72b0", bbox=box)
     ax.set(xlim=(-4, 4), ylim=(-4, 4), aspect="equal", xlabel="East (km)", ylabel="North (km)")
-    d = np.hypot(*(xy[:, None] - xy[None]).transpose(2, 0, 1))
-    np.fill_diagonal(d, np.inf)
-    title(ax, "b", "part 2: %d stations (%.2f km apart) on the structures" % (len(names), np.median(d.min(1))))
+    title(ax, "b", "part 2: %d stations on the structures" % len(names))
     fig.savefig(os.path.join(out, "1_setup.png"), bbox_inches="tight")
     plt.close(fig)
 
 
 def fig_raw(kind, cfg, out):
     xy, names = arrays.stations(kind)
-    if kind == "areal":  # the stations nearest the dashed line of 1_stations, west to east
+    if kind == "areal":  # the stations nearest the line y = arrays.LINE_Y, west to east
         near = np.argsort(np.abs(xy[:, 1] - arrays.LINE_Y))[:10]
         pick = near[np.argsort(xy[near, 0])][::-1][:8][::-1]
     else:
@@ -255,7 +253,7 @@ def fig_inversion(kind, out_2, out):
     V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
     rec = np.loadtxt(os.path.join(out_2, "5_checker_1km", "data", "recovery.csv"), delimiter=",", skiprows=1)
     fig = plt.figure(figsize=(8.0, 5.6))
-    gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 0.05, 0.12, 0.7], wspace=0.3, hspace=0.42)
+    gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 0.05, 0.3, 0.7], wspace=0.3, hspace=0.42)
     if kind == "areal":
         rows = [float(dep[np.argmin(np.abs(dep - z))]) for z in (0.06, 0.35)]
         xf = np.linspace(x[0], x[-1], 200)
@@ -295,8 +293,9 @@ def fig_inversion(kind, out_2, out):
     ax = fig.add_subplot(gs[:, 4])
     ax.plot(rec[:, 2], rec[:, 0], "o-", ms=3, color="k", label="correlation")
     ax.plot(rec[:, 3], rec[:, 0], "s--", ms=3, color="C3", label="slope")
-    ax.set(xlim=(0, 1.05), ylim=(rec[-1, 0] * 1.05, 0), xlabel="Recovered on input", ylabel="Depth (km)")
-    ax.legend(fontsize=7, frameon=False, loc="lower left")
+    ax.set(xlim=(0, 1.05), ylim=(rec[-1, 0] * 1.22, 0), xlabel="Recovered on input", ylabel="Depth (km)")
+    ax.legend(fontsize=7, frameon=False, loc="lower left")  # below the deepest node: ylim leaves the room
+    ax.set_yticks([v for v in ax.get_yticks() if v <= rec[-1, 0] + 1e-9])
     title(ax, "e" if kind == "areal" else "c", "checkerboard 1 km")
     fig.suptitle("%s array, part 2: true and recovered Vs (DWS > 0)" % kind.capitalize(), fontsize=9, y=0.97)
     fig.savefig(os.path.join(out, "5_inversion.png"), bbox_inches="tight")
