@@ -55,7 +55,7 @@
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
 | `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
 | `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
-| `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快。80 % 噪声源集中在一个 45° 扇区的合成检验中默认值仍更好：c 误差绝对值的中位数 / 95 分位 / 偏离半周及以上的比例，`symmetric` 为 1.13 / 6.75 / 8.23 %（2981 个台对），`stronger` 为 1.38 / 8.46 / 10.14 %（2847 个台对）（方法第 5 节） |
+| `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快。80 % 噪声源集中在一个 45° 扇区的合成检验（`disp.snr_min` 取 5）中默认值仍更好：c 误差绝对值的中位数 / 95 分位 / 偏离半周及以上的比例，`symmetric` 为 1.13 / 6.75 / 8.23 %（2981 个台对），`stronger` 为 1.38 / 8.46 / 10.14 %（2847 个台对）（方法第 5 节） |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索：窗随周期沿参考曲线走，与 EGFAnalysisTimeFreq 由参考曲线（refWinDisp.txt）给出窗的做法相同；30 % 这个宽度是约定 |
 | `snr_min` | 10 | 到时的最低信噪比（Bensen et al. 2007；Lin et al. 2008；EGFAnalysisTimeFreq（Yao et al. 2006）用 5） |
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
