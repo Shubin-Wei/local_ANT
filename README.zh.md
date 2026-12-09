@@ -15,8 +15,8 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 | 命令 | 做什么 | 主要依据 | 结果 |
 |---|---|---|---|
 | `lant clean` | 按台站把记录切成 UTC 日；去中位数，给了响应文件时去仪器响应；低通后降采样 | Bensen et al. (2007) | `1_clean` |
-| `lant cc` | 分段（去掉含缺数和振幅过大的段）、每个台对的互相干、线性叠加 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021) | `2_cc` |
-| `lant disp` | 参考曲线（台阵 F-J 谱、一维模型或曲线文件）；两台法相速度和群速度、刀切误差和质量控制 | Wang et al. (2019)；Levshin & Ritzwoller (2001)；Lin et al. (2008) | `3_disp` |
+| `lant cc` | 分段（去掉含缺数的段，以及峰值超过台站日稳健标准差 1.4826 MAD 的 `cc.max_over_std` 倍的段）、每个台对的互相干、线性叠加；噪声方向图 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021)；Stehly et al. (2006) | `2_cc` |
+| `lant disp` | 参考曲线（台阵 F-J 谱、一维模型或曲线文件）；对称分量（`disp.branch: stronger` 时为每个台对较强的一支）的两台法相速度和群速度、刀切误差和质量控制 | Wang et al. (2019)；Levshin & Ritzwoller (2001)；Lin et al. (2008) | `3_disp` |
 | `lant inv` | 一维起始模型；基于射线追踪的相速度和/或群速度走时三维直接反演 | Fang et al. (2015)（DSurfTomo 的方法） | `4_inv` |
 | `lant checker` | 棋盘分辨率检验 | Rawlinson & Spakman (2016) | `5_checker_*` |
 
@@ -46,13 +46,13 @@ lant check
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # 测线加 --array line
 # 先读一遍 my.yaml（lant init 写入了建议值及其规则；examples/example.yaml 是一个示例），然后：
 lant clean -c my.yaml     # 检查 1_clean/figures
-lant cc    -c my.yaml     # 检查 2_cc/figures
+lant cc    -c my.yaml     # 检查 2_cc/figures，包括 noise_direction.png
 lant disp  -c my.yaml     # 尤其检查 3_disp/figures/fj_reference.png
 lant inv   -c my.yaml
 lant checker -c my.yaml --size 2
 ```
 
-每一步之后看什么：[教程](docs/tutorial.zh.md)。
+每一步之后看什么，真实数据的图出现异常一般是什么原因：[教程](docs/tutorial.zh.md)。
 
 ## 结果
 
@@ -63,9 +63,9 @@ OUT/<步骤>/log.txt      打印的全部内容，最后是关键数字
 OUT/<步骤>/data/        结果数据：
   1_clean   days/*.h5（清洗后的台站日）, stations_used.csv, availability.csv, record_index.csv
   2_cc      stack.h5, days/*.h5（子叠加）
-  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker recovery.csv
+  5_checker recovery.csv, dsurftomo/
 ```
 
 大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。

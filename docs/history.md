@@ -4,7 +4,7 @@
 
 Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their documents.
 
-## 3.2.0 (2026-12-06)
+## 3.2.0 (2026-12-08)
 
 **Each step folder shows the figures and the settings only**: `figures/`, `params.yaml` and `log.txt` at the top of the step folder, every other result in `data/` (e.g. `3_disp/data/dispersion.csv`, `4_inv/data/vs_model.csv`); the key numbers end `log.txt`, there is no `summary.txt`. A 3.1 project needs its results moved into `data/` to be continued.
 
@@ -12,6 +12,12 @@ Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their d
 - `lant clean` reports the station-days read at least once a minute while a day takes long.
 - Rules without a mature basis removed: dynamic-programming tracking of the group ridge (back to the envelope maximum in the window), the spatial-consistency rejection, `disp.max_wavelengths`, `disp.slope_range`, `disp.outlier_mad`, `cc.notch_hz: auto`, the wavelength scaling of the horizontal Laplacian; the SNR noise window is again from two periods after the signal window to the end of the lags; `disp.reference_error` is 0.1 again. Kept: at least 3 wavelengths for group velocities (`disp.group_min_wavelengths`, Bensen et al. 2007) and manual notches `cc.notch_hz: [[f, half_width], ...]` (`lant cc` lists the lines it finds in the log).
 - No data-availability figure any more (`availability.csv` stays in `1_clean/data`); the station map on grey hill-shaded relief with red stations, the relief smoothed and resampled when zoomed in, without blocks; the dispersion-curve figures draw every curve (darker where many overlap), the median, 16–84 % and the reference, with the number of pairs per frequency below; depth slices and checkerboards at every inverted depth node (at most 12).
+- `lant cc` leaves out a segment whose peak exceeds `cc.max_over_std` × the robust standard deviation of the station-day, 1.4826 MAD (Rousseeuw & Croux 1993; Leys et al. 2013), instead of its standard deviation: a blast inflated the standard deviation of its day and let through segments many times the noise. The log gives, per station, the share of gap-free segments not used.
+- `2_cc/figures/noise_direction.png`: the signal-to-noise ratio of every branch of every pair at the geographic azimuth its energy travels to, with the median per 10° sector, one polar panel per sub-band (Stehly et al. 2006; Yang & Ritzwoller 2008); independent of the station order. A band without pairs long enough is named in the log.
+- `disp.branch`: `symmetric` (default, the symmetric component) or `stronger` (per pair the branch with the higher signal-to-noise ratio, chosen on the stack and kept for the delete-one-group stacks; `measurements.h5` keeps it as `side`). `stronger` does not remove the 1/cos θ speed-up of noise arriving at an angle θ to the path; in a synthetic test with 80 % of the noise sources in one sector the symmetric component gave the smaller errors (parameters, `disp.branch`), so it stays the default and `stronger` is a fallback for extremely one-sided noise.
+- F-J spectrum: max(I, 0), the positive main lobes (Wang et al. 2019; CC-FJpy), instead of |I|, which turned the negative side lobes of J₀ into false ridges. `fj.h5` carries `fj_format = 2`; files of earlier versions are computed again.
+- Fixes: 3 × 10^k Hz was left out of the inversion periods (the periods written to six decimals missed the grid by more than its tolerance of 10⁻⁶; now 10⁻⁴); the slices, sections and checkerboards did not draw the deepest inverted depth node.
+- Tutorial: a table of odd figures of real data, their usual causes and what to do. `examples/example.yaml` with `disp.branch` and the `4_inv/data/` paths. The synthetic example was not run again for the changes of this version listed above (segment rejection, F-J spectrum, `disp.branch`).
 - Tutorial: with an F-J reference that covers the measurement band one pass is enough; the reference also sets the window of the group arrival, so another reference makes the accepted values lean towards it, and using the previous model as the reference again and again amplifies this.
 
 ## 3.1.0 (2026-11-27)

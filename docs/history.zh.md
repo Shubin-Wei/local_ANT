@@ -4,7 +4,7 @@
 
 更早的版本：见 git 标签（`v1.5.0`、`v2.0.0`–`v2.0.2`）及其文档。
 
-## 3.2.0（2026-12-06）
+## 3.2.0（2026-12-08）
 
 **每步文件夹只露图和参数**：`figures/`、`params.yaml`、`log.txt` 在步骤文件夹顶层，其余结果都在 `data/` 里（例如 `3_disp/data/dispersion.csv`、`4_inv/data/vs_model.csv`）；关键数字写在 `log.txt` 末尾，不再有 `summary.txt`。3.1 的工程目录要把结果移进 `data/` 才能接着用。
 
@@ -12,6 +12,12 @@
 - `lant clean` 一天较长时至少每分钟报告一次已读的台站·天数。
 - 去掉没有成熟依据的规则：群速度脊的动态规划追踪（恢复为窗内包络极大）、空间一致性剔除、`disp.max_wavelengths`、`disp.slope_range`、`disp.outlier_mad`、`cc.notch_hz: auto`、水平 Laplacian 的波长标度；信噪比噪声窗恢复为信号窗后两个周期到时延窗末尾；`disp.reference_error` 恢复为 0.1。保留群速度至少 3 个波长（`disp.group_min_wavelengths`，Bensen et al. 2007）和手动陷波 `cc.notch_hz: [[f, 半宽], ...]`（`lant cc` 在日志中列出它找到的谱线）。
 - 不再画数据可用性图（`availability.csv` 仍在 `1_clean/data`）；台站图改为灰色晕渲地形、红色台站，地形放大时先平滑再重采样，不再有方块；频散曲线图画全部曲线（重叠越多越深）、中位数、16–84 % 和参考，下方加每个频率的台对数；深度切片和棋盘图画反演的每个深度节点（最多 12 个）。
+- `lant cc` 改用台站日的稳健标准差 1.4826 MAD（Rousseeuw & Croux 1993；Leys et al. 2013）代替标准差：峰值超过它的 `cc.max_over_std` 倍的段不用。原来有爆破的一天标准差被抬高，会放过比噪声大许多倍的段。日志按台站给出无缺数的段中没用上的比例。
+- `2_cc/figures/noise_direction.png`：每个台对每一支的信噪比画在其能量传播去的地理方位角上，并画每 10° 扇区的中位数，每个子频段一幅极坐标图（Stehly et al. 2006；Yang & Ritzwoller 2008）；与台站顺序无关。没有足够长台对的频段在日志中写明。
+- `disp.branch`：`symmetric`（默认，对称分量）或 `stronger`（每个台对用信噪比较高的一支，在叠加上选定，刀切子叠加沿用；`measurements.h5` 记为 `side`）。`stronger` 消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快；80 % 噪声源集中在一个扇区的合成检验中对称分量误差更小（参数 `disp.branch`），所以默认仍为 `symmetric`，`stronger` 只作为噪声极端来自一侧时的备选。
+- F-J 谱取 max(I, 0)，即正的主瓣（Wang et al. 2019；CC-FJpy），不再取 |I|：|I| 会把 J₀ 的负旁瓣翻成假脊。`fj.h5` 带 `fj_format = 2`，旧版本的文件会重新计算。
+- 修正：3 × 10^k Hz 被漏出反演周期（周期按六位小数写出，与网格之差超过容差 10⁻⁶；改为 10⁻⁴）；切片、剖面和棋盘图没有画出反演的最深一个深度节点。
+- 教程：加入真实数据的图出现异常时的原因和处理对照表。`examples/example.yaml` 加 `disp.branch`，路径改为 `4_inv/data/`。合成数据示例没有为本版上述改动（剔段、F-J 谱、`disp.branch`）重跑。
 - 教程：F-J 参考覆盖测量频段时只跑一遍；参考也决定群到时的搜索窗，换参考会使接受的值偏向参考，反复用上一遍的模型作参考会放大这种偏向。
 
 ## 3.1.0（2026-11-27）

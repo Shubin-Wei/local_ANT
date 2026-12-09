@@ -15,8 +15,8 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 | Command | What it does | Main references | Results |
 |---|---|---|---|
 | `lant clean` | cuts the records into UTC days per station; removes the median and, if given, the instrument response; low-pass and decimation | Bensen et al. (2007) | `1_clean` |
-| `lant cc` | segments (those with gaps or large amplitudes left out), cross-coherence of every station pair, linear stack | Bensen et al. (2007); Seats et al. (2012); Xu et al. (2021) | `2_cc` |
-| `lant disp` | reference curve (array F-J spectrum, a 1-D model or a curve file); two-station phase and group velocities with jackknife errors and quality control | Wang et al. (2019); Levshin & Ritzwoller (2001); Lin et al. (2008) | `3_disp` |
+| `lant cc` | segments (those with gaps, or with peaks above `cc.max_over_std` × the robust standard deviation 1.4826 MAD of the station-day, left out), cross-coherence of every station pair, linear stack; noise-direction figure | Bensen et al. (2007); Seats et al. (2012); Xu et al. (2021); Stehly et al. (2006) | `2_cc` |
+| `lant disp` | reference curve (array F-J spectrum, a 1-D model or a curve file); two-station phase and group velocities of the symmetric component (or, with `disp.branch: stronger`, of each pair's stronger branch) with jackknife errors and quality control | Wang et al. (2019); Levshin & Ritzwoller (2001); Lin et al. (2008) | `3_disp` |
 | `lant inv` | 1-D starting model; direct 3-D inversion of the phase and/or group travel times with ray tracing | Fang et al. (2015) (the method of DSurfTomo) | `4_inv` |
 | `lant checker` | checkerboard resolution test | Rawlinson & Spakman (2016) | `5_checker_*` |
 
@@ -46,13 +46,13 @@ You need:
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # a line: --array line
 # read my.yaml (lant init wrote suggested values and their rules into it; examples/example.yaml is one), then:
 lant clean -c my.yaml     # check 1_clean/figures
-lant cc    -c my.yaml     # check 2_cc/figures
+lant cc    -c my.yaml     # check 2_cc/figures, noise_direction.png among them
 lant disp  -c my.yaml     # check 3_disp/figures/fj_reference.png above all
 lant inv   -c my.yaml
 lant checker -c my.yaml --size 2
 ```
 
-What to look at after each step: [tutorial](docs/tutorial.md).
+What to look at after each step, and what an odd figure of real data usually means: [tutorial](docs/tutorial.md).
 
 ## Results
 
@@ -63,9 +63,9 @@ OUT/<step>/log.txt    everything printed, ending with the key numbers
 OUT/<step>/data/      the results:
   1_clean   days/*.h5 (cleaned station-days), stations_used.csv, availability.csv, record_index.csv
   2_cc      stack.h5, days/*.h5 (sub-stacks)
-  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker recovery.csv
+  5_checker recovery.csv, dsurftomo/
 ```
 
 Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.

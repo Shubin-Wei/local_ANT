@@ -40,7 +40,7 @@
 | `maxlag_s` | init | 时延窗。建议值：r_max / (0.6 v_slow) + 4 / fmin，向上取到 1、1.5、2、3、4、5、7.5 × 10^k。0.6 为约定：频散层中群速度可远低于相速度；4 个周期留作到时之后的噪声窗 |
 | `segment_s` | init | 段长，须大于时延窗的两倍（循环相关）。建议值：max(2.5 maxlag, 10 / fmin)，向上取到 1、1.5、2、3、4、5、7.5 × 10^k |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
-| `max_over_std` | 10 | 最大振幅超过该台站日标准差这么多倍的段不用（NoisePy，Jiang & Denolle 2020）；0 为不用 |
+| `max_over_std` | 10 | 最大振幅超过该台站日稳健标准差 1.4826 MAD（Rousseeuw & Croux 1993；Leys et al. 2013）这么多倍的段不用（NoisePy，Jiang & Denolle 2020）；0 为不用。日志按台站给出没用上的段的比例 |
 | `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组，不足的台对不测量）。`lant init` 建议让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加，并列出每种长度丢的台对数和 `2_cc/days` 的大小：短的保住重叠短的台对，长的省磁盘和时间 |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对（超大台阵省内存和磁盘） |
 | `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带单频干扰：`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波（lant cc 在日志中列出它找到的谱线） |
@@ -55,6 +55,7 @@
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
 | `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
 | `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
+| `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快。80 % 噪声源集中在一个 45° 扇区的合成检验中默认值仍更好：c 误差绝对值的中位数 / 95 分位 / 偏离半周及以上的比例，`symmetric` 为 1.13 / 6.75 / 8.23 %（2981 个台对），`stronger` 为 1.38 / 8.46 / 10.14 %（2847 个台对）（方法第 5 节） |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索：窗随周期沿参考曲线走，与 EGFAnalysisTimeFreq 由参考曲线（refWinDisp.txt）给出窗的做法相同；30 % 这个宽度是约定 |
 | `snr_min` | 5 | 到时的最低信噪比（EGFAnalysisTimeFreq 的默认值，Yao et al. 2006；文献常用 5–15） |
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
@@ -69,7 +70,7 @@
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
 | `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/dispersion.csv` 里的 Rayleigh 波相速度和/或群速度） |
-| `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `average_curve.csv` 和棋盘测试）；`null`：全部 |
+| `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
 | `grid_km` | `null` | 水平节点间距；`null`：实测波长中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`；`null`：对所用数据的中位数曲线做一维反演 |

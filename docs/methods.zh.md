@@ -20,7 +20,7 @@
 
 lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位（第 5 节，远场形式 J₀(x) ≈ √(2/πx) cos(x − π/4)）。
 
-**适用条件**：噪声源分布不均匀会使走时有偏差（Tsai 2009），lant 不做改正，结果在噪声接近各向同性时成立。软层覆盖硬岩时高阶模式可能强于基阶，必须检查参考曲线（第 4 节）。
+**适用条件**：噪声源分布不均匀会使走时有偏差（Tsai 2009），lant 不做改正，结果在噪声接近各向同性时成立。台阵噪声的方向性看 `2_cc/figures/noise_direction.png`（第 3 节）。软层覆盖硬岩时高阶模式可能强于基阶，必须检查参考曲线（第 4 节）。
 
 ## 2. 数据清洗（`lant clean`）
 
@@ -34,7 +34,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
 ## 3. 互相关与叠加（`lant cc`）
 
-1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均；Seats et al. 2012）。含缺数的段、最大绝对振幅超过该台站日标准差 `cc.max_over_std` 倍的段不用（地震和突跳；NoisePy 的 max_over_std，Jiang & Denolle 2020）。它代替 Bensen et al.（2007）的时域归一化（one-bit 或滑动平均）：受干扰的段直接不用，而不是被压平。每段去线性趋势、加 5 % 余弦窗。
+1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均；Seats et al. 2012）。含缺数的段、最大绝对振幅超过该台站日稳健标准差 1.4826 × median(|x − median(x)|) 的 `cc.max_over_std` 倍的段不用（地震和突跳；NoisePy 的 max_over_std，Jiang & Denolle 2020；1.4826 MAD：Rousseeuw & Croux 1993；Leys et al. 2013）。有爆破的一天，普通标准差被爆破抬高，会放过比噪声大许多倍的段；高斯噪声的 MAD 乘 1.4826 等于其标准差，不受一天中一小部分数据的影响。日志按台站给出无缺数的段中没用上的比例（中位数、最大值、超过 50 % 的台站）。它代替 Bensen et al.（2007）的时域归一化（one-bit 或滑动平均）：受干扰的段直接不用，而不是被压平。每段去线性趋势、加 5 % 余弦窗。
 2. **互相干**（Xu et al. 2021 比较了高频密集台阵的各种归一化后推荐）：
 
    C_ij(f) = F_i*(f) F_j(f) / (|F_i(f)| |F_j(f)|)，
@@ -42,6 +42,8 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
    即两台频谱都做谱白化（Bensen et al. 2007），只保留相位差。保留 `cc.fmin_hz`–`cc.fmax_hz`，两端各四分之一倍频程余弦过渡。
 3. **子叠加**：每 `cc.substack_hours` 小时的段在频域平均，变回时延 −`maxlag`…+`maxlag`。正时延表示能量从台对的第 1 台传到第 2 台（台名排序）。FFT 算的互相关是循环相关，所以段长必须大于时延窗的两倍。
 4. **叠加**：全部段的平均（线性叠加；Bensen et al. 2007）。
+
+**噪声方向**（`2_cc/figures/noise_direction.png`；Stehly et al. 2006；Yang & Ritzwoller 2008）：每个子频段一幅图，把每个台对每一支的信噪比（最快与最慢速度到时之间的最大绝对振幅除以该窗之后的均方根，窗口同第 5 节）画在能量传播去的地理方位角上：正时延在第 1 台到第 2 台的方位角，负时延在该方位角 + 180°，与台站顺序无关；曲线为每 10° 扇区的中位数。噪声来自相反方向。只用长度至少为最快速度下 `disp.min_wavelengths` 个波长（信号窗避开零时延）、且信号窗在时延窗以内的台对；没有这种台对的频段不画，日志中写明。
 
 不用 tf-PWS（Schimmel et al. 2011）：相位加权按数据改变波形，而这里要测的正是相位。
 
@@ -59,7 +61,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
   I(ω, c) = ∫ C(r, ω) J₀(ωr/c) r dr，
 
-c 等于某个模式的相速度时最大。与开源的 CC-FJpy（Li et al. 2021）处理噪声数据的做法相同，C 取叠加互相关频谱的实部，积分用按台距排序的梯形公式（双精度）。所用台对为 `disp.fj_max_distance_km` 以内的台对（默认 `null`：全部）：CC-FJpy 对给它的台对积分，F-J 研究自己选台对的距离范围。面波能看到多远，从 `lant cc` 的互相关图上读。k ≤ π/Δr 时谱没有空间假频，Δr 为台对距离的采样间隔（Wang et al. 2019 式 14）。
+c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣，与 Wang et al.（2019）和 CC-FJpy 显示谱的方式相同：J₀ 有负旁瓣，取 |I| 会把负旁瓣翻成真脊旁边的假脊。与开源的 CC-FJpy（Li et al. 2021）处理噪声数据的做法相同，C 取叠加互相关频谱的实部，积分用按台距排序的梯形公式（双精度）。所用台对为 `disp.fj_max_distance_km` 以内的台对（默认 `null`：全部）：CC-FJpy 对给它的台对积分，F-J 研究自己选台对的距离范围。面波能看到多远，从 `lant cc` 的互相关图上读。k ≤ π/Δr 时谱没有空间假频，Δr 为台对距离的采样间隔（Wang et al. 2019 式 14）。
 
 **拾取**（`fj`）：在 `disp.fj_band_hz`（默认全部频率）内每个频率取 `data.velocity_range_kms` 范围内的最大值（频散图像常规的自动拾取，如 swprocess，Vantassel & Cox 2022），或在给了引导点 `disp.fj_points` 时取通过这些点的脊，做法同 EGFAnalysisTimeFreq 对点击点的拾取（Yao et al. 2006）：每个频率从上一个拾取值（或引导点）出发，向两侧以三个速度采样为步长爬坡，取走过范围内的最大值；这些拾取值对周期做稳健局部加权线性回归平滑（rlowess，窗宽 0.3，至少 7 个邻点，即 MATLAB 的 `smooth`，Cleveland 1979），与 GSpecDisp 求平均参考曲线的做法相同（Sadeghisorkhani et al. 2018；GSpecDisp 用局部二次，频段短时会向端点的坏点弯过去）；只在拾取覆盖的频段内有定义（不外推）。稳健平滑能去掉零星的错误拾取，去不掉高阶模式在一段频率内都是最强脊的情况。不管用哪种参考，F-J 谱都会算出来并与所用参考画在一起供核对：**参考曲线必须沿基阶**（每个频率最慢的那条脊）。拾到高阶时，所有整周数都会错，相速度全部系统偏高。这一点 lant 不替你判断，请看 `3_disp/figures/fj_reference.png`。参考曲线沿了高阶时，从图上读基阶脊上的一个或几个点，写成 `disp.fj_points`；F-J 研究中基阶也是由分析人员这样识别的（Wang et al. 2019）。
 
@@ -69,7 +71,7 @@ c 等于某个模式的相速度时最大。与开源的 CC-FJpy（Li et al. 202
 
 对每个台对、每个测量频率 f（1-2-5 网格：在 1–2、2–5、5–10 × 10^k Hz 各段内以该段下端的十分之一为步长，即 1.0、1.1、… 1.9、2.0、2.2、… 4.8、5.0、5.5、… 9.5、10 Hz；相邻频率相差 4–10 %，接近 AFTAN 和 EGFAnalysisTimeFreq 对数等间隔网格的相对间距，取整齐的数）：
 
-1. **对称分量**：正时延与反转后的负时延的平均（Bensen et al. 2007）。
+1. **单边信号**（`disp.branch`）：默认为对称分量，即正时延与反转后的负时延的平均（Bensen et al. 2007）。取 `stronger` 时，每个台对用信噪比较高的一支（正时延或负时延），在叠加上选一次，刀切子叠加沿用同一支（第 7 步），用于噪声主要来自一侧的情况（Bensen et al. 2007；Yang & Ritzwoller 2008）；`measurements.h5` 记下每个台对用的一支（`side`：0、1、−1）。较强的一支提高信噪比和保留的台对数，但消除不了噪声与路径成 θ 角入射造成的偏差，即视速度偏快 1/cos θ。合成检验（合成数据示例的 100 台面阵、24 h，80 % 的噪声源集中在一个 45° 扇区，台名随机排序）中，即使这样对称分量也更好：c 绝对误差的中位数 / 95 分位 / 偏离半周及以上的比例，对称分量为 1.13 / 6.75 / 8.23 %、2981 个台对，`stronger` 为 1.38 / 8.46 / 10.14 %、2847 个台对；噪声来自各个方向时为 0.64 / 4.40 / 6.96 %（2999 个台对）对 0.70 / 5.08 / 7.20 %（2575 个台对）。
 2. **窄带滤波**：高斯滤波器 G(f′) = exp[−α ((f′ − f)/f)²]（相对带宽不变，FTAN；Levshin & Ritzwoller 2001），α 按台距取值，与 EGFAnalysisTimeFreq 相同（Yao et al. 2006）：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20，其间线性插值（密集台阵的路径约为 5）。
 3. **群到时** t_g：包络在 r/((1+w)U_ref) 到 r/((1−w)U_ref) 之间的最大值，w = `disp.group_window`；最大值落在窗边上时不算到时。**信噪比**：t_g 处的包络除以窗后两个周期起到时延窗末尾（至少是时延窗最后 15 %）的滤波信号均方根。
    **群速度** U = r / t_g。到时归属于滤波信号在 t_g 处的瞬时频率（该处相位的导数：t_g 两侧两个单样点相位差的平均，与 AFTAN 的算法相同，直到奈奎斯特频率都不会卷绕），而不是滤波器的中心频率（Levshin et al. 1972；Bensen et al. 2007）；在每一段连续有到时的频率内，把群到时从瞬时频率按 ln f 插值回测量频率，不跨越缺口。
@@ -130,7 +132,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 
 ## 8. 局限
 
-- 假定噪声各向同性；方向性噪声使相速度有偏差（Tsai 2009），不做改正。
+- 假定噪声各向同性；方向性噪声使相速度有偏差（Tsai 2009），不做改正，`disp.branch: stronger` 也改正不了。
 - 只测基阶 Rayleigh 波；高阶更强的地方须检查参考曲线。
 - 不考虑地形，距离按椭球面计算。
 - Vp、密度按 Brocher（2005）随 Vs 变化；实际 Vp/Vs 不同时 Vs 有系统偏差。
@@ -169,6 +171,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. doi:10.1016/j.cageo.2017.09.006
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. doi:10.1103/PhysRevE.69.046610
+- Stehly, L., Campillo, M., & Shapiro, N. M. (2006). A study of the seismic noise from its long-range correlation properties. *JGR*, 111, B10306. doi:10.1029/2005JB004237
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. doi:10.1111/j.1365-246X.2009.04239.x
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. doi:10.1111/j.1365-246X.2010.04633.x
 - Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with application of nested equations. *Survey Review*, 23, 88–93. doi:10.1179/sre.1975.23.176.88
@@ -177,4 +180,5 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Wapenaar, K. (2004). Retrieving the elastodynamic Green's function of an arbitrary inhomogeneous medium by cross correlation. *Phys. Rev. Lett.*, 93, 254301. doi:10.1103/PhysRevLett.93.254301
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. doi:10.1190/1.3457445
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. doi:10.1093/gji/ggab260
+- Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. doi:10.1029/2007GC001814
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. doi:10.1111/j.1365-246X.2006.03028.x
