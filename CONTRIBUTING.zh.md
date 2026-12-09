@@ -18,7 +18,7 @@
 
 ```bash
 pip install -e ".[dev]"
-ruff check lant tests
-ruff format --check lant tests
+ruff check .
+ruff format --check .
 python -m pytest tests
 ```

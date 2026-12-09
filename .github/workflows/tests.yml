@@ -11,9 +11,9 @@ jobs:
           python-version: "3.12"
       - run: pip install "ruff==0.14.0"
       - name: lint
-        run: ruff check lant tests
+        run: ruff check .
       - name: format
-        run: ruff format --check lant tests
+        run: ruff format --check .
 
   test:
     runs-on: ubuntu-22.04
