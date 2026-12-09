@@ -246,7 +246,10 @@ def sections(panels, vel, out, dpi):
         ax.set_xlabel("Lag time (s)")
         if k == 0:
             ax.set_ylabel("Distance (km)")
-        tag(ax, "(%s) %g–%g Hz (%s–%s s)" % ("abcdefgh"[k], *band, _fmt_period(1 / band[1]), _fmt_period(1 / band[0])))
+        tag(
+            ax,
+            "(%s) %g–%g Hz (%s–%s s)" % (chr(ord("a") + k), *band, _fmt_period(1 / band[1]), _fmt_period(1 / band[0])),
+        )
     cb = fig.colorbar(im, cax=fig.add_subplot(gs[0, n]), ticks=[-1, 0, 1])
     cb.set_label("Normalised amplitude")
     fig.text(
@@ -304,7 +307,7 @@ def noise_direction(step, data, dlim, dpi):
         ax.grid(color="0.45", lw=0.5, alpha=0.6)
         ax.set_title(
             "(%s) %g–%g Hz (%s–%s s), %d pairs"
-            % ("abcdefgh"[k], *b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), r.size // 2),
+            % (chr(ord("a") + k), *b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), r.size // 2),
             fontsize=13,
             pad=14,
         )
