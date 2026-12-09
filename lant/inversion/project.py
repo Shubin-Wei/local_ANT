@@ -56,7 +56,7 @@ def inversion_freqs(freqs_available, every=INV_EVERY):
 
 
 def records(table, data="phase", only=None):
-    """Rows of 3_disp/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
+    """Rows of 3_disp/data/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
     index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data; only: {kind: periods
     kept} (None: all the frequencies of the inversion grid, INV_EVERY)."""
     by = defaultdict(dict)

@@ -168,7 +168,7 @@ def read_csv(path):
 
 
 def used(cfg):
-    """The stations of lant cc and the steps after it: those of the cleaned days (1_clean/stations_used.csv) without
-    data.exclude_stations."""
+    """The stations of lant cc and the steps after it: those of the cleaned days (1_clean/data/stations_used.csv)
+    without data.exclude_stations."""
     sta = read_csv(data_dir(cfg, "1_clean", "stations_used.csv"))
     return {k: v for k, v in sta.items() if k not in set(cfg["data"]["exclude_stations"])}

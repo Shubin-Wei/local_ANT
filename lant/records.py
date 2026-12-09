@@ -1,8 +1,8 @@
 """Raw records: the index of the files, which records belong to which station, and reading one station-day.
 
 Index: every file under data.raw_dir is read once with ObsPy (headers only; any format ObsPy recognises, any folder
-layout).  The index is the table 1_clean/record_index.csv (file, network, station, location, channel, sampling rate,
-start, end); a file whose size and modification time did not change is not read again.  Files ObsPy cannot read are
+layout).  The index is the table 1_clean/data/record_index.csv (file, network, station, location, channel, sampling
+rate, start, end); a file whose size and modification time did not change is not read again.  Files ObsPy cannot read are
 listed in the log and skipped.
 
 Stations: a record belongs to a station of the table when its header network and station codes are the table's

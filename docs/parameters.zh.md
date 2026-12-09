@@ -41,7 +41,7 @@
 | `segment_s` | init | 段长，须大于时延窗的两倍（循环相关）。建议值：max(2.5 maxlag, 10 / fmin)，向上取到 1、1.5、2、3、4、5、7.5 × 10^k |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 10 | 最大振幅超过该台站日稳健标准差 1.4826 MAD（Rousseeuw & Croux 1993；Leys et al. 2013）这么多倍的段不用（NoisePy，Jiang & Denolle 2020）；0 为不用。日志按台站给出没用上的段的比例 |
-| `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组，不足的台对不测量）。`lant init` 建议让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加，并列出每种长度丢的台对数和 `2_cc/days` 的大小：短的保住重叠短的台对，长的省磁盘和时间 |
+| `substack_hours` | 24 | 子叠加长度，即刀切误差的组（至少需要 3 组，不足的台对不测量）。`lant init` 建议让每个两台同时记录满 3 小时的台对都有 3 组的最长子叠加，并列出每种长度丢的台对数和 `2_cc/data/days` 的大小：短的保住重叠短的台对，长的省磁盘和时间 |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对（超大台阵省内存和磁盘） |
 | `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带单频干扰：`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波（lant cc 在日志中列出它找到的谱线） |
 
@@ -69,8 +69,8 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/dispersion.csv` 里的 Rayleigh 波相速度和/或群速度） |
-| `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
+| `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/data/dispersion.csv` 里的 Rayleigh 波相速度和/或群速度） |
+| `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/data/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
 | `grid_km` | `null` | 水平节点间距；`null`：实测波长中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`；`null`：对所用数据的中位数曲线做一维反演 |

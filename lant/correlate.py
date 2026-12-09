@@ -1,6 +1,6 @@
 """Step 2 (lant cc): cross-correlation of every station pair, day by day, and the stack.
 
-Input: the cleaned days of lant clean (1_clean/days), without the stations of data.exclude_stations and the days
+Input: the cleaned days of lant clean (1_clean/data/days), without the stations of data.exclude_stations and the days
 outside data.start_date / end_date.  For every day:
   1. segments of cc.segment_s, overlapping by cc.overlap (Welch averaging, Seats et al. 2012); a segment is not used
      when it has a gap or when its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
@@ -339,7 +339,7 @@ def run(cfg):
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         sources, names, coords, fs = _cleaned(cfg)
-        step.derive("fs_hz", fs, "sampling rate of the cleaned days (1_clean/days)")
+        step.derive("fs_hz", fs, "sampling rate of the cleaned days (1_clean/data/days)")
         C.check_fs(fs, float(cfg["cc"]["fmax_hz"]), "the sampling rate of the cleaned days")
         if cfg["data"]["response"]:
             with h5py.File(sources[0], "r") as h:

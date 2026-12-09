@@ -41,7 +41,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the robust standard deviation of its station-day, 1.4826 MAD (Rousseeuw & Croux 1993; Leys et al. 2013), is not used (NoisePy, Jiang & Denolle 2020); 0: off. The log gives the share of segments not used per station |
-| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/days` for each length: shorter keeps short overlaps, longer saves disk and time |
+| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/data/days` for each length: shorter keeps short overlaps, longer saves disk and time |
 | `max_distance_km` | `null` | correlate only pairs up to this distance (saves memory and disk for very large arrays) |
 | `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase: `[[f_Hz, half_width_Hz], ...]`; `null`: none (lant cc lists the lines it finds in the log) |
 
@@ -69,8 +69,8 @@ Every setting of the configuration file, its default and its basis. The template
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/dispersion.csv`) |
-| `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
+| `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/data/dispersion.csv`) |
+| `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/data/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
 | `grid_km` | `null` | horizontal node spacing; `null`: median measured wavelength / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
 | `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`; `null`: 1-D inversion of the median curves of the data used |
