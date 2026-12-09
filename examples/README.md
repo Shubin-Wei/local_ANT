@@ -1,7 +1,8 @@
 # Examples
 
-Two synthetic examples, an areal array (`areal/`, 100 stations about 0.55 km apart) and a line (`line/`, 61 stations
-0.1 km apart), each run by one command from data with a known answer to the five figures in its `figures/`:
+Two synthetic examples, an areal array (`areal/`, 100 stations: a 10 × 10 grid 0.55 km apart, each node moved at
+random) and a line (`line/`, 61 stations 0.1 km apart), each run by one command from data with a known answer to the
+five figures in its `figures/`:
 
 ```bash
 bash areal/run.sh /path/to/work_areal 8     # a new folder (about 2 GB) and the number of cores

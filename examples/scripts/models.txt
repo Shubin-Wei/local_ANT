@@ -1,7 +1,7 @@
 # 1-D model of the synthetic examples: thickness (km, 0 = half-space), Vp, Vs (km/s), density (g/cm3).
 # Weathered rock over fractured basement whose velocity increases with depth (Vs 0.9 to 3.4 km/s).  In the
 # correlations the first higher Rayleigh mode is as strong as the fundamental mode or stronger at about 1.8-3 Hz
-# (figures/modes.png), the band where a measurement can lock onto the wrong mode.
+# (column ar of modes_layered.csv), the band where a measurement can lock onto the wrong mode.
 [layered]
 0.05 2.00 0.90 2.00
 0.10 2.80 1.40 2.20

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Areal array: 100 stations about 0.55 km apart.  The synthetic example in two parts, then its five figures (README.md):
+# Areal array: 100 stations, a 10 x 10 grid 0.55 km apart with each node moved at random.  The synthetic example in
+# two parts, then its five figures (README.md):
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 2 GB); CORES: default 8
 #

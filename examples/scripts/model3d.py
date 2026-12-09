@@ -19,7 +19,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(M.HERE, "..", ".."))
 
 FREQS = np.geomspace(0.2, 22.0, 64)  # Hz
-NMOD = 2  # the fundamental and the first higher mode; the second is below 1 % of the fundamental (figures/modes.png)
+# the fundamental and the first higher mode; the second is below 1 % of the fundamental (column ar of modes_layered.csv)
+NMOD = 2
 THIN, THIN_TO = 0.01, 0.95  # km
 
 
