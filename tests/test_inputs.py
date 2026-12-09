@@ -551,7 +551,19 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
     got = P.inversion_freqs(f_all)
     assert 0.5 in got and 5.0 in got and 7.0 in got and 0.48 not in got
     assert list(P.inversion_freqs([2.0, 2.2, 4.0])) == [2.0, 4.0]
+    # frequencies from periods written to 6 decimals (1 / 0.333333 = 3.000003 Hz) stay on the grid
+    t = np.round(1 / np.array([0.48, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0]), 6)
+    assert np.allclose(P.inversion_freqs(1 / t), [0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7], rtol=1e-5)
 
     # 3. clean period formatting
     assert cc_figures._fmt_period(1.0 / 0.3) == "3.3"
     assert cc_figures._fmt_period(2.0) == "2"
+
+
+def test_slice_depths_include_deepest_inverted_node():
+    """vs_model.csv and DSurfTomo's model files hold the inverted nodes only: the deepest of them is drawn."""
+    from lant.config import defaults
+    from lant.plotting import inv_figures
+
+    dep = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0])
+    assert inv_figures.slice_depths(defaults(), dep) == list(dep)

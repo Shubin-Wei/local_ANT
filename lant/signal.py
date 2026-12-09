@@ -19,10 +19,11 @@ def grid_freqs(fmin, fmax, every=1):
 
 
 def on_grid(freqs, every):
-    """Which of freqs are on the 1-2-5 grid of step every (relative tolerance 1e-6)."""
+    """Which of freqs are on the 1-2-5 grid of step every (relative tolerance 1e-4: frequencies from periods written
+    to 6 decimals, e.g. 1 / 0.333333 Hz, are 1e-6 off; neighbouring grid frequencies are 4 % or more apart)."""
     freqs = np.asarray(freqs, float)
-    g = grid_freqs(freqs.min(), freqs.max(), every)
-    return np.abs(freqs[:, None] / g[None, :] - 1).min(axis=1) < 1e-6
+    g = grid_freqs(freqs.min() * (1 - 1e-4), freqs.max() * (1 + 1e-4), every)
+    return np.abs(freqs[:, None] / g[None, :] - 1).min(axis=1) < 1e-4
 
 
 def grid_step(f):

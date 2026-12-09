@@ -39,9 +39,10 @@ def slice_depths(cfg, dep):
     want = cfg["plots"]["slice_depths_km"]
     if want:
         return [float(dep[np.argmin(np.abs(dep - z))]) for z in want]
-    free = dep[:-1] if len(dep) > 1 else dep  # the last node is the fixed half-space, not inverted
-    idx = np.unique(np.round(np.linspace(0, len(free) - 1, min(MAX_SLICES, len(free)))).astype(int))
-    return [float(free[i]) for i in idx]
+    # dep: the depths of vs_model.csv / DSurfTomo's model files, which hold the inverted nodes only (the fixed
+    # half-space below them is not written)
+    idx = np.unique(np.round(np.linspace(0, len(dep) - 1, min(MAX_SLICES, len(dep)))).astype(int))
+    return [float(dep[i]) for i in idx]
 
 
 def make(cfg, step, pdir):
@@ -82,7 +83,7 @@ def make(cfg, step, pdir):
             lines,
             vr,
             step.fig("sections"),
-            zmax=dep[-2] if len(dep) > 2 else dep[-1],
+            zmax=dep[-1],
             log=step.say,
         )
     except Exception as exc:
@@ -294,7 +295,7 @@ def checker(cfg, step, pdir, z, vs1d):
                 lines * 2,
                 (-r, r),
                 step.fig("checker"),
-                zmax=dep[-2] if len(dep) > 2 else dep[-1],
+                zmax=dep[-1],
                 cpt=maps.G.CHECK_CPT,
                 reverse=True,
                 label="@~D@~Vs (%)",
