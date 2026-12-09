@@ -10,6 +10,7 @@
 #         -> lant disp, inv, checker
 # Figures: WORK/figures (scripts/chain_figures.py); the step folders keep lant's own figures.
 set -e
+[ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 S=$HERE/../scripts
 W=$(mkdir -p "$1" && cd "$1" && pwd)
