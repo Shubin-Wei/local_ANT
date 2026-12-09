@@ -4,6 +4,15 @@
 
 更早的版本：见 git 标签（`v1.5.0`、`v2.0.0`–`v2.0.2`）及其文档。
 
+## 3.3.1（2026-12-09）
+
+维护版本：测量值和模型与 3.3.0 相同。
+
+- 修正：两个示例的 `1_setup.png` 标题互相重叠，`5_inversion.png` 的图例压在曲线上、色标标签与纵轴标签挤在一起（用同一套结果重画）；`ccf_sections.png` 和 `noise_direction.png` 的子频段编号只到 (h)。
+- 修正：`examples/*/run.sh` 不给工作目录时打印用法，不再报 `mkdir` 错误；源码包含示例的 `run.sh`、`scripts/maps_3d.npz` 和图。
+- 文档：结果路径补上 `data/`（`1_clean/data/days`、`1_clean/data/record_index.csv`、`3_disp/data/dispersion.csv`，`2_cc/params.yaml` 中的说明也是）；注明 `disp.branch` 的对比试验用的是 `disp.snr_min` 5；面阵示例的台站是间距 0.55 km、随机移动过的网格。
+- 代码检查覆盖整个仓库（`ruff check .`、`ruff format --check .`），包括示例脚本。
+
 ## 3.3.0（2026-12-09）
 
 - `disp.snr_min` 由 5 改为 10（Bensen et al. 2007；Lin et al. 2008）：合成数据检验中，取 5 时被接受的相速度约有 7 % 差半个周期以上，取 10 时不到 1 %；被接受的台对会变少。

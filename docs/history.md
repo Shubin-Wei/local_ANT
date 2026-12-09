@@ -4,6 +4,15 @@
 
 Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their documents.
 
+## 3.3.1 (2026-12-09)
+
+A maintenance release: the measurements and models are the same as with 3.3.0.
+
+- Fixed: the titles of `1_setup.png` and the legend and colour-bar labels of `5_inversion.png` of both examples overlapped (redrawn from the same results); the sub-band letters of `ccf_sections.png` and `noise_direction.png` stopped at (h).
+- Fixed: `examples/*/run.sh` without a work folder prints its usage instead of a `mkdir` error; the source distribution includes the examples' `run.sh`, `scripts/maps_3d.npz` and figures.
+- Documents: result paths with `data/` (`1_clean/data/days`, `1_clean/data/record_index.csv`, `3_disp/data/dispersion.csv`, also in `2_cc/params.yaml`); the `disp.branch` test was run with `disp.snr_min` 5; the areal example's stations are a 0.55 km grid moved at random.
+- Lint covers the whole repository (`ruff check .`, `ruff format --check .`), the example scripts included.
+
 ## 3.3.0 (2026-12-09)
 
 - `disp.snr_min` 10 instead of 5 (Bensen et al. 2007; Lin et al. 2008): in the synthetic tests 5 let about 7 % of the accepted phase velocities be off by half a period or more, 10 less than 1 %; fewer pairs are accepted.
