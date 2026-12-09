@@ -6,7 +6,9 @@ fj_reference.png      the array's F-J spectrum (normalised at each frequency), i
 phase_curves.png      every accepted phase-velocity curve (grey), their median with the standard deviation and the
                       reference
 group_curves.png      the same for the group velocities
-rejections.png        per frequency: the accepted phase and group velocities and the values rejected for each reason
+rejections.png        per frequency, of the pairs with a correlation: the share of accepted phase and group velocities
+                      and of the values rejected, each under the first of its reasons in the order of the checks
+                      (lant.dispersion.REASONS), stacked
 pair_<pair>.png       three pairs (short, middle, long path): the correlation measured (symmetric component, or the
                       stronger branch with disp.branch: stronger) with the window between the fastest and slowest
                       velocity; below, as EGFAnalysisTimeFreq shows them, the group image on the
@@ -76,7 +78,7 @@ def fj_reference(ref, med, vrange, out, dpi):
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
     ax.set_ylabel("Phase velocity (km/s)")
-    ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
+    ax.legend(loc="lower left", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
     cb = fig.colorbar(pm, ax=ax, pad=0.02, ticks=[0, 0.5, 1])
     cb.set_label("Normalised F-J amplitude")
     style.save(fig, out, dpi)
@@ -123,33 +125,41 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
 
 
 def rejections(m, ok, ok_u, f, out, dpi):
-    """Accepted values and the values rejected for each reason, per frequency."""
+    """Shares of the accepted values and of the values rejected (first reason of each), per frequency, stacked."""
     with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
-    fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.2), sharey=True, gridspec_kw={"wspace": 0.06})
-    names_r = [r for r in D.REASONS if r != "no_data"]
-    cmap = plt.get_cmap("tab20" if len(names_r) > 10 else "tab10")
-    colours = {
-        r: cmap(i / max(1, len(names_r) - 1)) if len(names_r) > 10 else cmap.colors[i] for i, r in enumerate(names_r)
-    }
-    lines, top = {}, 0
+    names = [r for r in D.REASONS if r != "no_data"]
+    colours = dict(zip(names, plt.get_cmap("tab10").colors))
+    fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.0), sharey=True, gridspec_kw={"wspace": 0.06})
+    shown = {"accepted": "0.15"}
     for ax, key, good, title in (
-        (axs[0], "reason", ok, "Phase velocity"),
-        (axs[1], "reason_u", ok_u, "Group velocity"),
+        (axs[0], "reason", ok, "(a) Phase velocity"),
+        (axs[1], "reason_u", ok_u, "(b) Group velocity"),
     ):
-        n_ok = good.sum(axis=0)
-        lines["accepted"] = ax.plot(f, n_ok, "k-", lw=2.6)[0]
-        top = max(top, n_ok.max())
-        for name, bit in D.REASONS.items():
-            n = ((m[key][with_data] & bit) > 0).sum(axis=0)
-            if name != "no_data" and n.any():
-                lines[name.replace("_", " ")] = ax.plot(f, n, "-", lw=1.4, color=colours[name])[0]
-                top = max(top, n.max())
+        r = m[key][with_data]
+        left = ~good[with_data]
+        layers = [("accepted", good[with_data].sum(axis=0))]
+        for name in names:
+            first = left & ((r & D.REASONS[name]) > 0)
+            left &= ~first
+            if first.any():
+                layers.append((name, first.sum(axis=0)))
+                shown[name] = colours[name]
+        share = 100 * np.array([n for _, n in layers]) / max(1, with_data.sum())
+        ax.stackplot(f, share, colors=[shown[n] for n, _ in layers], lw=0)
         style.freq_axis(ax, f)
-        ax.text(0.02, 0.96, title, transform=ax.transAxes, ha="left", va="top", fontsize=14)
-    axs[0].set_ylim(0, 1.25 * top)
-    fig.legend(lines.values(), lines.keys(), loc="lower center", ncol=5, fontsize=11, bbox_to_anchor=(0.5, 0.0))
+        ax.set_ylim(0, 100)
+        ax.set_title(title, loc="left", fontsize=14, pad=8)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in shown.values()]
+    fig.legend(
+        handles,
+        [n.replace("_", " ") for n in shown],
+        loc="lower center",
+        ncol=5,
+        fontsize=11,
+        bbox_to_anchor=(0.5, 0.0),
+    )
     fig.subplots_adjust(bottom=0.25)
-    axs[0].set_ylabel("Pairs")
+    axs[0].set_ylabel("Share of the pairs (%)")
     style.save(fig, out, dpi)
 
 

@@ -2,7 +2,11 @@
 
 start_model.png  the average curve with the fit of the starting model, and the starting model
 residuals.png    travel-time residuals of the starting and the final model (kept travel times)
-paths.png        the paths of the shortest, a middle and the longest period (GMT)
+paths.png        the paths of the shortest, a middle and the longest period (GMT); a line array, where the paths lie on
+                 top of each other on a map, as two sections along the line instead: (a) every path from station to
+                 station at its period (spread within the period's row), period growing downwards like the depth it
+                 senses; (b) the derivative weight sum (DWS, the sum of the derivatives of all travel times with
+                 respect to a node: path density and depth kernels together) of the inversion along the line
 slices.png       Vs at the slice depths (plots.slice_depths_km), each with its own colour range, with the two
                  section lines (GMT); not for a line array
 sections.png     Vs along the two principal directions of the station distribution through its centre (a line
@@ -50,14 +54,17 @@ def make(cfg, step, pdir):
     dpi = int(cfg["plots"]["dpi"])
     start_model(step, dpi)
     residuals(pdir, step.fig("residuals"), dpi)
-    try:
-        paths(cfg, pdir, ST.used(cfg), step.fig("paths"), step.say)
-    except Exception as exc:
-        step.say("  paths not drawn: %s" % exc)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     sta = ST.used(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
+    try:
+        if is_line:
+            line_paths(pdir, a, sta, step.fig("paths"), dpi)
+        else:
+            paths(cfg, pdir, sta, step.fig("paths"), step.say)
+    except Exception as exc:
+        step.say("  paths not drawn: %s" % exc)
     draw_sections = is_line or cfg["plots"]["sections"]
     lines = maps.section_lines(sta, line=is_line) if draw_sections else None
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
@@ -217,8 +224,8 @@ def _pick_periods(ks, periods):
     return sorted({int(pool[int(round(q * (len(pool) - 1)))]) for q in (0.0, 0.5, 1.0)})
 
 
-def paths(cfg, pdir, sta, out, log=print):
-    """The paths of the shortest, a middle and the longest period (GMT)."""
+def read_paths(pdir):
+    """surfdata.dat -> (DSurfTomo.in control, rows: period index, lon, lat of the source, lon, lat of the receiver)."""
     from ..inversion import dsurf_input
 
     c = dsurf_input.read_control(os.path.join(pdir, "DSurfTomo.in"))
@@ -231,7 +238,100 @@ def paths(cfg, pdir, sta, out, log=print):
                 src, per = (float(f[1]), float(f[2])), int(f[3]) + (nrc if int(f[5]) == 1 else 0)
             elif f:
                 rows.append((per, src[1], src[0], float(f[1]), float(f[0])))
-    a = np.array(rows)
+    return c, np.array(rows)
+
+
+def line_paths(pdir, model, sta, out, dpi):
+    """Paths (a) and DWS (b) along a line array (see the module docstring)."""
+    from matplotlib.colors import LogNorm
+    from scipy.interpolate import RegularGridInterpolator
+
+    c, a = read_paths(pdir)
+    nrc = len(c.periods_rc)
+    ((_, p0, p1),) = maps.section_lines(sta, line=True)
+    kx, ky = geo.km_per_degree(0.5 * (p0[1] + p1[1]))
+    L = float(np.hypot((p1[0] - p0[0]) * kx, (p1[1] - p0[1]) * ky))
+    ux, uy = (p1[0] - p0[0]) * kx / L, (p1[1] - p0[1]) * ky / L
+
+    def along(lon, lat):
+        return (lon - p0[0]) * kx * ux + (lat - p0[1]) * ky * uy
+
+    lon, lat, dep, W = grid_model(model[:, [0, 1, 2, 5]])
+    zmax = float(dep[-1])
+    ve = max(1.0, float(np.ceil(L / (6 * zmax))))
+    w = 9.0
+    fig = plt.figure(figsize=(w + 1.2, 3.6 + w * zmax * ve / L))
+    gs = fig.add_gridspec(
+        2, 2, height_ratios=[3.6, w * zmax * ve / L], width_ratios=[1, 0.018], hspace=0.14, wspace=0.08
+    )
+    ax = fig.add_subplot(gs[0, 0])
+    bx = fig.add_subplot(gs[1, 0], sharex=ax)
+    periods = np.asarray(c.periods_all)
+    ks = np.unique(a[:, 0]).astype(int)
+    t = np.array(sorted({float(periods[k - 1]) for k in ks}))
+    edges = np.sqrt(t[1:] * t[:-1])  # rows of the periods: half-way (geometric) to their neighbours
+    lo = np.r_[t[0] ** 1.5 / edges[0] ** 0.5 if t.size > 1 else t[0] / 1.2, edges]
+    hi = np.r_[edges, t[-1] ** 1.5 / edges[-1] ** 0.5 if t.size > 1 else t[-1] * 1.2]
+    for kind, col in (("phase", "k"), ("group", style.RED)):
+        for k in ks[(ks <= nrc) if kind == "phase" else (ks > nrc)]:
+            m = a[a[:, 0] == k]
+            x0, x1 = np.sort(np.c_[along(m[:, 1], m[:, 2]), along(m[:, 3], m[:, 4])], axis=1).T
+            o = np.lexsort((x1, x0))
+            j = int(np.searchsorted(t, float(periods[k - 1]) * (1 - 1e-9)))
+            y = np.geomspace(lo[j] * (hi[j] / lo[j]) ** 0.08, hi[j] / (hi[j] / lo[j]) ** 0.08, len(m))
+            ax.hlines(y, x0[o], x1[o], color=col, lw=0.4, alpha=float(np.clip(60.0 / len(m), 0.15, 0.9)))
+            ax.text(
+                1.005,
+                np.sqrt(lo[j] * hi[j]),
+                "%d" % len(m),
+                transform=ax.get_yaxis_transform(),
+                va="center",
+                fontsize=9,
+                color=col,
+            )
+    ax.set_yscale("log")
+    ax.set_ylim(hi[-1], lo[0])
+    ax.set_yticks(t)
+    ax.set_yticklabels(["%g" % float("%.3g" % v) for v in t])
+    ax.minorticks_off()
+    ax.set_ylabel("Period (s)")
+    if (ks > nrc).any():
+        ax.legend(
+            [plt.Line2D([], [], color="k"), plt.Line2D([], [], color=style.RED)], ["phase", "group"], loc="lower right"
+        )
+    ax.set_title("(a) paths, number per period at the right", loc="left", fontsize=13)
+    s = np.linspace(0, L, 400)
+    z = np.linspace(0, zmax, 200)
+    f = RegularGridInterpolator((lon, lat, dep), W, bounds_error=False, fill_value=np.nan)
+    _, Z = np.meshgrid(s, z)
+    d = f(np.c_[np.tile(p0[0] + s * ux / kx, z.size), np.tile(p0[1] + s * uy / ky, z.size), Z.ravel()])
+    d = np.ma.masked_less_equal(d.reshape(Z.shape), 0)
+    pm = bx.pcolormesh(
+        s,
+        z,
+        d,
+        shading="gouraud",
+        cmap="viridis",
+        norm=LogNorm(*np.percentile(d.compressed(), [2, 100])),
+        rasterized=True,
+    )
+    bx.set_ylim(zmax, 0)
+    bx.set_xlim(0, L)
+    bx.set_ylabel("Depth (km)")
+    bx.set_xlabel("Distance along the line (km)")
+    bx.set_title("(b) derivative weight sum" + (", V.E. %g:1" % ve if ve > 1 else ""), loc="left", fontsize=13)
+    xs = along(np.array([v["lon"] for v in sta.values()]), np.array([v["lat"] for v in sta.values()]))
+    bx.plot(xs, np.zeros_like(xs), "v", ms=5, mfc="white", mec="k", mew=0.6, clip_on=False, zorder=5)
+    ax.tick_params(labelbottom=False)
+    cb = fig.colorbar(pm, cax=fig.add_subplot(gs[1, 1]))
+    cb.set_label("DWS")
+    style.save(fig, out, dpi)
+
+
+def paths(cfg, pdir, sta, out, log=print):
+    """The paths of the shortest, a middle and the longest period (GMT)."""
+    c, a = read_paths(pdir)
+    nrc = len(c.periods_rc)
     ks = np.unique(a[:, 0]).astype(int)
     periods = c.periods_all
     pick = _pick_periods(ks, periods)

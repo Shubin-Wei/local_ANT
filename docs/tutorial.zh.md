@@ -56,9 +56,9 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 检查：
 
 - **`log.txt`**：用到的台站、台对和天数，复用的天；按台站统计无缺数的段中没用上的比例（峰值超过台站日稳健标准差 1.4826 MAD 的 `cc.max_over_std` 倍）：中位数、最大值及其台站、超过 50 % 的台站。丢掉大部分段的台站受了干扰或有故障，如果它的互相关也不对，用 `data.exclude_stations` 去掉。
-- **`figures/ccf_<频段>Hz.png`**：互相关随台距排列，互相关频带按周期的 1-2-5 序列（… 0.5、1、2、5、10 s）分成子频段各画一张，0.5 s 以下的周期合成一段（周期范围更窄时滤波后的波形接近单个周期），例如 0.1–20 Hz 分为 0.1–0.2、0.2–0.5、0.5–1、1–2、2–20 Hz。上为图像，下为按台距分组平均的波形，分组宽度为台间距（取到 1-2-5，测线上大致一个台间距一道；超过 250 组时加倍），每个台对先按自身最大值归一化。每个频段的时窗取该频段最低频率的 20 个周期和最慢速度在最长台对处到时的 1.1 倍中较短者（向上取到 1-2-5，不超过 `cc.maxlag_s`），台距画到最慢速度在这段时间内走到的距离：高频段只显示其信号能到达的短台距。日志里写着每个频段的时窗、台距和分组宽度。已有 `2_cc` 时重画这些图：`python -m lant.plotting.cc_figures -c config.yaml`。面波表现为两条虚线（速度范围）之间的时距同相轴。噪声来自各个方向时零时延两侧都有；来自一个方向时主要在一侧。
-- **`figures/ccf_time_*.png`**：三个台对：叠加波形及其信号窗（灰）和噪声窗（蓝），按时间排列的子叠加，以及前 n 个子叠加的叠加信噪比。到时应稳定，信噪比应随 n 增大。某个子叠加明显不同，说明当天某台有问题（钟差、仪器）或有强的局部源。可用 `data.exclude_stations` 去掉该台，或用 `data.start_date` / `end_date` 去掉这些天，再重跑这一步。
-- **`figures/noise_direction.png`**：噪声往哪个方向传播，每个子频段一幅极坐标图（北向上，顺时针）：每个点是一个台对的一支，画在其能量传播去的地理方位角上，半径为信噪比；红线是每 10° 扇区的中位数。噪声来自相反方向。红线接近圆形说明噪声来自各个方向；有凸瓣说明噪声主要来自一侧，实测速度可能有偏差（方法第 1、5 节）。没有足够长的台对使窗口避开零时延的频段不画，日志中写明。
+- **`figures/ccf_sections.png`**：互相关随台距排列，互相关频带按周期的 1-2-5 序列（… 0.5、1、2、5、10 s）分成子频段，各画一幅并排，0.5 s 以下的周期合成一段（周期范围更窄时滤波后的波形接近单个周期），例如 0.1–20 Hz 分为 0.1–0.2、0.2–0.5、0.5–1、1–2、2–20 Hz。每幅为按台距分组平均的互相关图像（蓝白红，按 98 % 分位截断），分组宽度为台间距（取到 1-2-5，测线上大致一个台间距一道；超过 250 组时加倍），每个台对先按自身最大值归一化。每个频段的时窗取该频段最低频率的 20 个周期和最慢速度在最长台对处到时的 1.1 倍中较短者（向上取到 1-2-5，不超过 `cc.maxlag_s`），台距画到最慢速度在这段时间内走到的距离：高频段只显示其信号能到达的短台距。日志里写着每个频段的时窗、台距和分组宽度。已有 `2_cc` 时重画这些图：`python -m lant.plotting.cc_figures -c config.yaml`。面波表现为两条虚线（速度范围）之间的时距同相轴。噪声来自各个方向时零时延两侧都有；来自一个方向时主要在一侧。
+- **`figures/ccf_time_*.png`**：三个台对：叠加波形及其信号窗（灰）和噪声窗（蓝），按时间排列的子叠加，以及前 n 个子叠加的叠加信噪比和随机噪声的 √n 增长线。到时应稳定，信噪比应随 n 增大，增长不超过 √n。某个子叠加明显不同，说明当天某台有问题（钟差、仪器）或有强的局部源。可用 `data.exclude_stations` 去掉该台，或用 `data.start_date` / `end_date` 去掉这些天，再重跑这一步。
+- **`figures/noise_direction.png`**：噪声往哪个方向传播，每个子频段一幅玫瑰图（北向上，顺时针）：每个 10° 扇区为能量往该地理方位角传播的各支信噪比的中位数。噪声来自相反方向。玫瑰图接近圆形说明噪声来自各个方向；有凸瓣说明噪声主要来自一侧，实测速度可能有偏差（方法第 1、5 节）。没有足够长的台对使窗口避开零时延的频段不画，日志中写明。
 
 结果（在 `data/` 里）：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用。
 
@@ -77,7 +77,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
    - 或把拾取限制在基阶清楚的频段：`disp.fj_band_hz: [下限, 上限]`；
    - 或给一维模型（`disp.reference: model`，`disp.reference_file: model.txt`，两列 `depth_km Vs_km/s`），或一条曲线（`disp.reference: file`，两列 `frequency_Hz c_km/s`），
 
-   然后重跑 `lant disp`（红色十字为给的点）。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[合成数据示例](../examples/synthetic/README.zh.md)中有一段频率上第一高阶模式比基阶强，示例从一个点出发沿基阶拾取。
+   然后重跑 `lant disp`（红色十字为给的点）。紫色菱形是实测相速度的中位数，应落在参考曲线上或其附近。[示例](../examples/README.zh.md)第一部分中有一段频率上第一高阶模式比基阶强，示例从一个点出发沿基阶拾取。
 
    脊变模糊的频段（常在高频端）拾取值散乱，平滑后的参考曲线可能随频率上升；群到时是在参考群速度附近找的，这时参考群速度错了，测出的速度也跟着错。lant 会在日志里提示（“WARNING: the reference phase velocity rises with frequency at ...”）。把 `disp.fj_band_hz` 限制在脊清楚的频段。要测到这个频段以外，按 Bensen et al. (2007)、Lin et al. (2008) 的做法：用清楚频段的测量跑一次 `lant inv`，把它的模型作为第二次 `lant disp` 的参考：
 
@@ -89,11 +89,11 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
    用三维模型（`vs_model.csv`）时，每个台对有自己的参考，即模型沿两台连线平均的相速度（Levshin & Ritzwoller 2001）；用一维起始模型（`start_model.csv`）时所有台对共用一条。
 
-   F-J 参考覆盖了测量频段时，不需要这样做。整周数只在每段曲线的起始频率上按参考选，多数台对在那里约为 2 个波长长，相邻整周数的速度差约 50 %，台对之间十几个百分点以内的差别不会选错；更高的频率沿相位连续追踪。参考还决定群到时的搜索窗（参考群速度 ±`disp.group_window`），换参考会改变哪些频率被接受，接受的值偏向参考：参考偏慢，多接受的就是慢的台对。用上一遍反演的模型反复作参考会放大这种偏向。
+   F-J 参考覆盖了测量频段时，不需要这样做。整周数只在每段曲线的起始频率上按参考选，多数台对在那里约为 2 个波长长，相邻整周数的速度差约 50 %，台对之间十几个百分点以内的差别不会选错；更高的频率沿相位连续追踪。参考还决定群到时的搜索窗（参考群速度 ±`disp.group_window`），换参考会改变哪些频率被接受，接受的值偏向参考：参考偏慢，多接受的就是慢的台对。三维模型作参考只用一遍：每得到一个新模型就再跑 `lant inv` 和 `lant disp`，会把测量值拉向模型（日志会提醒；方法第 4 节）。
 
    测线台阵的 F-J 谱常常不清楚（台对少、台距分布不均）。这时用附近面阵或文献给出的一维模型或曲线（`disp.reference: model` 或 `file`）。
 2. **`data/median_vs_reference.csv`**：偏离达 20 % 以上，或在相邻频率间跳动，说明整周数有错（参考曲线有错）；稳定的几个百分点偏离是与参考的真实差别。
-3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线（重叠越多颜色越深）、中位数、16–84 % 范围和参考，下方是每个频率的台对数；**`figures/rejections.png`**：每个频率接受了多少台对，其余的被拒原因（原因名称见方法第 5 节）。
+3. **`figures/phase_curves.png`**、**`figures/group_curves.png`**：所有接受的曲线（重叠越多颜色越深）、中位数、16–84 % 范围和参考，下方是每个频率的台对数。相速度的 16–84 % 范围偏离参考超过 `disp.reference_error` 的频率上，整周数的前提不成立：用第一遍反演的三维模型作一次参考，或用 `inv.band_hz` 去掉这些频率。范围贴近参考并不能说明整周数都对（方法第 5 节第 6 步）；**`figures/rejections.png`**：每个频率被接受和被拒的台对所占比例，堆叠显示，被拒的值按其第一个原因归类（原因名称见方法第 5 节）。
 4. **`figures/pair_*.png`**：三个示例台对：互相关及两个速度之间的窗口，左边群速度图像、右边相速度图像（波峰对应各种可能的整周数），虚线为参考。接受的相速度应落在同一条波峰上，群速度应在能量极大上。
 
 不要为了多出点而放宽质控：`disp` 里的数字及其依据见 [parameters.zh.md](parameters.zh.md)。
@@ -108,7 +108,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 - **`figures/start_model.png`**：起始模型是否拟合平均曲线。
 - **`figures/residuals.png`** 和 `data/residuals.csv`：最终模型的残差应比起始模型小；按周期的均方根说明哪里拟合较差。
-- **`figures/paths.png`**：数据覆盖在哪里。
+- **`figures/paths.png`**：数据覆盖在哪里。测线的路径在地图上会叠在一起，因此改画沿测线的两幅：(a) 每条路径按其周期画成从台到台的横线；(b) 反演的导数权重和（各节点上所有走时导数之和，把路径密度和深度敏感性合在一起）沿测线随深度的剖面。
 - **`figures/slices.png`**、**`figures/sections.png`**：模型在反演的每个深度节点（最多 12 个）的切片，以及沿切片上所画两条剖面线的剖面。只在分辨率检验能恢复异常的地方解释。
 
 结果（在 `data/` 里）：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`start_fit.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
@@ -134,15 +134,16 @@ lant checker -c my.yaml --size 3 --flip-depth 0.5
 | `lant init` 日志 | 建议的 `clean.fs_hz`、`cc.fmax_hz` 很高，清洗后数据要几百 GB | `cc.fmax_hz` 按原始采样率的奈奎斯特频率推出，不看台阵能测到多高 | 按要测的最高频率降低 `clean.fs_hz`，`cc.fmax_hz` ≤ 0.4 × `clean.fs_hz`；拿不准时先取低一些，看 `2_cc` 的图再定 |
 | `lant init` 日志 | 列出明显错误的日期（例如某年 1 月 1 日），或台站很少的零散日期 | 采集器时钟未锁定；布台、收台期间 | `lant init` 自动取台站·天数最多的连续日期；必要时手改 `data.start_date` / `end_date` |
 | `lant clean` 进度 | 台站·天数几分钟不变 | 几天并行读大文件 | 正常，等待；不要中断重跑 |
-| `ccf_<频段>Hz.png` | 等间隔的竖条纹，各台距都一样 | 窄带谱线（采集器时钟、机械），`lant cc` 日志的 WARNING 列出其频率 | 把这些频率写进 `cc.notch_hz`，重跑 `lant cc` |
-| `ccf_<频段>Hz.png` | 远台距只有一侧分支强 | 噪声源分布不均匀 | 看 `noise_direction.png`；保持 `disp.branch: symmetric`（`stronger` 只提高信噪比，消除不了斜向入射的 1/cos θ 偏快） |
-| `ccf_<频段>Hz.png` 低频段 | 零时延附近或快于最快速度线处有能量 | 台距与波长相当（近场）、体波、斜向源 | 不用改：`lant disp` 剔除短于 `disp.min_wavelengths` 个波长的路径；不要为此放宽 `data.velocity_range_kms` |
-| `ccf_<频段>Hz.png` 高频段 | 同相轴只到几公里，更远处是噪声 | 衰减、散射 | 不用改：`lant disp` 按信噪比剔除；不要降低 `disp.snr_min` |
+| `ccf_sections.png` | 等间隔的竖条纹，各台距都一样 | 窄带谱线（采集器时钟、机械），`lant cc` 日志的 WARNING 列出其频率 | 把这些频率写进 `cc.notch_hz`，重跑 `lant cc` |
+| `ccf_sections.png` | 远台距只有一侧分支强 | 噪声源分布不均匀 | 看 `noise_direction.png`；保持 `disp.branch: symmetric`（`stronger` 只提高信噪比，消除不了斜向入射的 1/cos θ 偏快） |
+| `ccf_sections.png` 低频段 | 零时延附近或快于最快速度线处有能量 | 台距与波长相当（近场）、体波、斜向源 | 不用改：`lant disp` 剔除短于 `disp.min_wavelengths` 个波长的路径；不要为此放宽 `data.velocity_range_kms` |
+| `ccf_sections.png` 高频段 | 同相轴只到几公里，更远处是噪声 | 衰减、散射 | 不用改：`lant disp` 按信噪比剔除；不要降低 `disp.snr_min` |
 | `noise_direction.png` | 最低频段没有子图 | 没有足够长的台对使信号窗避开零时延（日志写明该频段） | 正常 |
 | `ccf_time_*.png` | 最强到时比最快速度还快，且只在一侧 | 与路径成角度的噪声源，或体波 | 只说明该台对的方向性；`lant disp` 按窗口和质控处理 |
 | `fj_reference.png` | 高频端没有连续的脊，F-J 最大值上下乱跳 | 该频段没有相干的基阶 | 用 `disp.fj_band_hz` 限定在脊清楚的频段，或跑完 `lant inv` 后改用模型参考（见下一行） |
 | `fj_reference.png` | 基阶脊上方另有一块强能量 | 高阶模式或体波 | 拾取仍在基阶脊上就不用管；跳过去了就给 `disp.fj_points` |
 | `lant disp` 日志 WARNING、`group_curves.png` | 参考相速度随频率上升；红色的参考群速度上下起伏，连续的群速度脊被拒 | F-J 拾取经平滑后再求导，误差被放大 | 先跑 `lant inv`，再设 `disp.reference: model`、`disp.reference_file: OUTPUT/4_inv/data/vs_model.csv` 重跑 `lant disp`（沿每条路径的参考，见第 3 节）；日志给出变化超过半周的相速度比例 |
+| `phase_curves.png` | 一段频率上 16–84 % 范围偏离参考超过 `disp.reference_error` | 参考在许多台对定整周数处偏离太大（横向变化强，或参考有误） | 先跑 `lant inv`，再用三维模型作参考重跑一次 `lant disp`（见上一行，只用一遍），或用 `inv.band_hz` 去掉这些频率；范围贴近参考并不能说明整周数都对 |
 | `rejections.png` | 低频以 `path short` 为主，高频以 `no arrival`、`snr` 为主，中高频 `cycle ambiguous` 增多 | 孔径限制最长周期，信噪比限制最高频率，参考误差限制整周数的确定 | 正常；质控保持不变 |
 | `pair_*.png` | 相速度图像在某一频率有竖直断痕 | 窄带谱线 | 同上，用 `cc.notch_hz` |
 | `paths.png`、`lant inv` 日志 note | 某个周期只有几十条路径、集中在少数台站，最终残差均方根比起始还大 | 该周期只有少数最长的台对达到波长要求 | 用 `inv.band_hz` 去掉该周期，或保留但解释时不依赖它 |

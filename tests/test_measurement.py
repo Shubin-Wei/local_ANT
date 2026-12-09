@@ -368,6 +368,21 @@ def test_pair_references_of_a_3d_model(tmp_path):
         assert np.all(u < c)
 
 
+def test_a_3d_reference_reminds_to_use_it_once(tmp_path):
+    """Reading a 3-D model as the reference logs that it is meant for one more lant disp, not for iterating."""
+    p = tmp_path / "vs_model.csv"
+    with open(p, "w") as fh:
+        fh.write("lon,lat,depth_km,vs_kms,dvs_percent,dws\n")
+        for x in (105.0, 105.02):
+            for y in (35.0, 35.02):
+                for z, v in ((0.0, 1.0), (0.5, 2.0)):
+                    fh.write("%.4f,%.4f,%.3f,%.5f,0,1\n" % (x, y, z, v))
+    said = []
+    coords = dict(lon1=[105.005], lat1=[35.005], lon2=[105.015], lat2=[35.015])
+    reference.pair_curves(str(p), coords, np.array([2.0, 3.0]), log=said.append)
+    assert any(m.startswith("NOTE") and "one more lant disp" in m for m in said)
+
+
 def test_run_against_the_previous_dispersion_table(tmp_path):
     """A value moved by one cycle (r / c changed by a period) counts as moved, one changed by 1 % not; values only
     in one of the two runs are new or no longer accepted.  Node names such as 001 stay text."""

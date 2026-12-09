@@ -43,7 +43,7 @@ lant uses this relation twice: for the array F-J spectrum (section 4) and for th
 3. **Sub-stacks**: the segments of `cc.substack_hours` hours are averaged in the frequency domain and transformed to lags −`maxlag`…+`maxlag`. A positive lag means energy travelling from station 1 to station 2 of the pair (names in sorted order). The segment must be longer than twice the lag window, because the correlation computed with the FFT is circular.
 4. **Stack**: the average over all segments (linear stack; Bensen et al. 2007).
 
-**Noise direction** (`2_cc/figures/noise_direction.png`; Stehly et al. 2006; Yang & Ritzwoller 2008): per sub-band, the signal-to-noise ratio of each branch of each pair (the largest |amplitude| between the arrivals of the fastest and the slowest velocity over the rms after that window, the windows of section 5), plotted at the geographic azimuth the energy travels to: the positive lags at the azimuth from station 1 to station 2, the negative lags at that azimuth + 180°, so the station order does not matter; the line is the median in 10° sectors. The noise comes from the opposite azimuth. Only pairs at least `disp.min_wavelengths` wavelengths of the fastest velocity long (the signal window clear of zero lag) whose window ends inside the lags are used; a band without such pairs has no panel and is named in the log.
+**Noise direction** (`2_cc/figures/noise_direction.png`; Stehly et al. 2006; Yang & Ritzwoller 2008): per sub-band, the signal-to-noise ratio of each branch of each pair (the largest |amplitude| between the arrivals of the fastest and the slowest velocity over the rms after that window, the windows of section 5), plotted at the geographic azimuth the energy travels to: the positive lags at the azimuth from station 1 to station 2, the negative lags at that azimuth + 180°, so the station order does not matter; the rose diagram shows the median in 10° sectors. The noise comes from the opposite azimuth. Only pairs at least `disp.min_wavelengths` wavelengths of the fastest velocity long (the signal window clear of zero lag) whose window ends inside the lags are used; a band without such pairs has no panel and is named in the log.
 
 Tf-PWS (Schimmel et al. 2011) is not used: phase weighting changes the waveform in a way that depends on the data, and the measured quantity here is the phase itself.
 
@@ -67,6 +67,8 @@ largest where c is the phase velocity of a mode. lant keeps max(I, 0), the posit
 
 Reference group velocity: U = c / (1 − d ln c / d ln f) (Bensen et al. 2007, eq. 7).
 
+**A 3-D model as the reference: once.** The reference sets the window of the group arrival and the cycle count, so the accepted values lean towards it. Use the model of a first inversion as the reference of one more `lant disp` at most. Repeating `lant inv` and `lant disp` with each new model pulls the measurements towards the model: the misfit falls without the data getting better. lant writes a reminder in the log when it reads a 3-D model as the reference.
+
 ## 5. Two-station phase and group velocities (`lant disp`, part 2)
 
 For each pair and each measurement frequency f (the 1-2-5 grid: in each segment 1–2, 2–5, 5–10 × 10^k Hz, steps of a tenth of its lower end, i.e. 1.0, 1.1, … 1.9, 2.0, 2.2, … 4.8, 5.0, 5.5, … 9.5, 10 Hz; neighbours 4–10 % apart, about the constant relative spacing of the log-spaced grids of AFTAN and EGFAnalysisTimeFreq, in round numbers):
@@ -86,12 +88,13 @@ For each pair and each measurement frequency f (the 1-2-5 grid: in each segment 
    ω_k t_k = ω_(k−1) t_(k−1) + ½ (t_g,k + t_g,k−1)(ω_k − ω_(k−1)),
 
    on a grid four times denser than the measurement grid; a jump of more than `disp.slip_cycles` of a cycle ends the run.
+   **The premise of the cycle count.** It holds where the reference is within `disp.reference_error` of a pair's true velocity at the frequency where N is set; lant cannot test this pair by pair. Where the 16–84 % band of the accepted values in `3_disp/figures/phase_curves.png` departs from the reference by more than `disp.reference_error`, the premise fails for many pairs at those frequencies: use the 3-D model of a first inversion as the reference once (section 4), or leave these frequencies out of the inversion with `inv.band_hz`. This look at the figure finds only part of the failures. A wrong N folds a large deviation back towards the reference, to within ±1/(2n) on a path of n wavelengths: a pair 25 % faster than the reference on a path of 5 wavelengths is measured at the reference velocity. And in an areal array only a minority of the pairs cross a strong anomaly, so the band hardly moves. In synthetic tests with a basin 30 % slower than its surroundings, the frequencies flagged this way held about a third of the values whose premise was broken on a 61-station line across the basin, and none on a 100-station areal array.
 7. **Error**: delete-one-group jackknife over the sub-stacks of `lant cc` (each sub-stack left out in turn; Efron & Stein 1981): σ² = (g−1)/g Σ (c_i − c̄)², and the same for U. It measures the repeatability over time only: not the errors of the reference, of the cycle count or of uneven noise.
 8. **Quality control** (all thresholds are in `disp`), for c and U separately (the cycle count and the phase tracking concern c only):
 
 | Criterion | Default | Basis |
 |---|---|---|
-| SNR ≥ `snr_min` | 5 | common choice 5–15 (Bensen et al. 2007 use 10 for their long-period data) |
+| SNR ≥ `snr_min` | 10 | Bensen et al. (2007) and Lin et al. (2008) use 10; EGFAnalysisTimeFreq 5. In the synthetic tests 5 lets about 7 % of the accepted phase velocities be off by half a period or more, 10 less than 1 % |
 | path ≥ `min_wavelengths` × λ for c, `group_min_wavelengths` × λ for U (λ = c/f, measured c) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocities; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities; the unit test on exact J₀ correlations: within 1.5 % from 3 wavelengths, 0.4 % beyond 5 |
 | σ ≤ `max_jackknife_rel` × c (or × U) | 2 % | convention; `null` switches it off |
 | one run of at least `min_points` frequencies | 6 | one segment per pair (EGFAnalysisTimeFreq manual, Yao et al.); length a convention |
@@ -133,12 +136,40 @@ Checkerboard test (Lévêque et al. 1993): the starting model times 1 + a sin(π
 ## 8. Limits
 
 - Isotropic noise is assumed; directional noise biases the phase velocities (Tsai 2009) and is not corrected, with `disp.branch: stronger` neither.
-- Only the fundamental Rayleigh mode is measured; where a higher mode is stronger, check the reference curve.
+- Only the fundamental Rayleigh mode is measured; where the first higher mode is at least as strong in the correlation (L1), the two-station phase is a mixture of the modes: in the synthetic tests the phase velocities there are off by 2.6–5.2 % in the median, against 0.6–1.5 % elsewhere, but seldom by half a cycle (at most 1.1 %) (section 9). Check the reference curve there.
 - Topography is ignored: distances are on the ellipsoid.
 - Vp and density follow Vs by Brocher (2005); a different Vp/Vs biases Vs.
+- The cycle count rests on the reference being within `disp.reference_error` of each pair where it is set; lant does not test this pair by pair, and the check of `phase_curves.png` finds only part of the failures (section 5, step 6). Where the reference is off by more (L4: pairs across the basin of the synthetic tests), 44–70 % of the accepted phase velocities are off by half a cycle or more (section 9); they are not rejected.
 - The jackknife error is not a full error.
 - Group velocities carry the bias of the filter width (about +0.5 % at α = 5 on exact data); with `inv.data: both` the phase and group times are then not quite consistent.
 - The model can be interpreted only at the sizes and depths the checkerboards recover.
+
+## 9. Accuracy on synthetic data
+
+Five synthetic sets with known answers, run with the default settings (and the F-J guide points of the examples):
+the two parts of each example ([examples](../examples/README.md)), and the records of the areal array over a layered
+model with a low-velocity layer, made in the same way as part 1. Only accepted values count. Error: |measured / true
+− 1|; off by half a cycle: |r / c − r / c_true| f ≥ 1/2. The values are split by where the method holds:
+
+- **within the premises**: the rest;
+- **L1**: frequencies where the first higher mode is at least as strong in the correlation as the fundamental mode
+  (section 8);
+- **L4**: pairs whose true phase velocity, at the frequency where the cycle count is set, departs from the reference
+  by more than `disp.reference_error`, or whose true group velocity departs from the reference by more than
+  `disp.group_window` (section 5, step 6).
+
+| Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
+|---|---|---|---|---|
+| areal, layered (example part 1) | 30 558, 0.58 % / 2.21 %, 0.61 % | 11 711, 2.34 % / 7.49 % | 384, 3.82 %, 0.00 % | 0 |
+| line, layered (example part 1) | 16 521, 0.58 % / 1.90 %, 0.35 % | 6 195, 3.08 % / 7.99 % | 109, 5.17 %, 0.00 % | 0 |
+| areal, layered with a low-velocity layer | 25 289, 0.75 % / 3.70 %, 1.04 % | 7 623, 4.66 % / 8.42 % | 5 038, 2.79 %, 0.04 % | 0 |
+| areal, structures (example part 2) | 38 655, 0.65 % / 5.12 %, 2.51 % | 57 960, 1.63 % / 5.38 % | 15 283, 2.56 %, 0.40 % | 3 508, 13.73 %, 70.47 % |
+| line, structures (example part 2) | 3 922, 1.51 % / 8.25 %, 3.01 % | 350, 1.67 % / 4.89 % | 4 661, 3.09 %, 1.12 % | 1 255, 8.10 %, 44.06 % |
+
+Inversion of part 2 (the model with structures), at the nodes with data: the correlation of the recovered with the
+true Vs perturbation is 0.42–0.59 at 0.1–0.5 km on the areal array and below 0.3 at 0.06 km and shallower; on the line it is
+0.58–0.65 down to 0.1 km and below 0.25 below 0.15 km. The 1 km checkerboard is recovered with a correlation of
+0.79–0.96 (areal) and 0.67–0.77 (line), its amplitude by 30–91 % and 15–42 %.
 
 ## References
 

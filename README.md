@@ -70,37 +70,34 @@ OUT/<step>/data/      the results:
 
 Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.
 
-## Synthetic example
+## Examples
 
-Synthetic datasets generated from **known velocity models and noise sources** are run through `lant` and compared directly against the ground truth:
+Two synthetic examples, an areal array and a line, each run by one command from data with a known answer
+([examples](examples/README.md)): part 1 simulates 24 h of noise records over a layered model and runs
+`clean → cc → disp`; part 2 computes the correlations through a model with a basin, a dipping fault zone and a buried
+body and runs `disp → inv → checker`. The accuracy on these and one more synthetic set, value by value against the
+truth: [methods, section 9](docs/methods.md#9-accuracy-on-synthetic-data).
 
-| Part | What it validates | Key result |
-|---|---|---|
-| **A. Waveforms & dispersion** | 100 stations, 24 h continuous noise (higher modes, 0.5×RMS local noise, 50×RMS glitches & gaps) via `clean → cc → disp` | Phase velocities within **1.6 %** of theory across 1–14 Hz |
-| **B. 3-D inversion** | Travel times through a 3-D basin, dipping fault zone & buried body via `lant inv` | All three structures recovered in place |
-| **C. Strong heterogeneity** | Cross-correlations through the 3-D structure: 1-D vs 3-D reference | Cycle-skipped pairs drop from **14.9 %** to **0.2 %** |
+![Correlations of the areal example](examples/areal/figures/3_correlations.png)
 
-![Experimental setup: array, noise sources, and true 1-D models](examples/synthetic/figures/setup.png)
+*Areal example: the correlations against distance in two bands, from the simulated records (part 1) and from theory
+through the model with structures (part 2), with the true group arrival.*
 
-*Experimental setup: 100 stations inside a 3R noise-source disk (left) and the two true 1-D Vs models (right).*
+![Measured against true dispersion](examples/areal/figures/4_dispersion.png)
 
-![Measured and theoretical dispersion](examples/synthetic/figures/dispersion.png)
+*Areal example: measured phase and group velocities against the true ones.*
 
-*Part A: measured phase (blue) and group (red) velocity medians compared with theoretical fundamental modes.*
+![True and recovered model](examples/areal/figures/5_inversion.png)
 
-![True and recovered model](examples/synthetic/figures/structures_slices.png)
-
-*Part B: true 3-D structures (top) vs `lant inv` recovery (bottom); dashed lines mark the true anomalies.*
-
-Step-by-step illustrated notebooks (setup, simulated raw waveforms, cross-correlations, F-J picking, vertical sections, spike/checkerboard tests, and 1-D vs 3-D reference comparison): [Synthetic example index](examples/synthetic/README.md)
-([01 Waveforms & dispersion](examples/synthetic/01_waveforms_and_dispersion.ipynb) · [02 3-D inversion & resolution](examples/synthetic/02_3d_inversion_and_resolution.ipynb) · [03 1-D vs 3-D reference](examples/synthetic/03_1d_vs_3d_reference.ipynb)).
+*Areal example, part 2: true and recovered Vs perturbation at two depths, and the recovery of a 1 km checkerboard
+against depth.*
 
 ## Documentation
 
 - [Tutorial](docs/tutorial.md): how to run each step and what to check
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
-- [Synthetic example (Notebooks)](examples/synthetic/README.md): step-by-step setup, raw waveforms, cross-correlations and 3-D recovery
+- [Examples](examples/README.md): the two synthetic examples and their five figures
 - [History](docs/history.md)
 
 ## Citation

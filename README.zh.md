@@ -70,37 +70,28 @@ OUT/<步骤>/data/        结果数据：
 
 大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
 
-## 合成数据示例
+## 示例
 
-用**已知地下模型和噪声源**合成测试数据，经 `lant` 完整处理后再与真值直接对比，验证测量精度与反演分辨率：
+两个合成数据示例：面阵和测线，各一条命令，从已知答案的数据跑起（[示例说明](examples/README.zh.md)）：第一部分在层状模型上模拟 24 小时噪声记录，跑 `clean → cc → disp`；第二部分按理论算出穿过盆地、倾斜断裂带和隐伏体的互相关，跑 `disp → inv → checker`。在这些及另一套合成数据上逐值对比真值的准确度见[方法第 9 节](docs/methods.zh.md#9-合成数据上的准确度)。
 
-| 部分 | 验证内容 | 关键结果 |
-|---|---|---|
-| **A. 波形与频散测量** | 100 台站、24 h 连续噪声（含高阶面波、0.5×RMS 本地噪声、50×RMS 突跳与缺数）经 `clean → cc → disp` | 1–14 Hz 实测相速度与理论相差在 **1.6 %** 以内 |
-| **B. 三维反演** | 含沉积盆地、倾斜断裂带和隐伏体的三维模型走时经 `lant inv` | 盆地、断裂带与隐伏体均恢复在原位 |
-| **C. 横向强变化** | 穿过三维构造的互相关对比 1-D 与 3-D 参考曲线 | 跳周台对从 **14.9 %** 降至 **0.2 %** |
+![面阵示例的互相关](examples/areal/figures/3_correlations.png)
 
-![实验设置：台阵、噪声源与真实一维模型](examples/synthetic/figures/setup.png)
+*面阵示例：两个频段的互相关随台距排列，分别来自模拟记录（第一部分）和穿过带构造模型的理论计算（第二部分），叠加真实群速度到时。*
 
-*实验设置：100 个台站与 3 倍台阵半径内的随机点源分布（左），以及两个真实 1-D Vs 模型（右）。*
+![实测与真实频散](examples/areal/figures/4_dispersion.png)
 
-![实测与理论频散](examples/synthetic/figures/dispersion.png)
+*面阵示例：实测相速度、群速度与真值对比。*
 
-*A 部分结果：实测相速度（蓝）、群速度（红）中位数与理论基阶曲线对比。*
+![真实与恢复的模型](examples/areal/figures/5_inversion.png)
 
-![真实与恢复的模型](examples/synthetic/figures/structures_slices.png)
-
-*B 部分结果：真实三维构造（上排）与 `lant inv` 反演恢复结果（下排），黑虚线为真实异常轮廓。*
-
-分步交互式 Notebook 详解（含实验设置、模拟原始波形、互相关、F-J 拾取、三维剖面、尖峰/棋盘检验与 1-D/3-D 参考对比）：[合成数据示例目录](examples/synthetic/README.zh.md)
-（[01 波形与频散](examples/synthetic/01_waveforms_and_dispersion.zh.ipynb) · [02 三维反演与分辨率](examples/synthetic/02_3d_inversion_and_resolution.zh.ipynb) · [03 1-D 与 3-D 参考对比](examples/synthetic/03_1d_vs_3d_reference.zh.ipynb)）。
+*面阵示例第二部分：两个深度上真实与恢复的 Vs 扰动，以及 1 km 棋盘恢复随深度的变化。*
 
 ## 文档
 
 - [教程](docs/tutorial.zh.md)：每一步怎样运行、检查什么
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
 - [参数](docs/parameters.zh.md)：每个设置、默认值及依据
-- [合成数据示例（Notebook）](examples/synthetic/README.zh.md)：分步展示实验设置、原始波形、互相关与三维反演验证
+- [示例](examples/README.zh.md)：两个合成数据示例及其五张图
 - [版本记录](docs/history.zh.md)
 
 ## 引用

@@ -4,6 +4,14 @@
 
 Earlier versions: see the git tags (`v1.5.0`, `v2.0.0` – `v2.0.2`) and their documents.
 
+## 3.3.0 (2026-12-09)
+
+- `disp.snr_min` 10 instead of 5 (Bensen et al. 2007; Lin et al. 2008): in the synthetic tests 5 let about 7 % of the accepted phase velocities be off by half a period or more, 10 less than 1 %; fewer pairs are accepted.
+- Documents: a 3-D model as the reference is meant for one more `lant disp`, not for iterating (a NOTE in the log when one is read); the premise of the cycle count, how to see where it fails in `phase_curves.png`, and that this check finds only part of the failures (methods, tutorial).
+- Figures: the correlations of all sub-bands side by side in one figure, `ccf_sections.png` (blue-white-red images clipped at the 98th percentile, (a), (b), ...), instead of one `ccf_<band>Hz.png` per band with wiggles; `ccf_time_*.png` in the same colours, with the √n growth of random noise; `noise_direction.png` as rose diagrams of the median per 10° sector, without the dots; `rejections.png` as stacked shares, each rejected value under its first reason; the legend of `fj_reference.png` at the lower left; on a line array `paths.png` shows the paths by period and the derivative weight sum along the line.
+- Examples: `examples/areal` and `examples/line`, each one command from synthetic data (part 1: noise records over a layered model, `clean → cc → disp`; part 2: correlations through a model with structures, `disp → inv → checker`) to five figures; the notebooks of `examples/synthetic` are gone.
+- Methods: section 9, the accuracy on five synthetic sets (within the premises, where a higher mode is as strong as the fundamental, where the reference is off by more than `disp.reference_error`), and these numbers in the limits.
+
 ## 3.2.0 (2026-12-08)
 
 **Each step folder shows the figures and the settings only**: `figures/`, `params.yaml` and `log.txt` at the top of the step folder, every other result in `data/` (e.g. `3_disp/data/dispersion.csv`, `4_inv/data/vs_model.csv`); the key numbers end `log.txt`, there is no `summary.txt`. A 3.1 project needs its results moved into `data/` to be continued.

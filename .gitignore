@@ -16,7 +16,6 @@ dist/
 *.nc
 /output*/
 /my_*.yaml
-/examples/synthetic/data/
 
 # tools, editors, OS
 .pytest_cache/

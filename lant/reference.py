@@ -106,6 +106,10 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
     from multiprocessing import Pool
 
+    log(
+        "NOTE: a 3-D model as the reference: use it for one more lant disp at most; repeating lant inv and lant disp "
+        "with each new model pulls the measurements towards the model (methods, section 4)"
+    )
     a = np.loadtxt(path, delimiter=",", skiprows=1, ndmin=2)
     lon, lat, dep = (np.unique(a[:, k]) for k in range(3))
     o = np.lexsort((a[:, 2], a[:, 1], a[:, 0]))

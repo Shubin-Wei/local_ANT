@@ -1,0 +1,6 @@
+# Settings of this example that differ from the suggestions of lant init (written into config.yaml by run.sh).
+plots:
+  relief: null          # synthetic coordinates: no terrain
+disp:
+  fj_points: [[7, 1.1]] # a point on the fundamental-mode ridge of figures/fj_reference.png (3_disp), where the ridge
+                        # is clear; below about 3 Hz the first higher mode is stronger (figures/modes.png)

@@ -1,0 +1,43 @@
+# Examples
+
+Two synthetic examples, an areal array (`areal/`, 100 stations about 0.55 km apart) and a line (`line/`, 61 stations
+0.1 km apart), each run by one command from data with a known answer to the five figures in its `figures/`:
+
+```bash
+bash areal/run.sh /path/to/work_areal 8     # a new folder (about 2 GB) and the number of cores
+bash line/run.sh  /path/to/work_line  8
+```
+
+`example.yaml` is an annotated configuration, the one the README and the tutorial refer to.
+
+## Two parts
+
+Each example has two parts, because records of noise can be computed exactly only for a model whose velocity
+changes with depth alone:
+
+- **Part 1, the layered model** (velocity changing with depth only, `scripts/models.txt`): 24 h of vertical noise
+  records from point sources spread uniformly over a disk three times the array radius
+  (`scripts/make_waveforms.py`; local noise, glitches, gaps and a station without records added), then
+  `lant init`, `clean`, `cc`, `disp`. It shows the steps from raw records to dispersion curves, against the true
+  curves.
+- **Part 2, the model with structures** (`scripts/model3d.py`: a basin 30 % slower, a dipping fault zone 15 %
+  slower, a buried body 10 % faster at 0.35 km): records through it would need a 3-D wavefield simulation, so the
+  correlations of the same pairs are computed from theory (`scripts/make_ccfs.py`, noise from all directions), then
+  `lant disp`, `inv`, `checker --size 1`. It shows the inversion against the true model.
+
+The settings that differ from the suggestions of `lant init` are in `settings.yaml` (both parts) and, for the line,
+`settings_part2.yaml` (a second F-J guide point, tutorial section 3).
+
+## The five figures (`figures/`, written by `scripts/chain_figures.py`)
+
+| Figure | What it shows |
+|---|---|
+| `1_setup.png` | (a) the noise sources of the first hour of part 1 and the disk they come from; (b) the stations on the structures of part 2 |
+| `2_raw_records.png` | part 1: one day of a raw record, 20 s of stations along the array, amplitude spectra |
+| `3_correlations.png` | the correlations against distance in two bands, parts 1 and 2, with the true group arrival |
+| `4_dispersion.png` | measured against true: part 1 every pair's phase and group velocity with the true curves; part 2 every pair and frequency |
+| `5_inversion.png` | part 2: true and recovered Vs perturbation (the areal array at two depths, the line along the line) and the checkerboard recovery against depth |
+
+The step folders in the work folder keep lant's own figures and logs (tutorial).
+
+Run times with 8 cores: about 30 min for the areal array, 15 min for the line.

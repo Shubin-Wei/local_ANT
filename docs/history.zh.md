@@ -4,6 +4,14 @@
 
 更早的版本：见 git 标签（`v1.5.0`、`v2.0.0`–`v2.0.2`）及其文档。
 
+## 3.3.0（2026-12-09）
+
+- `disp.snr_min` 由 5 改为 10（Bensen et al. 2007；Lin et al. 2008）：合成数据检验中，取 5 时被接受的相速度约有 7 % 差半个周期以上，取 10 时不到 1 %；被接受的台对会变少。
+- 文档：三维模型作参考只再用一次 `lant disp`，不反复迭代（读入时日志有 NOTE 提醒）；整周数的前提、如何从 `phase_curves.png` 看出它在哪些频率不成立，以及这种检查只能发现一部分（方法、教程）。
+- 图：所有子频段的互相关并排画成一张 `ccf_sections.png`（蓝白红图像，按 98 % 分位截断，分图标 (a)、(b)……），取代每个频段一张、带波形的 `ccf_<频段>Hz.png`；`ccf_time_*.png` 用同样的配色，并画随机噪声的 √n 增长线；`noise_direction.png` 改为每 10° 扇区中位数的玫瑰图，不再画散点；`rejections.png` 改为堆叠比例，被拒的值按第一个原因归类；`fj_reference.png` 图例移到左下；测线的 `paths.png` 改画按周期排列的路径和沿测线的导数权重和。
+- 示例：`examples/areal` 和 `examples/line`，各一条命令从合成数据跑到五张图（第一部分：层状模型上的噪声记录，`clean → cc → disp`；第二部分：穿过带构造模型的互相关，`disp → inv → checker`）；去掉 `examples/synthetic` 的 Notebook。
+- 方法：第 9 节，五套合成数据上的准确度（前提内、高阶不弱于基阶处、参考偏差超过 `disp.reference_error` 处），局限一节写入这些数字。
+
 ## 3.2.0（2026-12-08）
 
 **每步文件夹只露图和参数**：`figures/`、`params.yaml`、`log.txt` 在步骤文件夹顶层，其余结果都在 `data/` 里（例如 `3_disp/data/dispersion.csv`、`4_inv/data/vs_model.csv`）；关键数字写在 `log.txt` 末尾，不再有 `summary.txt`。3.1 的工程目录要把结果移进 `data/` 才能接着用。
