@@ -111,7 +111,7 @@ c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣
 
 **正演**：Vp 和密度由 Vs 按 Brocher（2005）换算；相速度、群速度及其深度核来自 DSurfTomo 的 surfdisp96（Herrmann 2013；Fang et al. 2015），求根步长相同时数值与原版 Fortran 相同（`lant/inversion/dsurf_disp96.py`）。求根按 0.0005 km/s 的步长扫描（DSurfTomo 为 0.005）。低速层下方或 Vs 随深度急剧增大时，两个模式可能靠得比步长更近，扫描会跳到高阶模式，而且只是有时在后面的周期找不到根；仍有周期找不到根的列改用 0.00005 km/s 重算。由模型给参考曲线时用的也是这一套。
 
-**三维直接反演**（Fang et al. 2015，DSurfTomo 的方法；`lant/inversion/dsurf_*.py`）：未知量是三维网格上的 Vs（水平间距 `inv.grid_km`，默认为全部实测值（所有测量频率，不只是所用周期）的波长中位数的三分之一，向下取到 1、1.5、2、3、4、5、7.5 × 10^k：面波的横向分辨率约为一个波长）。每轮迭代在当前相速度图或群速度图里用快速行进法追踪每个周期的射线，计算深度核，求 Vs 的更新量：
+**三维直接反演**（Fang et al. 2015，DSurfTomo 的方法；`lant/inversion/dsurf_*.py`）：未知量是三维网格上的 Vs（水平间距 `inv.grid_km`，默认为全部实测值（所有测量频率，不只是所用周期）的波长中位数的三分之一，向下取到 1、1.5、2、3、4、5、7.5 × 10^k：面波的横向分辨率约为一个波长）。每轮迭代在当前相速度图或群速度图里用快速行进法（Rawlinson & Sambridge 2005；DSurfTomo 的 CalSurfG，来自 FMST）追踪每个周期的射线，计算深度核，求 Vs 的更新量：
 
   min (1/N) ‖W(G Δm − r)‖² + (w²/n) ‖L(m + Δm − m₀)‖² + (d²/n) ‖m + Δm − m₀‖²
 
@@ -186,6 +186,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. doi:10.1111/j.1365-246X.2008.03720.x
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. doi:10.1093/gji/ggv043
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. doi:10.1145/355984.355989
+- Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. doi:10.1071/EG05341
 - Rawlinson, N., & Spakman, W. (2016). On the use of sensitivity tests in seismic tomography. *GJI*, 205, 1221–1243. doi:10.1093/gji/ggw084
 - Rousseeuw, P. J., & Croux, C. (1993). Alternatives to the median absolute deviation. *JASA*, 88, 1273–1283. doi:10.1080/01621459.1993.10476408
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. doi:10.1111/j.1365-246X.2010.04861.x

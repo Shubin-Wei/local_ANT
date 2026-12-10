@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2025 local_ANT contributors
+Copyright (c) 2026 local_ANT contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,10 +22,57 @@ SOFTWARE.
 
 ---
 
-No third-party code is included in this repository.  `lant install-external` downloads and builds, from their
-own repositories, programs that keep their own licenses:
+Third-party code.  Parts of lant are Python ports of the following programs; their copyright and permission
+notices follow.
 
-- DSurfTomo (https://github.com/HongjianFang/DSurfTomo): MIT License, Copyright (c) 2017 Hongjian Fang
-- pDSurfTomo (https://github.com/zshang825/pDSurfTomo): GNU General Public License v3
+- lant/inversion/dsurf_*.py: DSurfTomo (https://github.com/HongjianFang/DSurfTomo, commit a651faf; Fang et al.
+  2015), its main program, CalSurfG.f90 and surfdisp96.f.  The fast-marching travel times of CalSurfG.f90 come
+  from N. Rawlinson's FMST (Rawlinson & Sambridge 2005) as DSurfTomo distributes them, under DSurfTomo's licence.
 
-lant/_external/fwd1d.f90 is linked against the DSurfTomo sources at build time.
+  MIT License
+
+  Copyright (c) 2017 Hongjian Fang
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+- lant/inversion/dsurf_disp96.py: surfdisp96 of Computer Programs in Seismology (D. R. Russell, R. B. Herrmann;
+  modified by H. Yao) as included in DSurfTomo; Computer Programs in Seismology:
+  https://github.com/rbherrmann/ComputerProgramsSeismology.
+
+  MIT License
+
+  Copyright (c) 2024 Robert B. Herrmann
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

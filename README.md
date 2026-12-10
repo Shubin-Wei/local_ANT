@@ -106,4 +106,4 @@ Please cite the methods you use (listed in [methods](docs/methods.md)), in parti
 
 ## License
 
-MIT. The inversion (`lant/inversion/dsurf_*.py`) is a Python port of DSurfTomo (Fang et al. 2015; MIT licence).
+MIT. The inversion (`lant/inversion/dsurf_*.py`) is a Python port of DSurfTomo (Fang et al. 2015; MIT licence), including its fast-marching travel times from FMST (Rawlinson & Sambridge 2005) and surfdisp96 of Computer Programs in Seismology (Herrmann 2013; MIT licence); their notices are in [LICENSE](LICENSE).
