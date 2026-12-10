@@ -16,15 +16,15 @@ DSurfTomo writes a message and phase velocity 0 for the remaining periods; here 
 and the caller stops.  getsol keeps del1st in a SAVE variable that the OpenMP threads of depthkernel share; here it is
 local to the call (the value of a serial run).
 
-Root-search step (lant): surfdisp96 brackets each root in steps of dc = 0.005 km/s.  Where Vs decreases with depth
-somewhere in the column, two modes can come closer than that (osculation) and the search steps over the fundamental
-mode onto a higher one, or finds no root at the next periods; there the column is solved with dc = 0.0005 km/s
-(ddc0 = 0.0005 in the Fortran: the same numbers).  A steep increase of Vs with depth can do the same (e.g. 0.47 to
-2.98 km/s in the upper 0.74 km: at 0.25 s the 0.005 step lands on 2.37 km/s instead of 1.30, and from 0.5 s on it
-finds no root).  The bracketing step has to be smaller than the distance between neighbouring roots, so a column
-where the search finds no root at some period (in the column or in one of its perturbed copies) is solved again with
-a step ten times smaller, 0.0005 and then 0.00005 km/s, until every root is found.  Other columns use DSurfTomo's
-step and give its numbers bit for bit.
+Root-search step (lant): surfdisp96 brackets each root in steps of dc, starting from the root of the previous
+period; DSurfTomo takes dc = 0.005 km/s.  Where two modes come closer than dc (osculation: under a low-velocity layer,
+or under a steep increase of Vs with depth, e.g. 0.47 to 2.98 km/s in the upper 0.74 km, where at 0.25 s the
+fundamental and the first higher mode are 0.002 km/s apart), one step crosses both roots and the search lands on a
+higher mode, here 2.37 km/s instead of 1.30.  It may then find no root at a later period, or none of the periods
+asked for may fail, and the higher mode is returned silently.  The step has to be smaller than the distance between
+the modes (as with disba, the same algorithm), so lant takes dc = 0.0005 km/s (ddc0 = 0.0005 in the Fortran: the
+same numbers) for every column, and a column where a root is still missed (in the column or in one of its perturbed
+copies) is solved again with 0.00005 km/s.
 
 One deliberate change (lant 2.0.1): column_kernel takes the derivative along the Brocher relation (two dispersion
 calculations per node) instead of depthkernel's three separate partials (six), a third of the work; the phase
@@ -45,8 +45,8 @@ _0P95, _0P90, _0P01 = F4(0.95), F4(0.90), F4(0.01)
 _ONE, _TWO, _FOUR, _HALF = F4(1.0), F4(2.0), F4(4.0), F4(0.5)
 _RHOEXP = F4(-2.275)
 _DC = F8(F4(0.005))  # dc = dble(ddc0), ddc0 = 0.005 REAL
-_DC_FINE = F8(F4(0.0005))  # lant: the step where Vs decreases with depth (see the module text)
-_DC_FINER = F8(F4(0.00005))  # lant: the last step where a root is still missed (see the module text)
+_DC_FINE = F8(F4(0.0005))  # lant: the step of every column (see the module text)
+_DC_FINER = F8(F4(0.00005))  # lant: the step where a root is still missed (see the module text)
 _ONEA = F8(F4(1.5))  # onea = dble(sone0)
 _ONE_D = 1.0e-2  # one = 1.0d-2
 _S_D = F8(F4(0.01))  # nevill: s1 = 0.01*ss1, a REAL constant in a double expression
@@ -542,27 +542,14 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
 
 
 @njit(cache=True, nogil=True)
-def root_step(vs):
-    """dc of the root search: DSurfTomo's 0.005 km/s, 0.0005 km/s where Vs decreases with depth."""
-    for i in range(vs.size - 1):
-        if vs[i + 1] < vs[i]:
-            return _DC_FINE
-    return _DC
-
-
-@njit(cache=True, nogil=True)
 def column_phase(dep, vs, minthk, t, igr=0):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
     vp, rho = brocher(vs)
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vp, vs, rho)
     cg = np.zeros(t.size, F8)
-    ddc = root_step(vs)
-    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
-    for finer in (_DC_FINE, _DC_FINER):  # a root stepped over: smaller steps (module text)
-        if np.all(cg > 0):
-            break
-        if finer < ddc:
-            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, finer)
+    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, _DC_FINE)
+    if not np.all(cg > 0):  # a root stepped over: a smaller step (module text)
+        surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, _DC_FINER)
     return cg
 
 
@@ -579,13 +566,9 @@ def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
     third of the work (the phase velocities are unchanged)."""
     vpz, rhoz = brocher(vsz)
     cg = np.zeros(t.size, F8)
-    ddc = root_step(vsz)  # one step for the column and its perturbed copies
-    ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg)
-    for finer in (_DC_FINE, _DC_FINER):  # a root stepped over: smaller steps for the column and its copies
-        if ok:
-            break
-        if finer < ddc:
-            ok = _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, finer, cg)
+    # one step for the column and its perturbed copies; a root stepped over: a smaller step for all (module text)
+    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg):
+        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg)
     return cg
 
 

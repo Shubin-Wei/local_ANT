@@ -22,12 +22,13 @@ def _native_total():
     return REF["sen_vs"] + REF["sen_vp"] * coe_a + REF["sen_rho"] * coe_rho
 
 
-def test_native_phase_bit_for_bit_and_its_kernel_combination():
-    """Phase velocities as native depthkernel bit for bit; the derivative along the Brocher relation equals the
-    native combination of the three partials to the finite-difference error (at most 0.1 % of the largest value of
-    each period; measured 0.008-0.03 %)."""
+def test_native_phase_and_its_kernel_combination():
+    """Phase velocities as native depthkernel (root-search step 0.005 km/s) to the precision of that step (lant's step
+    is 0.0005, surfdisp96 bit for bit with it in test_surfdisp96_group); the derivative along the Brocher relation
+    equals the native combination of the three partials to the finite-difference error (at most 0.1 % of the largest
+    value of each period; measured 0.008-0.03 %)."""
     k = K.depth_kernels(REF["depths"], REF["vs"], REF["periods"], REF["minthk"], workers=2, interior_only=False)
-    np.testing.assert_array_equal(k.phase, REF["phase"])
+    np.testing.assert_allclose(k.phase, REF["phase"], rtol=1e-5)
     native = _native_total()
     for p in range(native.shape[0]):
         assert np.abs(k.vs[p] - native[p]).max() <= 1e-3 * np.abs(native[p]).max()
@@ -46,6 +47,6 @@ def test_interior_only_skips_unused_partials():
 def test_identical_columns_are_solved_once_with_the_same_numbers():
     vs = np.repeat(REF["vs"][:, :1, :1], 3, axis=1).repeat(4, axis=2)  # every column the same
     k = K.depth_kernels(REF["depths"], vs, REF["periods"], REF["minthk"], interior_only=False)
-    np.testing.assert_array_equal(k.phase, np.broadcast_to(REF["phase"][:, :1, :1], k.phase.shape))
     one = K.depth_kernels(REF["depths"], REF["vs"][:, :1, :1], REF["periods"], REF["minthk"], interior_only=False)
+    np.testing.assert_array_equal(k.phase, np.broadcast_to(one.phase, k.phase.shape))
     np.testing.assert_array_equal(k.vs, np.broadcast_to(one.vs, k.vs.shape))

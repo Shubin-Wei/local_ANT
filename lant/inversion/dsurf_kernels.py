@@ -6,8 +6,8 @@ igr = 0), the others Rayleigh group velocities (igr = 1); ``phase`` then holds t
 DSurfTomo a651faf (MIT), CalSurfG.f90 ``depthkernel`` and ``caldespersion``: for each (longitude, latitude) column
 the phase velocity of the Brocher (2005) model and, for each node, the derivative of the phase velocity with respect
 to its Vs.  The phase velocities are DSurfTomo's own numbers (``dsurf_disp96``, its surfdisp96.f and
-refineGrid2LayerMdl statement by statement, REAL where the Fortran is REAL; bit for bit against stored native
-output, docs/python_backends.md).  The derivative is lant's since 2.0.1: along the Brocher relation (Vp and density
+refineGrid2LayerMdl statement by statement, REAL where the Fortran is REAL; bit for bit against the Fortran at the
+same root-search step, tests/test_surfdisp96_group.py; lant's step is 0.0005 km/s, see dsurf_disp96).  The derivative is lant's since 2.0.1: along the Brocher relation (Vp and density
 of the node follow its Vs), two dispersion calculations per node where DSurfTomo perturbs Vs, Vp and density one at
 a time (``dsurf_disp96.column_kernel``; the same sum by the chain rule).
 
