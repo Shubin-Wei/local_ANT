@@ -61,7 +61,7 @@
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
 | `group_min_wavelengths` | 3 | 群速度 U 的最短路径（波长数）（Bensen et al. 2007 第 5 节） |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限（约定；`null` 为不用） |
-| `reference_error` | 0.1 | 参考曲线最大误差的假定值；只在路径不超过 1/(2 × 此值) 个波长处确定整周数（理论：分支间距的一半） |
+| `reference_error` | 0.1 | 参考曲线最大误差的假定值；只在路径短于 (1 − 此值)/(2 × 此值) 个波长处确定整周数（理论：真实速度比参考慢这么多时周数偏差仍小于半周） |
 | `slip_cycles` | 0.3 | 相位跳动超过这么多周时曲线结束（AFTAN） |
 | `min_points` | 6 | 接受曲线的最少连续频点数（约定） |
 

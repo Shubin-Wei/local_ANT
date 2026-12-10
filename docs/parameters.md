@@ -61,7 +61,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `min_wavelengths` | 2 | shortest path in wavelengths for phase velocity c (the default of EGFAnalysisTimeFreq, whose manual gives 2–3 for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
 | `group_min_wavelengths` | 3 | shortest path in wavelengths for group velocity U (Bensen et al. 2007, sect. 5) |
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c (convention; `null`: not used) |
-| `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
+| `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is shorter than (1 − this)/(2 × this) wavelengths (theory: the count off by less than half a cycle when the true velocity is this much slower) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 

@@ -24,8 +24,9 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      the filter from the measured group-velocity curve (the envelope maxima at the filter centres are off by up to
      a period where the dispersion is steep, and turn the phase by up to half a cycle there);
   5. cycle count: at the lowest frequency of each run of usable frequencies, the N that brings dist / t_p closest to
-     the reference; this is unambiguous when the reference is within half a branch spacing, i.e. when the path is
-     at most 1 / (2 e) wavelengths long for a reference error e (disp.reference_error); then N is followed to the
+     the reference; for a reference error e (disp.reference_error) and n = dist f / c_ref wavelengths, the count is
+     off by n e / (1 - e) when the true velocity is e slower than the reference, so it is unambiguous only when the
+     path is shorter than (1 - e) / (2 e) reference wavelengths (4.5 for e = 0.1); then N is followed to the
      next frequency with the measured group delay, w_k t_k = w_(k-1) t_(k-1) + (t_g,k + t_g,k-1) / 2 (w_k - w_(k-1))
      (AFTAN), on a grid four times finer than the measurement grid; a jump of more than disp.slip_cycles of a cycle
      ends the run;
@@ -253,7 +254,8 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         if k1 - k0 < p["min_points"]:
             out["reason"][k0:k1] |= R["short_run"]
             continue
-        if dist * freqs[k0] / c_ref[k0] > 1.0 / (2.0 * p["reference_error"]):
+        e = p["reference_error"]
+        if dist * freqs[k0] / c_ref[k0] >= (1.0 - e) / (2.0 * e):  # see the module text, step 5
             out["reason"][k0:k1] |= R["cycle_ambiguous"]
             continue
         n = k1 - k0  # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
