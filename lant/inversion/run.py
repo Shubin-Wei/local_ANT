@@ -227,7 +227,7 @@ def constants(step):
         ),
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
         ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
-        ("grid margin (cells)", P.MARGIN_CELLS, "nodes beyond the stations on each side (project.MARGIN_CELLS)"),
+        ("grid margin (cells)", P.MARGIN_CELLS, "inner nodes beyond the stations on each side (project.MARGIN_CELLS)"),
     ):
         step.constant(key, value, basis)
 

@@ -401,6 +401,27 @@ def test_a_line_array_checkerboard_follows_its_line():
     assert np.allclose(pat[0], pat[-1], atol=0.02)  # nearly the same across the line
 
 
+def test_grid_nodes_follow_dsurftomo_and_reach_as_far_beyond_the_stations_on_every_side():
+    """(goxd, gozd) is DSurfTomo's first inner node (index 1, as model_lines writes it): the checkerboard and the
+    true models put their values where the forward modelling reads them, and the inner nodes reach MARGIN_CELLS
+    cells beyond the stations on all four sides."""
+    from lant.inversion import project as P
+
+    pts = [(30.0, 100.0), (30.013, 100.021), (30.004, 100.009)]
+    g = P.grid(pts, 0.25)
+    lat, lon = P.node_coords(g)
+    assert lat[1] == g["goxd"] and lon[1] == g["gozd"]
+    cells = np.array(
+        [
+            (lat[1] - 30.013) / g["dvxd"],  # north
+            (30.0 - lat[-2]) / g["dvxd"],  # south
+            (100.0 - lon[1]) / g["dvzd"],  # west
+            (lon[-2] - 100.021) / g["dvzd"],  # east
+        ]
+    )
+    assert np.all(cells >= P.MARGIN_CELLS - 1e-6) and np.all(cells < P.MARGIN_CELLS + 1)
+
+
 def test_checker_keeps_the_true_and_recovered_model(tmp_path):
     """lant checker's model.csv: true and recovered dVs (% of the starting model) and DWS of every inverted node;
     recovery.csv per depth from the nodes with data: a pattern recovered at half its amplitude has slope 0.5."""

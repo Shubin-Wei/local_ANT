@@ -108,21 +108,26 @@ def write_surfdata(recs, path):
 
 
 def grid(points, spacing_km):
-    """points [(lat, lon)] -> dict(nx, ny, goxd, gozd, dvxd, dvzd): equal spacing in km in both directions."""
+    """points [(lat, lon)] -> dict(nx, ny, goxd, gozd, dvxd, dvzd): equal spacing in km in both directions.
+
+    DSurfTomo's grid: (goxd, gozd) is the first inner node, index 1 (model_lines of dsurf_main, CalSurfG); the
+    nodes of index 0 and n-1 are the fixed outer boundary.  The inner nodes reach MARGIN_CELLS cells beyond the
+    stations on every side."""
     lats, lons = [p[0] for p in points], [p[1] for p in points]
     lat0 = 0.5 * (min(lats) + max(lats))
     dvx = float("%.3g" % (spacing_km / KM_PER_DEG))
     dvz = float("%.3g" % (spacing_km / (KM_PER_DEG * math.cos(math.radians(lat0)))))
-    nx = int(math.ceil((max(lats) - min(lats)) / dvx - 1e-9)) + 1 + 2 * MARGIN_CELLS
-    ny = int(math.ceil((max(lons) - min(lons)) / dvz - 1e-9)) + 1 + 2 * MARGIN_CELLS
+    nx = int(math.ceil((max(lats) - min(lats)) / dvx - 1e-9)) + 1 + 2 * MARGIN_CELLS + 2
+    ny = int(math.ceil((max(lons) - min(lons)) / dvz - 1e-9)) + 1 + 2 * MARGIN_CELLS + 2
     return dict(
         nx=nx, ny=ny, goxd=max(lats) + MARGIN_CELLS * dvx, gozd=min(lons) - MARGIN_CELLS * dvz, dvxd=dvx, dvzd=dvz
     )
 
 
 def node_coords(g):
-    lat = g["goxd"] - np.arange(g["nx"]) * g["dvxd"]
-    lon = g["gozd"] + np.arange(g["ny"]) * g["dvzd"]
+    """Latitudes [nx] and longitudes [ny] of all nodes, the outer boundary included (index 1 at goxd, gozd)."""
+    lat = g["goxd"] - (np.arange(g["nx"]) - 1) * g["dvxd"]
+    lon = g["gozd"] + (np.arange(g["ny"]) - 1) * g["dvzd"]
     return lat, lon
 
 
