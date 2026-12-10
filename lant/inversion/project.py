@@ -57,9 +57,13 @@ def inversion_freqs(freqs_available, every=INV_EVERY):
 
 def records(table, data="phase", only=None):
     """Rows of 3_disp/data/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
-    index {(k, period index): v})], periods {kind: sorted periods}) for the kinds of inv.data; only: {kind: periods
-    kept} (None: all the frequencies of the inversion grid, INV_EVERY)."""
-    by = defaultdict(dict)
+    index {(k, period index): v})], periods {kind: sorted periods}, merged) for the kinds of inv.data; only: {kind:
+    periods kept} (None: all the frequencies of the inversion grid, INV_EVERY).
+
+    The pairs are told apart by their station names.  DSurfTomo knows a station by its coordinates only: the pairs
+    between the same two places (two stations at one place) become one record holding the mean of their
+    velocities; merged counts the velocities that went into such a mean beyond the first."""
+    by, place = defaultdict(dict), {}
     if only is None:
         keep = on_grid(table["frequency_hz"], INV_EVERY)
     else:
@@ -68,22 +72,31 @@ def records(table, data="phase", only=None):
     for kind in kinds(data):
         col = table[KINDS[kind][0]]
         for i in np.where(keep & np.isfinite(col))[0]:
-            key = (table["lat1"][i], table["lon1"][i], table["lat2"][i], table["lon2"][i])
+            key = (table["sta1"][i], table["sta2"][i])
+            place[key] = ((table["lat1"][i], table["lon1"][i]), (table["lat2"][i], table["lon2"][i]))
             t = round(float(table["period_s"][i]), 6)
             if only is None or t in only[kind]:
                 by[key][(kind, t)] = float(col[i])
-    periods = {kind: sorted({t for v in by.values() for (k, t) in v if k == kind}) for kind in kinds(data)}
+    same = defaultdict(list)
+    for key in sorted(by):
+        same[tuple(sorted(place[key]))].append(key)
+    merged, joined = 0, []
+    for keys in same.values():
+        vals = defaultdict(list)
+        for key in keys:
+            for kt, v in by[key].items():
+                vals[kt].append(v)
+        merged += sum(len(v) - 1 for v in vals.values())
+        joined.append((place[keys[0]], {kt: float(np.mean(v)) for kt, v in vals.items()}))
+    periods = {kind: sorted({t for _, v in joined for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
         raise RuntimeError(
             "%d periods; DSurfTomo takes at most %d: narrow the measurement band (disp.fmin_hz, fmax_hz)"
             % (sum(len(p) for p in periods.values()), MAX_PERIODS)
         )
     idx = {(kind, t): (KINDS[kind][1], n + 1) for kind, ps in periods.items() for n, t in enumerate(ps)}
-    recs = [
-        dict(sta1=(k[0], k[1]), sta2=(k[2], k[3]), values=v, index={idx[kt]: c for kt, c in v.items()})
-        for k, v in by.items()
-    ]
-    return recs, periods
+    recs = [dict(sta1=a, sta2=b, values=v, index={idx[kt]: c for kt, c in v.items()}) for (a, b), v in joined]
+    return recs, periods, merged
 
 
 def write_surfdata(recs, path):

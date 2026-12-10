@@ -98,7 +98,12 @@ def run(cfg):
             keep_rows = np.array([round(float(t), 6) in inv_t for t in full_avg[:, 0]])
             avgs[kind] = full_avg[keep_rows]
             used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
-        recs, periods = P.records(tab, inv["data"], used)
+        recs, periods, merged = P.records(tab, inv["data"], used)
+        if merged:
+            step.say(
+                "  stations at the same place: %d velocities averaged with those of another pair between the same "
+                "two places (DSurfTomo knows a station by its coordinates)" % merged
+            )
         for kind, ps in periods.items():
             if len(ps) < 2:
                 raise RuntimeError(

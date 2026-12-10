@@ -334,17 +334,24 @@ def test_summary_lines_align_their_values():
 def test_inversion_records_keep_only_the_given_periods():
     from lant.inversion import project as P
 
-    rows = [(2.0, 0.5, 1.0, 1.0, 2.0, 2.0, 2.1), (2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.2)]
-    rows += [(4.0, 0.25, 1.0, 1.0, 2.0, 2.0, 1.5), (2.2, 1 / 2.2, 1.0, 1.0, 2.0, 2.0, 2.0)]
-    tab = np.array(
-        rows,
-        dtype=[(n, float) for n in ("frequency_hz", "period_s", "lat1", "lon1", "lat2", "lon2", "c_kms")],
-    )
-    recs, periods = P.records(tab)  # 2.2 Hz is not on the inversion grid
-    assert periods == {"phase": [0.25, 0.5]}
-    recs, periods = P.records(tab, only={"phase": {0.5}})
+    rows = [("A", "B", 2.0, 0.5, 1.0, 1.0, 2.0, 2.0, 2.1), ("A", "C", 2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.2)]
+    rows += [("A", "B", 4.0, 0.25, 1.0, 1.0, 2.0, 2.0, 1.5), ("A", "B", 2.2, 1 / 2.2, 1.0, 1.0, 2.0, 2.0, 2.0)]
+    names = ("frequency_hz", "period_s", "lat1", "lon1", "lat2", "lon2", "c_kms")
+    dtype = [("sta1", "U8"), ("sta2", "U8")] + [(n, float) for n in names]
+    tab = np.array(rows, dtype=dtype)
+    recs, periods, merged = P.records(tab)  # 2.2 Hz is not on the inversion grid
+    assert periods == {"phase": [0.25, 0.5]} and merged == 0
+    recs, periods, _ = P.records(tab, only={"phase": {0.5}})
     assert periods == {"phase": [0.5]} and len(recs) == 2
     assert all(set(r["values"]) == {("phase", 0.5)} for r in recs)
+
+    rows = [
+        ("A", "C", 2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.0),
+        ("B", "C", 2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.4),
+    ]  # A, B: one place
+    for order in (rows, rows[::-1]):  # the same whatever the order of the rows
+        recs, _, merged = P.records(np.array(order, dtype=dtype))
+        assert merged == 1 and len(recs) == 1 and np.isclose(recs[0]["values"][("phase", 0.5)], 2.2)
 
 
 def test_node_model_from_lant_csv_or_two_columns(tmp_path):
