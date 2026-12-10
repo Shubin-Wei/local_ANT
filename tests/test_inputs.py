@@ -122,6 +122,38 @@ def test_the_index_is_read_again_for_another_table_or_channel(tmp_path):
         assert read in msgs[0]
 
 
+def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_dip(tmp_path):
+    """Polarity was read from the station's first file only (SAC cmpinc) and never from the response file: a
+    station whose second file was recorded pointing down kept that half reversed."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Station
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    x = np.random.default_rng(4).standard_normal(int(7200 * fs))
+    half = x.size // 2
+    for k, (part, inc) in enumerate(((x[:half], 0.0), (-x[half:], 180.0))):  # the second hour pointing down
+        tr = obspy.Trace(part.astype(np.float32), dict(network="XX", station="A", channel="DPZ", sampling_rate=fs))
+        tr.stats.starttime = obspy.UTCDateTime(t0 + k * half / fs)
+        tr.stats.sac = obspy.core.AttribDict(cmpinc=inc)
+        tr.write(str(raw / ("a%d.sac" % k)), format="SAC")
+    rows, _ = records.build_index(str(raw), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    y, ok = records.read_day(rows, t0, 5.0)
+    ref, _ = records.read_day([dict(r, cmpinc="") for r in rows], t0, 5.0)  # both halves as recorded
+    first, second = slice(int(100 * 5), int(3500 * 5)), slice(int(3700 * 5), int(7100 * 5))
+    assert ok[first].all() and ok[second].all()
+    r = [np.corrcoef(y[h], ref[h])[0, 1] for h in (first, second)]  # the day's median differs: correlation
+    assert r[0] > 0.999 and r[1] < -0.999
+
+    tr = obspy.Trace(np.zeros(10), dict(network="XX", station="A", channel="DPZ", starttime=obspy.UTCDateTime(t0)))
+    for dip, down in ((90.0, True), (-90.0, False), (None, False)):
+        cha = Channel("DPZ", "", 0, 0, 0, 0, dip=dip, start_date=obspy.UTCDateTime(t0 - 1))
+        inv = Inventory(networks=[Network("XX", stations=[Station("A", 0, 0, 0, channels=[cha])])], source="t")
+        assert records.points_down(tr, 0.0, inv) == down  # the response file's dip, when it gives one
+    assert records.points_down(tr, 180.0, inv)  # no dip: the SAC header
+
+
 def test_response_found_on_a_day_the_station_was_installed():
     """The response epoch starts at installation, 09:00: a record of that day is looked up at its own start."""
     import obspy

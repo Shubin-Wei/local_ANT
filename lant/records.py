@@ -365,6 +365,19 @@ def _decimate(d, q, sos, pad, r0):
     return out
 
 
+def points_down(tr, cmpinc, inv):
+    """A vertical sensor pointing down: dip +90 in the response file (data.response; StationXML dip is degrees down
+    from the horizontal) when it gives one for the trace, otherwise SAC cmpinc 180 of the trace's file."""
+    if inv is not None:
+        try:
+            dip = inv.get_orientation(tr.id, tr.stats.starttime).get("dip")
+        except Exception as exc:
+            raise DataError("data.response has no channel %s at %s" % (tr.id, tr.stats.starttime)) from exc
+        if dip is not None:
+            return dip > 0
+    return cmpinc not in ("", None) and abs(abs(float(cmpinc)) - 180) < 1
+
+
 def read_margin(raw_fs, fs):
     """-> (pad, guard) raw samples of the low-pass beyond each end of a piece, and the raw data read beyond each end
     of the day (s)."""
@@ -378,8 +391,8 @@ def read_day(rows, t0, fs, inv=None, band=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
     rows: the index rows of the station (one location / channel / rate).  A decimated sample is valid only when the
-    raw data within +-max(1 s, 50 output samples) of it were all present (the low-pass needs them).  A record with
-    SAC cmpinc = 180 (sensor pointing down) is multiplied by -1."""
+    raw data within +-max(1 s, 50 output samples) of it were all present (the low-pass needs them).  A record of a
+    sensor pointing down is multiplied by -1, file by file (points_down)."""
     import obspy
     from scipy.signal import butter
 
@@ -391,16 +404,18 @@ def read_day(rows, t0, fs, inv=None, band=None):
     pad, guard, extra = read_margin(raw_fs, fs)
     want = (rows[0]["network"], rows[0]["station"], rows[0]["location"], rows[0]["channel"])
     st = obspy.Stream()
+    cmpinc = {r["file"]: r["cmpinc"] for r in rows}
     for path in sorted({r["file"] for r in rows if r["end"] > t0 - extra and r["start"] < t0 + DAY + extra}):
         part = read_quiet(path, starttime=obspy.UTCDateTime(t0 - extra), endtime=obspy.UTCDateTime(t0 + DAY + extra))
         for tr in part:
             s = tr.stats
             if (s.network, s.station, s.location, s.channel) == want and abs(s.sampling_rate - raw_fs) < 1e-6:
+                if points_down(tr, cmpinc[path], inv):
+                    tr.data = -tr.data  # the same type as the other records (merge)
                 st.append(tr)
     if len(st) > 1:
         st.merge(method=-1)  # identical overlaps joined; differing overlaps become gaps below
         st.merge(method=0, fill_value=None)
-    polarity = -1.0 if rows[0].get("cmpinc") not in ("", None) and abs(abs(float(rows[0]["cmpinc"])) - 180) < 1 else 1.0
     pieces = []
     for tr in st.split():
         if np.issubdtype(tr.data.dtype, np.floating) and not np.isfinite(tr.data).all():
@@ -418,7 +433,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
             if inv is not None:
                 remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
-            pieces.append((k0, np.asarray(p.data, np.float64) * polarity))
+            pieces.append((k0, np.asarray(p.data, np.float64)))
     lo = np.ceil((rows[0].get("on", -np.inf) - t0) * raw_fs)  # the raw samples within the station's time at
     hi = np.ceil((rows[0].get("off", np.inf) - t0) * raw_fs)  # this place (lant.stations: moved), [lo, hi)
     cut = [(int(max(a, lo)), int(min(a + d.size, hi))) for a, d in pieces]

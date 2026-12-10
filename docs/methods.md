@@ -26,7 +26,7 @@ lant uses this relation twice: for the array F-J spectrum (section 4) and for th
 
 - **Index.** Every file under `data.raw_dir` is read once with ObsPy (headers only); `1_clean/data/record_index.csv` lists every record.
 - **Stations.** A record belongs to a station of the table when its network and station codes match the table (or its station code alone, for a table without networks). Names are never guessed; what does not match is listed in the log.
-- **Channel.** `data.channel` (default `*Z`): the vertical component.
+- **Channel.** `data.channel` (default `*Z`): the vertical component. A sensor pointing down is multiplied by −1, file by file: dip +90 in `data.response` when it gives a dip, otherwise SAC `cmpinc` 180.
 - **Day.** Each UTC day of each station is put on its exact sample grid (Lanczos resampling only if a record is off the grid by more than 5 % of a sample). Gaps stay gaps (no interpolation, no zero filling). The median is removed.
 - **Instrument response** (only when `data.response` is given): removed to ground velocity with ObsPy, with a pre-filter that is flat inside the correlation band `cc.fmin_hz`–`cc.fmax_hz` (Bensen et al. 2007, sect. 2.1). Without response files the records are used as they are. This is exact only when every station has the same instrument: the cross-coherence (below) removes the amplitude response, and the phase responses of identical instruments cancel in every pair.
 - **Decimation** to `clean.fs_hz`: zero-phase 8th-order Butterworth low-pass at 0.8 × the new Nyquist frequency, then every q-th sample (q a whole number). A decimated sample counts as valid only if the raw data within ±max(1 s, 50 samples) were all present.
