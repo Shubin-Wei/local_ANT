@@ -137,8 +137,9 @@ Checkerboard test (Lévêque et al. 1993): the starting model times 1 + a sin(π
 
 - Isotropic noise is assumed; directional noise biases the phase velocities (Tsai 2009) and is not corrected, with `disp.branch: stronger` neither.
 - Only the fundamental Rayleigh mode is measured; where the first higher mode is at least as strong in the correlation (L1), the two-station phase is a mixture of the modes: in the synthetic tests the phase velocities there are off by 2.6–5.2 % in the median, against 0.6–1.5 % elsewhere, but seldom by half a cycle (at most 1.1 %) (section 9). Check the reference curve there.
-- Topography is ignored: distances are on the ellipsoid.
-- Vp and density follow Vs by Brocher (2005); a different Vp/Vs biases Vs.
+- Topography is ignored: distances are on the ellipsoid. Over steep terrain the path along the surface is longer than that distance, and the measured velocities are lower than those of the ground by the same ratio, a few percent where the path crosses steep slopes.
+- Vp and density follow Vs by Brocher (2005); a different Vp/Vs biases Vs. Brocher's relation is fitted to rocks; in unconsolidated, water-saturated sediments of very low Vs the true Vp/Vs can be far larger. Rayleigh velocities depend much less on Vp than on Vs, so the bias in Vs is far smaller than the error in Vp.
+- Group travel times are computed along rays in the group-velocity map. In theory the group time is the group slowness integrated along the phase ray (the ray of the phase-velocity map); the two differ where the two maps bend the rays differently, and only `inv.data: group` and `both` are affected.
 - The cycle count rests on the reference being within `disp.reference_error` of each pair where it is set; lant does not test this pair by pair, and the check of `phase_curves.png` finds only part of the failures (section 5, step 6). Where the reference is off by more (L4: pairs across the basin of the synthetic tests), 44–70 % of the accepted phase velocities are off by half a cycle or more (section 9); they are not rejected.
 - The jackknife error is not a full error.
 - Group velocities carry the bias of the filter width (about +0.5 % at α = 5 on exact data); with `inv.data: both` the phase and group times are then not quite consistent.
