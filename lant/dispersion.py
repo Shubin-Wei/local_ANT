@@ -15,7 +15,7 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      group velocity: t_g belongs to the instantaneous frequency of the filtered signal at the arrival, not to the
      centre of the filter (Levshin et al. 1972; Bensen et al. 2007); within each run of consecutive arrivals the
      group times are interpolated (in ln f) from the instantaneous frequencies back onto the measurement
-     frequencies, U = dist / t_g;
+     frequencies, U = dist / t_g; a frequency whose own arrival failed stays rejected, even where it is covered;
   4. phase by the phase-matched filter (Herrin & Goforth 1977; FTAN): the spectrum is multiplied by exp(i Psi),
      Psi(w) = integral of t_g dw, which takes the dispersion out of the arrival, and the Gaussian-weighted sum
      around f gives its phase Phi(f); the phase travel time t_p = -(Phi - pi/4) / (2 pi f) + N / f, where pi/4 is
@@ -317,7 +317,9 @@ def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usab
     tgc = np.where(usable, tg, np.nan)
     tgu = group_times(freqs, np.where(usable, f_inst, np.nan), tgc)
     covered = np.isfinite(tgu)
-    reason[covered] &= R["no_reference"] | R["path_short"]  # inside a run of good arrivals: it has a group time
+    # a frequency whose own arrival failed (SNR, none in the window) stays rejected even where the instantaneous
+    # frequencies of its neighbours cover it: on the benchmark's line with structures such values were off by 6.5 %
+    # in the median, the others by 2.5 %
     reason[~covered & (reason == 0)] |= R["no_arrival"]
     reason[dist < p["group_min_wavelengths"] * c_ref / freqs] |= R["path_short"]
     with np.errstate(divide="ignore", invalid="ignore"):

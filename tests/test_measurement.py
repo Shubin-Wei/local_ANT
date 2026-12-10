@@ -96,6 +96,21 @@ def test_group_velocity_of_exact_correlations():
     assert np.percentile(np.abs(err[ok]), 95) < 0.01
 
 
+def test_a_group_velocity_whose_own_arrival_failed_stays_rejected():
+    """The instantaneous frequency of the arrival at 2.2 Hz is 2.45 Hz, so the run of good arrivals covers 2.4 Hz,
+    whose own arrival had too low an SNR: its group time is interpolated, but U there stays rejected."""
+    freqs = np.array([2.0, 2.2, 2.4, 2.6, 2.8])
+    out = D.empty_result(5)
+    out["reason"][2] = D.REASONS["snr"]
+    tg = np.array([4.0, 3.8, np.nan, 3.4, 3.2])
+    f_inst = np.array([2.0, 2.45, np.nan, 2.6, 2.8])
+    p = settings(group_min_wavelengths=0.0, min_points=2)
+    tgu = D._group(
+        out, np.zeros(100), [], 6.0, FS, freqs, np.full(5, 2.0), np.full(5, 1.8), p, tg, f_inst, out["reason"] == 0
+    )
+    assert np.isfinite(tgu[2]) and out["reason_u"][2] & D.REASONS["snr"]
+
+
 def test_instantaneous_frequency_up_to_nyquist():
     """Two one-sample phase steps (AFTAN's fmax): exact up to fs / 2; one step over two samples wraps above fs / 4."""
     fs = 50.0
