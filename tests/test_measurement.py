@@ -546,6 +546,15 @@ def test_stack_spectra_read_in_blocks(tmp_path):
     assert np.allclose(X, fj.spectrum_at(ccf[rows], np.arange(-20, 21) / FS, f), rtol=1e-12)
 
 
+def test_fj_picks_look_inside_the_velocity_range():
+    """The largest value of the whole scan was taken and dropped when outside data.velocity_range_kms, so a peak
+    inside the range behind a larger one outside was missed."""
+    c = np.arange(0.5, 4.5, 0.01)
+    img = (np.exp(-(((c - 2.0) / 0.05) ** 2)) + 2 * np.exp(-(((c - 4.0) / 0.05) ** 2)))[None, :]
+    picks = reference.fj_picks(img, c, np.array([2.0]), None, None, [1.0, 3.0])
+    assert np.isclose(picks[0], 2.0)
+
+
 def test_fj_spectrum_negative_side_lobes_give_no_ridge():
     rng = np.random.default_rng(31)
     x, y = rng.uniform(-4, 4, 20), rng.uniform(-4, 4, 20)

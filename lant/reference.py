@@ -148,9 +148,14 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
 
 
 def fj_picks(img, c_scan, freqs, points, band, vrange):
-    """The ridge through the guide points, or without them the largest value at each frequency, in the band; a pick
-    outside the range expected in the area (data.velocity_range_kms) is not a pick."""
-    picks = fj.trace(img, c_scan, freqs, points, band) if points else fj.pick(img, c_scan, freqs, band)
+    """The ridge through the guide points, or without them the largest value at each frequency within the range
+    expected in the area (data.velocity_range_kms; a larger value outside it would hide a peak inside), in the band;
+    a pick outside that range is not a pick."""
+    if points:
+        picks = fj.trace(img, c_scan, freqs, points, band)
+    else:
+        inside = (c_scan >= float(vrange[0])) & (c_scan <= float(vrange[1]))
+        picks = fj.pick(img[:, inside], c_scan[inside], freqs, band)
     picks[(picks < float(vrange[0])) | (picks > float(vrange[1]))] = np.nan
     return picks
 
