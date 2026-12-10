@@ -8,4 +8,4 @@ Four steps, run one after the other and checked in between (docs/tutorial.md):
 and the resolution test  lant checker.
 """
 
-__version__ = "3.4.0"
+__version__ = "3.4.1"
