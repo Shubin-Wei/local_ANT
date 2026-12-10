@@ -362,11 +362,15 @@ def _init(shared):
 
     G.update(shared)
     resources.limit_threads(1)
-    # the stack and the day files stay open in the worker, their pair indices read once (not again for every task)
+    # the stack stays open in the worker; the day files are opened when a task needs them (a worker holding every
+    # day of a long survey open would run out of file handles), their pair indices read once
     G["stack_file"] = h5py.File(G["stack"], "r")
     G["notches"] = json.loads(G["stack_file"].attrs.get("notches_hz", "[]"))
-    G["days"] = [h5py.File(f, "r") for f in G["day_files"]]
-    G["day_pairs"] = [h["pair"][:] for h in G["days"]]
+    G["day_pairs"], G["day_subs"] = [], []
+    for f in G["day_files"]:
+        with h5py.File(f, "r") as h:
+            G["day_pairs"].append(h["pair"][:])
+            G["day_subs"].append(h["count"].shape[0])
 
 
 def _chunk(idx):
@@ -410,19 +414,21 @@ def delete_one_stacks(total, count, subs, wts, fs, maxlag, nt, side=0):
 
 def _substacks(idx):
     """Sub-stacks of the pairs idx from the day files -> (ccf [s, n, nlag], count [s, n])."""
+    import h5py
+
     out, wts = [], []
-    for h, gp in zip(G["days"], G["day_pairs"]):
+    for f, gp, nsub in zip(G["day_files"], G["day_pairs"], G["day_subs"]):
         pos = np.clip(np.searchsorted(gp, idx), 0, max(0, gp.size - 1))
         hit = (gp[pos] == idx) if gp.size else np.zeros(len(idx), bool)
-        for s in range(h["count"].shape[0]):
-            a = np.zeros((len(idx), G["nlag"]))
-            c = np.zeros(len(idx))
-            if hit.any():
-                rows, at = np.unique(pos[hit], return_inverse=True)
-                a[hit] = h["ccf"][s, rows, :][at]
-                c[hit] = h["count"][s, rows][at]
-            out.append(a)
-            wts.append(c)
+        a = np.zeros((nsub, len(idx), G["nlag"]))
+        c = np.zeros((nsub, len(idx)))
+        if hit.any():
+            rows, at = np.unique(pos[hit], return_inverse=True)
+            with h5py.File(f, "r") as h:
+                a[:, hit] = h["ccf"][:, rows, :][:, at]
+                c[:, hit] = h["count"][:, rows][:, at]
+        out += list(a)
+        wts += list(c)
     return np.array(out).reshape(len(out), len(idx), G["nlag"]), np.array(wts).reshape(len(wts), len(idx))
 
 

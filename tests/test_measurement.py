@@ -463,6 +463,25 @@ def test_substacks_of_pairs_missing_on_some_days(tmp_path):
     assert cnt.tolist() == [[3, 0, 0], [3, 0, 0], [3, 4, 0], [3, 4, 0]]
 
 
+def test_a_disp_worker_does_not_hold_every_day_file_open(tmp_path):
+    """The workers kept every day file open: a survey of more days than the file-handle limit stopped (EMFILE)."""
+    import os
+
+    import h5py
+
+    files = []
+    for d in range(40):
+        files.append(str(tmp_path / ("day%02d.h5" % d)))
+        with h5py.File(files[-1], "w") as h:
+            h["pair"], h["ccf"], h["count"] = np.array([0]), np.ones((1, 1, 3), np.float32), np.ones((1, 1), np.int32)
+    h5py.File(str(tmp_path / "stack.h5"), "w").close()
+    before = len(os.listdir("/proc/self/fd"))
+    D._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
+    D._substacks(np.array([0]))
+    assert len(os.listdir("/proc/self/fd")) <= before + 1  # the stack only
+    D.G["stack_file"].close()
+
+
 def test_fj_cache_reuse_and_invalidation(tmp_path):
     import os
 
