@@ -48,3 +48,15 @@ def test_small_periods_borrow_their_nearest_neighbours():
     assert scale[-1] == scale[0] > 0  # period 2 (2 rows) is pooled with period 1
     weights, _ = S.reject_mad(r, 3.0, periods, min_rows=20)
     assert weights[-1] == 0 and weights[-2] == 1
+
+
+def test_a_sparse_period_is_pooled_only_with_its_own_kind():
+    """inv.data both: the group periods are numbered after the phase periods; the last phase period, short of rows,
+    must not borrow the first group period's residuals (other errors), only the phase periods before it."""
+    rng = np.random.default_rng(4)
+    phase, group = rng.normal(0, 0.01, 40), rng.normal(0, 0.2, 40)  # group travel times: much larger errors
+    r = np.r_[phase, [0.05], group].astype(np.float32)  # period 2 (phase): one row, 5 sigma of the phase times
+    periods = np.r_[np.full(40, 1), [2], np.full(40, 3)]
+    mixed, _ = S.reject_mad(r, 3.0, periods, min_rows=20)
+    split, _ = S.reject_mad(r, 3.0, periods, min_rows=20, kinds=periods == 3)
+    assert mixed[40] == 1 and split[40] == 0  # judged against the group times it passes; against the phase times not

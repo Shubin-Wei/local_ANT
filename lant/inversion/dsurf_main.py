@@ -345,7 +345,8 @@ def _predict(project, obst, workers, kernels, seconds):
     seconds["traveltime"] = result.seconds["fields_and_rays"] + result.seconds["rows"]
     dsyn = np.zeros(len(obst), F)  # rows CalSurfG does not visit (a repeated period block) stay 0
     dsyn[: len(result.times)] = result.times
-    weight, cbst = dsurf_system.reject_mad(obst - dsyn, c.threshold, m.row_periods())  # the threshold line holds k
+    per = m.row_periods()  # phase periods 1..kmaxRc, then the group periods
+    weight, cbst = dsurf_system.reject_mad(obst - dsyn, c.threshold, per, kinds=per > len(c.periods_rc))  # k: threshold
     g = result.jacobian
     rows = np.repeat(np.arange(g.shape[0]), np.diff(g.indptr))
     values = g.data.astype(F) * weight[rows]

@@ -46,7 +46,7 @@ def robust_centre_scale(residuals, groups=None, min_rows=MAD_MIN_ROWS):
     return centre, scale
 
 
-def reject_mad(residuals, k, groups=None, min_rows=MAD_MIN_ROWS):
+def reject_mad(residuals, k, groups=None, min_rows=MAD_MIN_ROWS, kinds=None):
     """lant's rejection (replaces main.f90's): a travel-time residual further than k x 1.4826 x MAD from the median
     gets weight 0 and residual 0 (median absolute deviation; Rousseeuw & Croux 1993, JASA 88, 1273-1283; k = 3,
     'very conservative', Leys et al. 2013, J. Exp. Soc. Psychol. 49, 764-766).  Centred on the median and
@@ -57,9 +57,15 @@ def reject_mad(residuals, k, groups=None, min_rows=MAD_MIN_ROWS):
     becomes a travel-time error proportional to the period (t = -(phi - phi0) / omega): on lant's areal synthetic
     example the robust spread rose from 7 ms at 0.21 s to 19 ms at 0.84 s, and one MAD of all periods took 77 of
     its 96 rejections from the longest third of the periods.  The median and the MAD are therefore taken per period
-    (robust_centre_scale).  -> (weights, residuals with rejected entries set to 0)."""
+    (robust_centre_scale).  kinds: phase or group velocity of each residual (inv.data both); a period short of rows
+    is pooled only with periods of its own kind, whose travel times have their own errors.
+    -> (weights, residuals with rejected entries set to 0)."""
     r = np.asarray(residuals, F).copy()
-    centre, scale = robust_centre_scale(r, groups, min_rows)
+    centre, scale = np.zeros(len(r)), np.zeros(len(r))
+    kinds = np.zeros(len(r), bool) if kinds is None else np.asarray(kinds)
+    for kind in np.unique(kinds):
+        m = kinds == kind
+        centre[m], scale[m] = robust_centre_scale(r[m], None if groups is None else np.asarray(groups)[m], min_rows)
     out = (np.abs(r.astype(np.float64) - centre) > k * scale) & (scale > 0)
     weights = np.ones(len(r), F)
     weights[out] = F(0.0)
