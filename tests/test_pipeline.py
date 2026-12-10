@@ -1,0 +1,166 @@
+"""The steps end to end on small inputs (seconds): records -> lant clean -> cc -> export-sac with responses removed,
+a setting changed and a step that stopped; exact correlations -> lant disp -> inv (phase, both, a given starting
+model) -> checker with --flip-depth.  They check the orchestration (files, caches, the checks between steps), not
+the accuracy (test_measurement and the benchmark do)."""
+
+import os
+
+import h5py
+import numpy as np
+import pytest
+import yaml
+
+from lant import clean, config, correlate, disp_run, export
+from lant.correlate import pairs_of
+from lant.inversion import checker
+from lant.inversion import run as inv
+from lant.signal import grid_freqs
+from lant.step import Step, StepError, need
+from tests.test_measurement import C_TRUE, FS, MAXLAG, j0_correlations
+
+T0 = 1704067200.0  # 2024-01-01 00:00 UTC
+
+
+def _config(tmp_path, **sections):
+    cfg = dict(output_dir="out", cores=2, plots=dict(relief=None, dpi=50))
+    for key, value in sections.items():
+        cfg[key] = value
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    return config.load(str(path))
+
+
+def _response():
+    from obspy.core.inventory import Response
+
+    return Response.from_paz(
+        zeros=[0j, 0j], poles=[-0.444 + 0.444j, -0.444 - 0.444j], stage_gain=1000.0, input_units="M/S",
+        output_units="COUNTS", normalization_frequency=5.0,
+    )  # fmt: skip
+
+
+def _records(tmp_path, names, xy_km, fs=20.0):
+    """One UTC day of noise per station (miniSEED), the station table and a StationXML of their responses."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Station
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    rng = np.random.default_rng(0)
+    common = rng.standard_normal(int(86400 * fs))
+    stations, rows = [], ["network,station,longitude,latitude,elevation"]
+    for name, (x, y) in zip(names, xy_km):
+        lon, lat = 117.0 + x / 85.0, 40.0 + y / 111.0
+        data = (common + rng.standard_normal(common.size)).astype(np.float32)
+        tr = obspy.Trace(data, dict(network="XX", station=name, channel="DPZ", sampling_rate=fs))
+        tr.stats.starttime = obspy.UTCDateTime(T0)
+        tr.write(str(raw / ("%s.mseed" % name)), format="MSEED")
+        rows.append("XX,%s,%.6f,%.6f,0" % (name, lon, lat))
+        cha = Channel("DPZ", "", lat, lon, 0.0, 0.0, sample_rate=fs, response=_response(),
+                      start_date=obspy.UTCDateTime(T0 - 86400))  # fmt: skip
+        stations.append(Station(name, lat, lon, 0.0, channels=[cha]))
+    (tmp_path / "stations.csv").write_text("\n".join(rows) + "\n")
+    Inventory(networks=[Network("XX", stations=stations)], source="test").write(
+        str(tmp_path / "resp.xml"), format="STATIONXML"
+    )
+
+
+def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_path, monkeypatch):
+    _records(tmp_path, ["A", "B", "C"], [(0, 0), (1, 0), (0, 3)])
+    data = dict(raw_dir="raw", station_file="stations.csv", response="resp.xml", velocity_range_kms=[1.5, 3.5])
+    cc = dict(fmin_hz=0.2, fmax_hz=1.5, maxlag_s=20, segment_s=120, substack_hours=8)
+    cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=cc)
+    clean.run(cfg)
+    clean.run(cfg)  # again: every day reused
+    log = (tmp_path / "out" / "1_clean" / "log.txt").read_text().split("=" * 116)
+    assert "instrument responses: removed" in log[0] and "reused" in log[1]
+    correlate.run(cfg)
+    assert export.run(cfg, str(tmp_path / "sac")) == 3  # A-B, A-C, B-C
+
+    cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
+    with pytest.raises(StepError, match="cc.max_distance_km changed since `lant cc` ran"):
+        export.run(cfg, str(tmp_path / "sac2"))
+    correlate.run(cfg)  # the day for the remaining pair: computed again, not reused
+    assert "reused" not in (tmp_path / "out" / "2_cc" / "log.txt").read_text().split("=" * 116)[-1]
+    with h5py.File(need(cfg, "2_cc", "stack.h5"), "r") as h:
+        assert h["sta1"][:].astype(str).tolist() == ["XX.A"] and h["sta2"][:].astype(str).tolist() == ["XX.B"]
+        assert h["count"][0] > 0
+
+    def stop(*args):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(correlate, "stack_days", stop)
+    with pytest.raises(RuntimeError, match="disk full"):
+        correlate.run(cfg)
+    with pytest.raises(StepError, match="the last `lant cc` did not finish"):  # the old stack is not exported
+        export.run(cfg, str(tmp_path / "sac3"))
+
+
+@pytest.fixture(scope="module")
+def correlations(tmp_path_factory):
+    """Exact correlations of 9 stations (3 sub-stacks with a little noise) in place of lant cc, the steps before it
+    recorded as finished."""
+    tmp = tmp_path_factory.mktemp("chain")
+    km = np.array([[0, 0], [6, 1], [2, 7], [9, 8], [4, 3.5], [11, 2], [7, 11], [1, 11], [10, 5]], float)
+    names = ["S%d" % k for k in range(len(km))]
+    coords = {s: dict(lon=117.0 + x / 85.0, lat=40.0 + y / 111.0) for s, (x, y) in zip(names, km)}
+    iu, ju, dist, az = pairs_of(names, coords)
+    subs = j0_correlations(dist)[None] + 0.01 * np.random.default_rng(2).standard_normal(
+        (3, len(dist), 2 * int(MAXLAG * FS) + 1)
+    )
+    cc = tmp / "out" / "2_cc" / "data"
+    (cc / "days").mkdir(parents=True)
+    with h5py.File(str(cc / "stack.h5"), "w") as h:
+        h["ccf"], h["count"], h["dist_km"], h["az_deg"] = subs.mean(0), np.full(len(dist), 30), dist, az
+        h["sta1"], h["sta2"] = np.array([names[i] for i in iu], "S"), np.array([names[j] for j in ju], "S")
+        for k, idx in (("1", iu), ("2", ju)):
+            h["lon" + k] = np.array([coords[names[i]]["lon"] for i in idx])
+            h["lat" + k] = np.array([coords[names[i]]["lat"] for i in idx])
+        h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=0.4, fmax=16.0)
+        h["days"] = np.array(["2026-01-0%d.h5" % (d + 1) for d in range(3)], "S")
+    for d in range(3):
+        with h5py.File(str(cc / "days" / ("2026-01-0%d.h5" % (d + 1))), "w") as h:
+            h["pair"], h["ccf"], h["count"] = np.arange(len(dist)), subs[d][None], np.full((1, len(dist)), 10)
+    clean_dir = tmp / "out" / "1_clean" / "data"
+    clean_dir.mkdir(parents=True)
+    with open(clean_dir / "stations_used.csv", "w") as fh:
+        fh.write("name,network,station,longitude,latitude,elevation\n")
+        for s in names:
+            fh.write("%s,,%s,%.6f,%.6f,0\n" % (s, s, coords[s]["lon"], coords[s]["lat"]))
+    f = grid_freqs(0.5, 10.0)
+    np.savetxt(str(tmp / "curve.txt"), np.c_[f, C_TRUE(f)])
+    return tmp
+
+
+def _chain_config(tmp, **inv_settings):
+    disp = dict(fmin_hz=1.0, fmax_hz=4.0, reference="file", reference_file="curve.txt", max_jackknife_rel=None)
+    settings = dict(iterations=1, grid_km=2.0, depths_km=[0.0, 0.5, 1.0, 2.0])
+    settings.update(inv_settings)
+    return _config(tmp, data=dict(velocity_range_kms=[1.5, 3.5]), disp=disp, inv=settings, checker=dict(noise=0.001))
+
+
+def test_correlations_to_a_model_and_a_checkerboard(correlations):
+    tmp = correlations
+    cfg = _chain_config(tmp)
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    disp_run.run(cfg)
+    inv.run(cfg)
+    data = tmp / "out" / "4_inv" / "data"
+    a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
+    assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
+    checker.run(cfg, 4.0, flip=0.7)
+    rec = np.loadtxt(tmp / "out" / "5_checker_4km_flip0.7km" / "data" / "recovery.csv", delimiter=",", skiprows=1)
+    assert rec.shape == (3, 4) and (rec[:, 1] > 0).all()  # the inverted depths, all with data
+
+    start = tmp / "start.csv"
+    start.write_text((data / "start_model.csv").read_text())
+    for settings in (dict(data="both"), dict(start_model_file=str(start))):
+        cfg = _chain_config(tmp, **settings)
+        inv.run(cfg)
+        fit = inv.read_table(str(data / "start_fit.csv"), ("velocity",))
+        assert set(fit["velocity"]) == ({"phase", "group"} if "data" in settings else {"phase"})
+        if "start_model_file" in settings:
+            assert np.isnan(fit["v_start_model_kms"]).all()
+    assert os.path.exists(data / "vs_model.csv")
