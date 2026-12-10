@@ -99,3 +99,46 @@ def test_noise_direction_names_the_bands_it_leaves_out():
     log = Log()
     noise_direction(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 100)
     assert len(log.said) == 1 and "0.3-0.5 Hz: not drawn, no pair 20.7-18 km long" in log.said[0]
+
+
+def _cc_workers_for(names, pairs, out_dir, opt):
+    from lant import correlate
+
+    pos = {n: k for k, n in enumerate(names)}
+    codes = sorted(pos[a] * len(names) + pos[b] for a, b in pairs)
+    correlate.G.clear()
+    correlate.G.update(opt=opt, out_dir=str(out_dir), names=set(names), station_pos=pos, threads=1)
+    correlate.G["pair_codes"] = np.array(codes, np.int64)
+
+
+def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no_file(tmp_path):
+    import h5py
+
+    from lant import clean, correlate
+
+    fs = 1.0
+    x = np.random.default_rng(5).standard_normal((3, 86400)).astype(np.float32)
+    src = str(tmp_path / "2024-01-01.h5")
+    clean.save_day(src, ["A", "B", "C"], x, np.ones(x.shape, bool), dict(fs=fs, sources="s"))
+    opt = dict(fs=fs, fmin=0.05, fmax=0.4, maxlag=20.0, segment=600.0, overlap=0.5, max_over_std=0.0, substack_hours=24)
+    out = tmp_path / "days"
+    out.mkdir()
+    day = str(out / "2024-01-01.h5")
+    every = lambda names: [(a, b) for i, a in enumerate(names) for b in names[i + 1 :]]  # noqa: E731
+
+    _cc_workers_for(["A", "B", "C", "D"], every("ABCD"), out, opt)  # D has no data on this day
+    assert "pairs" in correlate._one_day(src)[1]
+    with h5py.File(day, "r") as h:
+        assert list(h["pair"][:]) == [0, 1, 3]  # A-B, A-C, B-C of A-B A-C A-D B-C B-D C-D
+        ac = h["ccf"][0, 1]
+    _cc_workers_for(["A", "B", "C"], every("ABC"), out, opt)  # D excluded: same pairs, other indices
+    assert correlate._one_day(src)[1].startswith("reused")
+    with h5py.File(day, "r") as h:
+        assert list(h["pair"][:]) == [0, 1, 2]
+    _cc_workers_for(["A", "B", "C"], [("A", "B"), ("B", "C")], out, opt)  # A-C beyond cc.max_distance_km
+    assert not correlate._one_day(src)[1].startswith("reused")
+    with h5py.File(day, "r") as h:
+        assert list(h["pair"][:]) == [0, 1] and not np.allclose(h["ccf"][0, 1], ac)
+
+    _cc_workers_for(["A", "D"], [("A", "D")], out, opt)  # one station of the pair has no data: no file of this day
+    assert correlate._one_day(src)[1].endswith("skipped") and not (out / "2024-01-01.h5").exists()

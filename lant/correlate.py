@@ -15,12 +15,13 @@ The stack is the average of all segments (linear stack, Bensen et al. 2007).
 
 Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
   days/YYYY-MM-DD.h5   sub-stacks of one day: ccf [sub-stack, pair, lag], count [sub-stack, pair] (segments),
-                       pair (index into stack.h5), stations; a day computed with the same settings from the same
-                       cleaned day is reused
+                       pair (index into stack.h5), stations; a day computed with the same settings, from the same
+                       cleaned day and for the same pairs is reused (its pair indices rewritten for this stack.h5)
   stack.h5             ccf [pair, lag], count [pair], sta1, sta2, lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
 """
 
 import glob
+import hashlib
 import json
 import os
 import time
@@ -154,18 +155,44 @@ def _settings(c, fs):
     )
 
 
-def _reusable(path, opt, names, made):
+def _reusable(path, opt, names, made, pairs):
     if not os.path.exists(path):
         return False
     try:
         with h5py.File(path, "r") as h:
             same = all(h.attrs.get(k) == opt[k] for k in SETTINGS)
-            return same and list(h.attrs.get("requested", [])) == names and h.attrs.get("cleaned") == made
+            same = same and list(h.attrs.get("requested", [])) == names and h.attrs.get("cleaned") == made
+            return same and h.attrs.get("pairs") == pairs
     except OSError:
         return False
 
 
 G = {}  # per worker process: what every day needs (set by _init)
+
+
+def _day_pairs(names):
+    """Pairs of the present pair table among the sorted stations names -> (iu, ju) into names, index into stack.h5."""
+    nsta = len(G["station_pos"])
+    idx = np.array([G["station_pos"][s] for s in names], np.int64)
+    iu, ju = np.triu_indices(len(names), 1)
+    code = idx[iu] * nsta + idx[ju]
+    pos = np.searchsorted(G["pair_codes"], code)
+    hit = pos < G["pair_codes"].size
+    hit[hit] = G["pair_codes"][pos[hit]] == code[hit]
+    return iu[hit], ju[hit], pos[hit]
+
+
+def _pairs_key(names):
+    """Fingerprint of the pairs of the present pair table among names (cc.max_distance_km, station coordinates)."""
+    iu, ju, _ = _day_pairs(names)
+    text = "\n".join("%s %s" % (names[a], names[b]) for a, b in zip(iu, ju))
+    return hashlib.sha1(text.encode()).hexdigest()
+
+
+def _skipped(path, name, why):
+    if os.path.exists(path):  # this day's file of an earlier run would otherwise enter the stack
+        os.remove(path)
+    return name, why + ": skipped", 0
 
 
 def _init(shared, threads):
@@ -185,21 +212,19 @@ def _one_day(src):
         want = sorted(set(s.decode() for s in h["stations"][:]) & G["names"])
         made = h.attrs["made"]
     if len(want) < 2:
-        return name, "fewer than two stations: skipped", 0
-    if _reusable(path, opt, want, made):
-        return name, "reused (same settings and cleaned day)", 0
+        return _skipped(path, name, "fewer than two stations")
+    pairs = _pairs_key(want)
+    if _reusable(path, opt, want, made, pairs):
+        with h5py.File(path, "r+") as h:  # the same pairs; their indices into stack.h5 may have moved
+            h["pair"][...] = _day_pairs(list(h["stations"][:].astype(str)))[2]
+        return name, "reused (same settings, cleaned day and pairs)", 0
     start = time.time()
     have, X, OK, _ = clean.load_day(src, want)
     keep = OK.any(axis=1)
     have, X, OK = [s for s, k in zip(have, keep) if k], X[keep], OK[keep]
     if len(have) < 2:
-        return name, "fewer than two stations with data: skipped", 0
-    pi = G["pair_index"]
-    idx = np.array([G["station_pos"][s] for s in have])
-    iu, ju = np.triu_indices(len(have), 1)
-    gp = np.array([pi.get((idx[a], idx[b]), -1) for a, b in zip(iu, ju)], np.int64)
-    sel = gp >= 0
-    iu, ju, gp = iu[sel], ju[sel], gp[sel]
+        return _skipped(path, name, "fewer than two stations with data")
+    iu, ju, gp = _day_pairs(have)
     nsub = 24 // opt["substack_hours"]
     ccf, count, used, gapfree = day_ccf(X, OK, iu, ju, opt, nsub, G["threads"])
     with h5py.File(path + ".tmp", "w") as h:
@@ -212,6 +237,7 @@ def _one_day(src):
         h.attrs.update(opt)
         h.attrs["requested"] = want
         h.attrs["cleaned"] = made
+        h.attrs["pairs"] = pairs
     os.replace(path + ".tmp", path)
     return name, "%d stations, %d pairs, %.0f s" % (len(have), gp.size, time.time() - start), int(used.sum())
 
@@ -389,7 +415,7 @@ def run(cfg):
             out_dir=out_dir,
             names=set(names),
             station_pos={n: k for k, n in enumerate(names)},
-            pair_index={(int(a), int(b)): k for k, (a, b) in enumerate(zip(iu, ju))},
+            pair_codes=iu.astype(np.int64) * len(names) + ju,  # increasing: pairs in np.triu_indices order
         )
         with Pool(nproc, initializer=_init, initargs=(shared, threads)) as pool:
             for k, (day, msg, _) in enumerate(pool.imap_unordered(_one_day, sources)):
