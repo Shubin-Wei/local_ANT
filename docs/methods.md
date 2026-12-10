@@ -137,11 +137,11 @@ Checkerboard test (Lévêque et al. 1993): the starting model times 1 + a sin(π
 ## 8. Limits
 
 - Isotropic noise is assumed; directional noise biases the phase velocities (Tsai 2009) and is not corrected, with `disp.branch: stronger` neither.
-- Only the fundamental Rayleigh mode is measured; where the first higher mode is at least as strong in the correlation (L1), the two-station phase is a mixture of the modes: in the synthetic tests the phase velocities there are off by 2.6–5.2 % in the median, against 0.6–1.5 % elsewhere, but seldom by half a cycle (at most 1.12 %) (section 9). Check the reference curve there.
+- Only the fundamental Rayleigh mode is measured; where the first higher mode is at least as strong in the correlation (L1), the two-station phase is a mixture of the modes: in the synthetic tests the phase velocities there are off by 2.6–5.2 % in the median, against 0.6–1.4 % elsewhere, but seldom by half a cycle (at most 1.93 %) (section 9). Check the reference curve there.
 - Topography is ignored: distances are on the ellipsoid. Over steep terrain the path along the surface is longer than that distance, and the measured velocities are lower than those of the ground by the same ratio, a few percent where the path crosses steep slopes.
 - Vp and density follow Vs by Brocher (2005); a different Vp/Vs biases Vs. Brocher's relation gives Vp/Vs of 3–6 at Vs 0.25–0.4 km/s, as in water-saturated sediment; where the shallow ground is dry (Vp/Vs 1.7–2.1) the phase velocities of such layers are 2–9 % lower at 5–20 Hz than lant computes, and Vs comes out correspondingly too high there.
 - Group travel times are computed along rays in the group-velocity map. In theory the group time is the group slowness integrated along the phase ray (the ray of the phase-velocity map); the two differ where the two maps bend the rays differently, and only `inv.data: group` and `both` are affected.
-- The cycle count rests on the reference being within `disp.reference_error` of each pair where it is set; lant does not test this pair by pair, and the check of `phase_curves.png` finds only part of the failures (section 5, step 6). Where the reference is off by more (L4: pairs across the basin of the synthetic tests), 44–70 % of the accepted phase velocities are off by half a cycle or more (section 9); they are not rejected.
+- The cycle count rests on the reference being within `disp.reference_error` of each pair where it is set; lant does not test this pair by pair, and the check of `phase_curves.png` finds only part of the failures (section 5, step 6). Where the reference is off by more (L4: pairs across the basin of the synthetic tests), 42–70 % of the accepted phase velocities are off by half a cycle or more (section 9); they are not rejected.
 - The jackknife error is not a full error.
 - Group velocities carry the bias of the filter width α (about +0.5 % at α = 5 on exact data, more where the dispersion is steep); with `inv.data: both` the phase and group times are then not quite consistent. α follows the pair distance as in EGFAnalysisTimeFreq (5 up to a few kilometres, 8 at 100 km), so in an array a few kilometres across nearly every pair has the widest filter, however many wavelengths its path holds. In the synthetic tests a fixed narrower filter (α = 10 or 20) measured U more accurately on the layered models but put more phase velocities of the areal array with structures off by half a cycle; lant keeps the common rule by distance.
 - The model can be interpreted only at the sizes and depths the checkerboards recover.
@@ -163,16 +163,16 @@ model with a low-velocity layer, made in the same way as part 1. Only accepted v
 
 | Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
 |---|---|---|---|---|
-| areal, layered (example part 1) | 30 558, 0.58 % / 2.21 %, 0.61 % | 11 711, 2.34 % / 7.49 % | 384, 3.82 %, 0.00 % | 0 |
-| line, layered (example part 1) | 16 521, 0.58 % / 1.90 %, 0.35 % | 6 195, 3.08 % / 7.99 % | 109, 5.17 %, 0.00 % | 0 |
-| areal, layered with a low-velocity layer | 25 289, 0.75 % / 3.70 %, 1.04 % | 7 623, 4.66 % / 8.42 % | 5 038, 2.79 %, 0.04 % | 0 |
-| areal, structures (example part 2) | 38 655, 0.65 % / 5.12 %, 2.51 % | 57 960, 1.63 % / 5.38 % | 15 283, 2.56 %, 0.40 % | 3 508, 13.73 %, 70.47 % |
-| line, structures (example part 2) | 3 922, 1.51 % / 8.25 %, 3.01 % | 350, 1.67 % / 4.89 % | 4 661, 3.09 %, 1.12 % | 1 255, 8.10 %, 44.06 % |
+| areal, layered (example part 1) | 30 211, 0.58 % / 2.20 %, 0.58 % | 11 621, 2.35 % / 7.49 % | 372, 3.90 %, 0.00 % | 0 |
+| line, layered (example part 1) | 16 366, 0.59 % / 1.90 %, 0.33 % | 6 156, 3.09 % / 7.99 % | 109, 5.17 %, 0.00 % | 0 |
+| areal, layered with a low-velocity layer | 24 790, 0.74 % / 3.67 %, 1.02 % | 7 488, 4.65 % / 8.15 % | 4 889, 2.79 %, 0.04 % | 0 |
+| areal, structures (example part 2) | 38 632, 0.64 % / 5.10 %, 2.49 % | 57 380, 1.64 % / 5.40 % | 15 279, 2.56 %, 0.40 % | 3 373, 13.38 %, 69.97 % |
+| line, structures (example part 2) | 3 598, 1.35 % / 6.67 %, 2.89 % | 334, 1.75 % / 5.47 % | 4 657, 3.20 %, 1.93 % | 2 241, 7.58 %, 41.99 % |
 
 Inversion of part 2 (the model with structures), at the nodes with data: the correlation of the recovered with the
-true Vs perturbation is 0.42–0.59 at 0.1–0.5 km on the areal array and below 0.3 at 0.06 km and shallower; on the line it is
-0.58–0.65 down to 0.1 km and below 0.25 below 0.15 km. The 1 km checkerboard is recovered with a correlation of
-0.79–0.96 (areal) and 0.67–0.77 (line), its amplitude by 30–91 % and 15–42 %.
+true Vs perturbation is 0.43–0.58 at 0.1–0.5 km on the areal array and below 0.4 at 0.06 km and shallower; on the line it is
+0.63 at 0.1 km, below 0.2 at 0.05 km and shallower and below 0.1 below 0.15 km. The 1 km checkerboard is recovered with a
+correlation of 0.78–0.98 (areal) and 0.74–0.87 (line), its amplitude by 27–96 % and 17–71 %.
 
 ## References
 
