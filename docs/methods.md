@@ -95,7 +95,7 @@ For each pair and each measurement frequency f (the 1-2-5 grid: in each segment 
 | Criterion | Default | Basis |
 |---|---|---|
 | SNR ≥ `snr_min` | 10 | Bensen et al. (2007) and Lin et al. (2008) use 10; EGFAnalysisTimeFreq 5. In the synthetic tests 5 lets about 7 % of the accepted phase velocities be off by half a period or more, 10 less than 1 % |
-| path ≥ `min_wavelengths` × λ for c, `group_min_wavelengths` × λ for U (λ = c/f, measured c) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocities; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities; the unit test on exact J₀ correlations: within 1.5 % from 3 wavelengths, 0.4 % beyond 5 |
+| path ≥ `min_wavelengths` × λ for c, `group_min_wavelengths` × λ for U (c: λ = c_ref/f before the measurement, then again with the measured c; U: λ = c_ref/f) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocities; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities; the unit test on exact J₀ correlations: within 1.5 % from 3 wavelengths, 0.4 % beyond 5 |
 | σ ≤ `max_jackknife_rel` × c (or × U) | 2 % | convention; `null` switches it off |
 | one run of at least `min_points` frequencies | 6 | one segment per pair (EGFAnalysisTimeFreq manual, Yao et al.); length a convention |
 

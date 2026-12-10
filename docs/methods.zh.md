@@ -95,7 +95,7 @@ c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣
 | 判据 | 默认 | 依据 |
 |---|---|---|
 | 信噪比 ≥ `snr_min` | 10 | Bensen et al.（2007）和 Lin et al.（2008）用 10，EGFAnalysisTimeFreq 用 5。合成数据检验中，取 5 时被接受的相速度约有 7 % 差半个周期以上，取 10 时不到 1 % |
-| 路径 ≥ `min_wavelengths`（c）/ `group_min_wavelengths`（U）个波长（λ = c/f，用实测 c） | 2 / 3 | 远场近似：Bensen et al.（2007）对群速度要求 3；Luo et al.（2015）表明相速度 1–2 个波长即可；精确 J₀ 互相关的单元测试：3 个波长以上误差在 1.5 % 以内，5 个以上在 0.4 % 以内 |
+| 路径 ≥ `min_wavelengths`（c）/ `group_min_wavelengths`（U）个波长（c：测量前按 λ = c_ref/f 筛一次，测出后再按实测 c 筛一次；U：λ = c_ref/f） | 2 / 3 | 远场近似：Bensen et al.（2007）对群速度要求 3；Luo et al.（2015）表明相速度 1–2 个波长即可；精确 J₀ 互相关的单元测试：3 个波长以上误差在 1.5 % 以内，5 个以上在 0.4 % 以内 |
 | σ ≤ `max_jackknife_rel` × c（或 × U） | 2 % | 约定取值；设为 `null` 即不用 |
 | 只留一段连续、至少 `min_points` 个频点 | 6 | 每个台对一段（EGFAnalysisTimeFreq 手册，Yao 等）；长度为约定取值 |
 

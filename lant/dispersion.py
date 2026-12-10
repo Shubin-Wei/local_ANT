@@ -34,7 +34,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      Stein 1981), sigma^2 = (g - 1) / g sum (c_i - mean)^2, for c and for U; it measures the repeatability over
      time only;
   7. quality control (every threshold in disp), for c and U separately: SNR >= snr_min; path >= min_wavelengths
-     wavelengths for c (Luo et al. 2015), group_min_wavelengths for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of the
+     wavelengths for c (Luo et al. 2015; of the reference before the measurement, then of the measured c),
+     group_min_wavelengths of the reference for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of the
      accepted frequencies the longest consecutive run, at least min_points long, is the pair's curve (one segment
      per pair, as the manual of EGFAnalysisTimeFreq advises).  The cycle count and the phase tracking concern c
      only; U needs no cycle count.
