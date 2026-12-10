@@ -311,13 +311,16 @@ def line_paths(pdir, model, sta, out, dpi):
     _, Z = np.meshgrid(s, z)
     d = f(np.c_[np.tile(p0[0] + s * ux / kx, z.size), np.tile(p0[1] + s * uy / ky, z.size), Z.ravel()])
     d = np.ma.masked_less_equal(d.reshape(Z.shape), 0)
+    if d.count() == 0:
+        raise ValueError("no node along the line has data (DWS 0 everywhere)")
+    lo, hi = np.percentile(d.compressed(), [2, 100])
     pm = bx.pcolormesh(
         s,
         z,
         d,
         shading="gouraud",
         cmap="viridis",
-        norm=LogNorm(*np.percentile(d.compressed(), [2, 100])),
+        norm=LogNorm(lo if lo < hi else hi / 10, hi),  # one value everywhere: from a decade below it
         rasterized=True,
     )
     bx.set_ylim(zmax, 0)

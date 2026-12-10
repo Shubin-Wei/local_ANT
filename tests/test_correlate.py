@@ -1,6 +1,9 @@
 """Pair sums of the cc step."""
 
+import os
+
 import numpy as np
+import pytest
 
 from lant import cc_kernel as K
 
@@ -142,3 +145,26 @@ def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no
 
     _cc_workers_for(["A", "D"], [("A", "D")], out, opt)  # one station of the pair has no data: no file of this day
     assert correlate._one_day(src)[1].endswith("skipped") and not (out / "2024-01-01.h5").exists()
+
+
+def test_record_sections_with_a_band_without_pairs(tmp_path):
+    """A sub-band with no pair within its distances left an empty array to np.percentile and stopped lant cc."""
+    from lant.plotting.cc_figures import sections
+
+    lag = np.linspace(-5, 5, 101)
+    edges = np.linspace(0, 2, 5)
+    full = [np.random.default_rng(0).standard_normal((4, lag.size)), np.ones(4), np.ones(4)]
+    empty = [np.zeros((4, lag.size)), np.zeros(4), np.zeros(4)]
+    sections([(full, edges, 2.0, lag, (1.0, 2.0)), (empty, edges, 2.0, lag, (2.0, 4.0))], (3.0, 1.0),
+             str(tmp_path / "s"), 50)  # fmt: skip
+    assert (tmp_path / "s.png").exists()
+
+
+def test_a_colour_table_of_one_value(tmp_path):
+    """A uniform layer (a slice of the starting model) gave makecpt a zero range."""
+    from lant.plotting import gmt
+
+    if not gmt.available():
+        pytest.skip("PyGMT or GMT missing")
+    path = gmt.Canvas(str(tmp_path)).cpt("v", "roma", 2.5, 2.5)
+    assert os.path.getsize(path) > 0

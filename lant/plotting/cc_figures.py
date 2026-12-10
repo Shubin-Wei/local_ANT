@@ -172,6 +172,12 @@ def make(cfg, step):
                 sp, sn = branch_snr(*branches(y, fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
                 snr_az[b][0].append(np.r_[az[sel][n], (az[sel][n] + 180.0) % 360.0])
                 snr_az[b][1].append(np.r_[sp, sn])
+    empty = [b for b in view if not acc[b][1].any()]
+    if empty:
+        step.say(
+            "  ccf_sections.png: no pair within the distances shown at %s Hz (blank panels)"
+            % ", ".join("%g-%g" % b for b in empty)
+        )
     sections(
         [(acc[b], edges, dm, lag[keep], b) for b, (keep, dm, edges) in view.items()],
         (v_fast, v_slow),
@@ -223,7 +229,8 @@ def sections(panels, vel, out, dpi):
         img = np.zeros(a[0].shape)
         img[ok] = a[0][ok] / a[1][ok][:, None]
         img[ok] /= np.abs(img[ok]).max(axis=1, keepdims=True) + 1e-30
-        img /= np.percentile(np.abs(img[ok]), 98) + 1e-30
+        if ok.any():  # a band without pairs stays blank
+            img /= np.percentile(np.abs(img[ok]), 98) + 1e-30
         im = ax.imshow(
             np.clip(img, -1, 1),
             aspect="auto",

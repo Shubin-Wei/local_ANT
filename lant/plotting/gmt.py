@@ -70,6 +70,9 @@ class Canvas:
         import pygmt
 
         path = os.path.join(self.tmp, name + ".cpt")
+        if hi <= lo:  # one value everywhere (a uniform model): a range of 1 % around it
+            w = 0.005 * max(abs(lo), 1e-6)
+            lo, hi = lo - w, hi + w
         pygmt.makecpt(cmap=cmap, series=[lo, hi], reverse=reverse, background=True, output=path)
         return path
 
