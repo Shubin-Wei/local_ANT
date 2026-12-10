@@ -78,6 +78,11 @@ def load(path):
             d = d[part]
         if d[key[-1]] is not None:
             d[key[-1]] = os.path.normpath(os.path.join(base, os.path.expanduser(str(d[key[-1]]))))
+    ex = cfg["data"]["exclude_stations"]
+    if not isinstance(ex, list) or not all(isinstance(n, str) for n in ex):
+        raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1
+            'data.exclude_stations must be a list of station names in quotes, e.g. ["XX.A01", "XX.A02"]'
+        )
     cfg["_file"] = os.path.abspath(path)
     return cfg
 

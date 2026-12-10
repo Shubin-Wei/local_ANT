@@ -155,6 +155,12 @@ def test_configuration_rules(tmp_path):
     with pytest.raises(config.ConfigError, match="data.array"):
         config.check_inv(cfg)
     cfg["data"]["array"] = "areal"
+    for bad in ("XX.A01", "[001, 002]"):  # one name without a list (taken letter by letter); names read as numbers
+        p.write_text("output_dir: out\ndata:\n  exclude_stations: %s\n" % bad)
+        with pytest.raises(config.ConfigError, match="exclude_stations must be a list of station names"):
+            config.load(str(p))
+    p.write_text("output_dir: out\ndata:\n  exclude_stations: [XX.A01, '001']\n")
+    assert config.load(str(p))["data"]["exclude_stations"] == ["XX.A01", "001"]
     for key, bad in (
         ("iterations", 0),
         ("weight", -1),

@@ -23,7 +23,7 @@
 | `channel` | `"*Z"` | 垂直分量的通道代码（通配符） |
 | `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `lant clean` 也要用到频带）。仪器不全相同时需要；同一型号时互相干已使其不必要（方法第 2 节） |
 | `start_date`、`end_date` | `null` | 使用的第一天和最后一天（UTC）（`lant clean` 和 `lant cc` 都用：去掉某些天不必重新清洗） |
-| `exclude_stations` | `[]` | 不用的台站（台站表里的名字；两步都用） |
+| `exclude_stations` | `[]` | 不用的台站，台站表里名字的列表（全是数字的名字加引号，`["001"]`）；两步都用 |
 
 ## clean（第 1 步）
 
