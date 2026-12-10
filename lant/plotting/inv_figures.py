@@ -277,17 +277,24 @@ def line_paths(pdir, model, sta, out, dpi):
     edges = np.sqrt(t[1:] * t[:-1])  # rows of the periods: half-way (geometric) to their neighbours
     lo = np.r_[t[0] ** 1.5 / edges[0] ** 0.5 if t.size > 1 else t[0] / 1.2, edges]
     hi = np.r_[edges, t[-1] ** 1.5 / edges[-1] ** 0.5 if t.size > 1 else t[-1] * 1.2]
+    both = {round(float(periods[k - 1]), 6) for k in ks if k <= nrc} & {
+        round(float(periods[k - 1]), 6) for k in ks if k > nrc
+    }  # periods with phase and group paths: phase in the upper half of the row, group in the lower
     for kind, col in (("phase", "k"), ("group", style.RED)):
         for k in ks[(ks <= nrc) if kind == "phase" else (ks > nrc)]:
             m = a[a[:, 0] == k]
             x0, x1 = np.sort(np.c_[along(m[:, 1], m[:, 2]), along(m[:, 3], m[:, 4])], axis=1).T
             o = np.lexsort((x1, x0))
             j = int(np.searchsorted(t, float(periods[k - 1]) * (1 - 1e-9)))
-            y = np.geomspace(lo[j] * (hi[j] / lo[j]) ** 0.08, hi[j] / (hi[j] / lo[j]) ** 0.08, len(m))
+            r0, r1 = lo[j], hi[j]
+            if round(float(periods[k - 1]), 6) in both:
+                mid = np.sqrt(r0 * r1)
+                r0, r1 = (r0, mid) if kind == "phase" else (mid, r1)
+            y = np.geomspace(r0 * (r1 / r0) ** 0.08, r1 / (r1 / r0) ** 0.08, len(m))
             ax.hlines(y, x0[o], x1[o], color=col, lw=0.4, alpha=float(np.clip(60.0 / len(m), 0.15, 0.9)))
             ax.text(
                 1.005,
-                np.sqrt(lo[j] * hi[j]),
+                np.sqrt(r0 * r1),
                 "%d" % len(m),
                 transform=ax.get_yaxis_transform(),
                 va="center",
@@ -297,12 +304,24 @@ def line_paths(pdir, model, sta, out, dpi):
     ax.set_yscale("log")
     ax.set_ylim(hi[-1], lo[0])
     ax.set_yticks(t)
-    ax.set_yticklabels(["%g" % float("%.3g" % v) for v in t])
+    # a label where it does not touch the one below it (the rows of close periods are narrow)
+    gap = 1.3 * plt.rcParams["ytick.labelsize"] / 72 / 3.6 * np.log(hi[-1] / lo[0])  # a label's height in ln T
+    keep, last = [], np.inf
+    for v in t[::-1]:
+        keep.append(np.log(last / v) >= gap)
+        last = v if keep[-1] else last
+    ax.set_yticklabels(["%g" % float("%.3g" % v) if k else "" for v, k in zip(t, keep[::-1])])
     ax.minorticks_off()
     ax.set_ylabel("Period (s)")
-    if (ks > nrc).any():
+    if (ks > nrc).any():  # above the frame: the paths fill it
         ax.legend(
-            [plt.Line2D([], [], color="k"), plt.Line2D([], [], color=style.RED)], ["phase", "group"], loc="lower right"
+            [plt.Line2D([], [], color="k"), plt.Line2D([], [], color=style.RED)],
+            ["phase", "group"],
+            loc="lower right",
+            bbox_to_anchor=(1.0, 1.0),
+            ncol=2,
+            frameon=False,
+            borderaxespad=0.1,
         )
     ax.set_title("(a) paths, number per period at the right", loc="left", fontsize=13)
     s = np.linspace(0, L, 400)
