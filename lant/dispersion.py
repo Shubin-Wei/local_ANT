@@ -11,7 +11,7 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
      signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
-     after its end to the end of the lag window, at least the last 15 %);
+     after its end to the end of the lag window before the 1 s taper of the filter bank, at least the last 15 %);
      group velocity: t_g belongs to the instantaneous frequency of the filtered signal at the arrival, not to the
      centre of the filter (Levshin et al. 1972; Bensen et al. 2007); within each run of consecutive arrivals the
      group times are interpolated (in ln f) from the instantaneous frequencies back onto the measurement
@@ -46,7 +46,7 @@ import json
 import numpy as np
 
 from .correlate import apply_notches
-from .signal import analytic_bank, branches, runs_of
+from .signal import analytic_bank, branches, runs_of, taper_samples
 
 # Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
 # (km) and alpha, linear in between; 5 for the paths of a dense array, narrower filters on longer paths, where the
@@ -85,7 +85,7 @@ def matched_phase(sig, fs, ffine, tg_fine, alpha, phi0=PHI0, taper_s=1.0):
     sig = np.atleast_2d(sig)
     nt = sig.shape[-1]
     w = np.ones(nt)
-    ntap = max(1, min(nt // 2, int(taper_s * fs)))
+    ntap = taper_samples(nt, fs, taper_s)
     w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
     nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
     X = np.fft.rfft(sig * w, n=nfft, axis=-1)
@@ -218,6 +218,14 @@ def one_sided(pos, neg, side):
     return a * pos + b * neg
 
 
+def noise_window(nt, fs, t_end):
+    """Samples of the noise of the SNR in a filtered branch of nt samples: after t_end (s), at least the last 15 % of
+    the branch, up to the cosine taper of analytic_bank, which would lower the noise."""
+    t = np.arange(nt) / fs
+    t_free = t[nt - taper_samples(nt, fs) - 1]
+    return (t > min(t_end, 0.85 * t_free)) & (t <= t_free)
+
+
 def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
     of the delete-one-group stacks [g, nt]; p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
@@ -233,7 +241,6 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     an = analytic_bank(sym[None, :], fs, freqs, alpha)[0]
     env = np.abs(an)
     nt = sym.size
-    t = np.arange(nt) / fs
     tg = np.full(nf, np.nan)
     f_inst = np.full(nf, np.nan)
     for k in np.where(have_ref & ~short)[0]:
@@ -243,8 +250,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
             continue
         f_inst[k] = instantaneous_frequency(an[k], j, fs)
         t_end = dist / ((1 - p["group_window"]) * u_ref[k]) + 2.0 / freqs[k]
-        m = t > min(t_end, 0.85 * t[-1])
-        noise = np.sqrt(np.mean(np.real(an[k, m]) ** 2)) + 1e-30
+        noise = np.sqrt(np.mean(np.real(an[k, noise_window(nt, fs, t_end)]) ** 2)) + 1e-30
         out["snr"][k] = env[k, j] / noise
         if out["snr"][k] < p["snr_min"]:
             out["reason"][k] |= R["snr"]

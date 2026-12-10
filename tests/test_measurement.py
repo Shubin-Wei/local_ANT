@@ -180,6 +180,18 @@ def test_a_reference_e_too_fast_on_a_path_beyond_the_limit_is_not_measured():
         assert ok.any() == measured and np.all(np.abs(r["c"][ok] / C_TRUE(freqs[ok]) - 1) < 0.01)
 
 
+def test_the_noise_window_leaves_out_the_taper():
+    """The SNR's noise was taken up to the end of the branch, over the last second the filter bank tapers to zero:
+    on a short lag window the noise came out low and the SNR high."""
+    from lant.signal import taper_samples
+
+    for maxlag, t_end in ((4.0, 2.0), (4.0, 9.0), (14.0, 3.0)):
+        nt = int(maxlag * FS) + 1
+        m = D.noise_window(nt, FS, t_end)
+        tap = taper_samples(nt, FS)
+        assert m.any() and not m[nt - tap :].any() and m[nt - tap - 1]
+
+
 def test_path_too_long_for_the_cycle_count_is_not_measured():
     dist = np.array([12.0])
     freqs = grid_freqs(4.0, 10.0)  # 12 km at >= 4 Hz is > 5 wavelengths everywhere
