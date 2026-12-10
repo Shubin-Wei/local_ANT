@@ -66,7 +66,7 @@ def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):
     _, vs = dsurf_input.read_model(folder / "MOD", p.control.nx, p.control.ny, p.control.nz)
     final = np.loadtxt(folder / "DSurfTomo.inMeasure.dat")[:, 3]
     p.vs[:-1, 1:-1, 1:-1] = final.reshape(p.control.nz - 1, p.control.ny - 2, p.control.nx - 2)
-    times = dsurf_main.forward(p, workers=1, kernels=fake_kernels(folder)(p.depths, p.vs)).times
+    times = dsurf_main.forward(p, dsurf_main.REAL_FORWARD, 1, fake_kernels(folder)(p.depths, p.vs)).times
     assert np.allclose(last[: len(times), 1], times, rtol=1e-5)
     assert (folder / "dws.txt").exists()
 

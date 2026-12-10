@@ -249,7 +249,7 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
         _velmap(Path(directory) / "velmap2dRc.dat", c, phase)
     truth = dsurf_input.Project(c, project.measurements, project.depths, true_vs)
     kernels = dsurf_kernels.Kernels(phase, None)
-    times = forward(truth, workers=workers, kernels=kernels, derivatives=False, dicing=SYNTHETIC_DICING).times
+    times = forward(truth, REAL_FORWARD, workers, kernels, derivatives=False, dicing=SYNTHETIC_DICING).times
     obst = project.measurements.observed.copy()
     rng = np.random.default_rng(NOISE_SEED)
     if noise_file is not None:
@@ -330,6 +330,11 @@ def run(
     return timings
 
 
+# lant: the fast marching and the rays in double precision.  CalSurfG runs them in REAL; a REAL longitude in radians
+# resolves about 1.5 m at 115 E, and on a uniform medium the REAL times were off by up to 0.92 % on 20 m nodes,
+# 0.46 % on 50 m nodes, against 0.31 % in double precision; double costs 3-12 % more time.
+REAL_FORWARD = np.float64
+
 LSMR_NOT_CONVERGED = {  # scipy.sparse.linalg.lsmr istop (Fong & Saunders 2011); 0, 1, 2, 4, 5: a solution
     3: "the condition number reached conlim",
     6: "the condition number reached 1 / machine precision",
@@ -347,7 +352,7 @@ def _predict(project, obst, workers, kernels, seconds):
     else:
         k = kernels(project.depths, project.vs)
     seconds["senk"] = time.perf_counter() - start
-    result = forward(project, workers=workers, kernels=k)
+    result = forward(project, REAL_FORWARD, workers, k)
     seconds["senk"] += getattr(k, "seconds", 0.0)
     seconds["traveltime"] = result.seconds["fields_and_rays"] + result.seconds["rows"]
     dsyn = np.zeros(len(obst), F)  # rows CalSurfG does not visit (a repeated period block) stay 0
