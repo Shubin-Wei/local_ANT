@@ -118,7 +118,10 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
     jobs = [(dep, col, freqs) for col in cols]
     log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
     if n_cores > 1:
-        with Pool(n_cores) as pool:
+        from .resources import limit_threads
+
+        # one BLAS / OpenMP thread per worker (the workers share the cores), no more workers than columns
+        with Pool(min(n_cores, len(jobs)), initializer=limit_threads, initargs=(1,)) as pool:
             c = np.array(pool.map(_column_phase, jobs, chunksize=16))
     else:
         c = np.array([_column_phase(j) for j in jobs])

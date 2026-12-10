@@ -400,6 +400,8 @@ def test_pair_references_of_a_3d_model(tmp_path):
         else:
             assert np.allclose(c[0], c1, rtol=1e-5) and np.allclose(c[1], c2, rtol=1e-5)
         assert np.all(u < c)
+        # 8 cores for 1 or 2 distinct columns: as many workers as columns, one BLAS thread each; the same values
+        assert np.array_equal(reference.pair_curves(str(p), coords, freqs, n_cores=8)[0], c)
 
 
 def test_a_3d_reference_reminds_to_use_it_once(tmp_path):
