@@ -555,6 +555,20 @@ def test_fj_picks_look_inside_the_velocity_range():
     assert np.isclose(picks[0], 2.0)
 
 
+def test_spatial_aliasing_of_a_line():
+    """A line 0.1 km between stations: pair distances are multiples of 0.1 km, the F-J spectrum is aliased above
+    c / 0.2 km (Wang et al. 2019, eq. 14)."""
+    from lant import disp_run
+
+    lon = 117.0 + np.arange(10) * 0.1 / 85.0  # 0.1 km apart at 40 degrees
+    coords = dict(lon1=lon[:-1], lat1=np.full(9, 40.0), lon2=lon[1:], lat2=np.full(9, 40.0))
+    spacing = disp_run.station_spacing(coords)
+    assert abs(spacing - 0.1) < 0.002
+    f = grid_freqs(1.0, 10.0)
+    assert reference.line_alias_frequency(f, np.full(f.size, 1.0), 0.1) == 5.5  # the first grid frequency above 5
+    assert reference.line_alias_frequency(f, np.full(f.size, 3.0), 0.1) is None
+
+
 def test_fj_spectrum_negative_side_lobes_give_no_ridge():
     rng = np.random.default_rng(31)
     x, y = rng.uniform(-4, 4, 20), rng.uniform(-4, 4, 20)

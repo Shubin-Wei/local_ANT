@@ -145,6 +145,16 @@ def run(cfg):
             "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
             % (ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max())
         )
+        if cfg["data"]["array"] == "line" and cfg["disp"]["reference"] == "fj":
+            spacing = station_spacing(coords)
+            f_alias = reference.line_alias_frequency(freqs, ref["c"], spacing)
+            if f_alias is not None:
+                step.say(
+                    "WARNING: stations %.3g km apart along the line: the F-J spectrum is spatially aliased above "
+                    "c / (2 x spacing), from %.4g Hz at the reference (Wang et al. 2019, eq. 14); picks above it can "
+                    "follow an alias: limit disp.fj_band_hz below it, or give a reference (disp.reference)"
+                    % (spacing, f_alias)
+                )
         rises = reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0]))
         for band in rises if cfg["disp"]["reference"] == "fj" else []:
             step.say(
@@ -217,6 +227,21 @@ def run(cfg):
         from .plotting import disp_figures
 
         disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
+
+
+def station_spacing(coords):
+    """Median distance (km) from each station of the pairs (coords lon1 lat1 lon2 lat2) to its nearest neighbour."""
+    from .geo import geodesic_km
+
+    xy = np.unique(
+        np.round(np.r_[np.c_[coords["lon1"], coords["lat1"]], np.c_[coords["lon2"], coords["lat2"]]], 7), axis=0
+    )
+    i, j = np.triu_indices(len(xy), 1)
+    d = np.atleast_1d(geodesic_km(xy[i, 0], xy[i, 1], xy[j, 0], xy[j, 1])[0])
+    near = np.full(len(xy), np.inf)
+    np.minimum.at(near, i, d)
+    np.minimum.at(near, j, d)
+    return float(np.median(near))
 
 
 def against_previous(path, ok, c, freqs, sta1, sta2, dist):

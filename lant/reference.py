@@ -40,6 +40,15 @@ def group_velocity(freqs, c):
     return u
 
 
+def line_alias_frequency(freqs, c, spacing):
+    """The lowest frequency where the F-J spectrum of a line of stations `spacing` km apart is spatially aliased,
+    f > c / (2 spacing): pair distances are multiples of the spacing, and the transform is alias-free for k <= pi /
+    spacing (Wang et al. 2019, eq. 14) -> frequency or None."""
+    with np.errstate(invalid="ignore"):
+        k = np.flatnonzero(freqs > c / (2.0 * spacing))
+    return float(freqs[k[0]]) if k.size else None
+
+
 def rising(freqs, c, u, resolved=0.0):
     """Frequency bands [(f0, f1)] where the reference has U > c, i.e. c rises with frequency (anomalous
     dispersion), by more than `resolved` (km/s; for an F-J reference the velocity step of the image: a smaller rise
