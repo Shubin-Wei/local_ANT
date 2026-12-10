@@ -143,7 +143,12 @@ def invert1d(T, d, z, log=print, group=False):
         for j in range(nz):
             v2 = vs.copy()
             v2[j] *= 1.01
-            G[:, j] = (velocity(z, v2, T, group) - g) / 0.01
+            g2 = velocity(z, v2, T, group)
+            if np.any(g2 <= 0):  # a root not found: 0, which would make this column of G meaningless
+                raise RuntimeError(
+                    "1-D forward calculation failed at the periods %s (Vs of node %d + 1 %%)" % (T[g2 <= 0], j)
+                )
+            G[:, j] = (g2 - g) / 0.01
         A = np.vstack([G, SMOOTH * R, DAMP * np.eye(nz)])
         b = np.concatenate([r, -SMOOTH * (R @ np.log(vs)), np.zeros(nz)])
         dm = np.clip(np.linalg.lstsq(A, b, rcond=None)[0], -MAX_STEP, MAX_STEP)

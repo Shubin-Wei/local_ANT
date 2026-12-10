@@ -149,3 +149,13 @@ def test_skip_iteration_model_files(tmp_path):
     names = {p.name for p in folder.iterdir()}
     assert {"DSurfTomo.inMeasure.dat", "residualFirst.dat", "residualLast.dat", "DSurfTomo.in.log"} <= names
     assert not any(n.startswith("DSurfTomo.inMeasure.dat.iter") for n in names)
+
+
+def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeypatch):
+    from lant.inversion import least_squares
+
+    folder = project(tmp_path, iterations=1)
+    monkeypatch.setattr(dsurf_main, "solve", lambda *a: least_squares.solve(*a, maxiter=1))
+    screen = io.StringIO()
+    timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
+    assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()

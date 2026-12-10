@@ -262,6 +262,9 @@ def solve(pdir, n_cores, step):
     step.number(
         "LSMR iterations", [min(t["lsmr_iterations"] for t in timings), max(t["lsmr_iterations"] for t in timings)]
     )
+    from .dsurf_main import LSMR_NOT_CONVERGED
+
+    step.number("iterations whose LSMR did not converge", sum(t["lsmr_istop"] in LSMR_NOT_CONVERGED for t in timings))
 
 
 class Progress:
@@ -285,6 +288,8 @@ class Progress:
             elif line.startswith(" final model:"):
                 mean, std = line.split(":")[2].split()[:2]
                 self.say("  final model: residuals after weighting, mean %s, standard deviation %s" % (mean, std))
+            elif "LSMR stopped before converging" in line:
+                self.say("  iteration %d:%s" % (self.it, line))
             elif "th iteration" in line:
                 self.it = int(line.split("th")[0])
             elif "rms of residual" in line:

@@ -330,6 +330,13 @@ def run(
     return timings
 
 
+LSMR_NOT_CONVERGED = {  # scipy.sparse.linalg.lsmr istop (Fong & Saunders 2011); 0, 1, 2, 4, 5: a solution
+    3: "the condition number reached conlim",
+    6: "the condition number reached 1 / machine precision",
+    7: "the iteration limit",
+}
+
+
 def _predict(project, obst, workers, kernels, seconds):
     """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
     (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
@@ -399,6 +406,11 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn
     seconds["lsmr_istop"] = int(solution.istop)
+    if solution.istop in LSMR_NOT_CONVERGED:
+        out.say(
+            " LSMR stopped before converging after %d iterations: %s"
+            % (solution.itn, LSMR_NOT_CONVERGED[solution.istop])
+        )
     seconds["rejected"] = int((weight == 0).sum())
     start = time.perf_counter()
     numbers = _residual_numbers(cbst, weight)
