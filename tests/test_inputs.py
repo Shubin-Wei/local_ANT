@@ -394,6 +394,11 @@ def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_presen
         need(cfg, "2_cc", "result")
     run("2_cc", "cc")
     assert need(cfg, "2_cc", "result")
+    import yaml
+
+    rec = yaml.safe_load((tmp_path / "2_cc" / "params.yaml").read_text())  # where its inputs came from
+    clean_rec = yaml.safe_load((tmp_path / "1_clean" / "params.yaml").read_text())
+    assert rec["upstream"] == {"1_clean": clean_rec["finished"]} and rec["environment"]["numpy"] == np.__version__
 
 
 def test_summary_lines_align_their_values():

@@ -3,7 +3,8 @@
 figures/      its figures
 params.yaml   the settings it used (the sections of the configuration), the values it derived, each with the
               rule that gave it, the fixed constants of its methods with their basis, and its status (running,
-              finished or stopped) with the times it started and finished; a later step uses its results only when
+              finished or stopped) with the times it started and finished, when each earlier step finished (the
+              results it used) and the versions of Python and the packages; a later step uses its results only when
               it finished, after the steps before it, with the settings of the present configuration
 log.txt       everything it printed (standard output and errors), with the time, and its key numbers at the end;
               when it stops on an error, the full traceback
@@ -67,6 +68,27 @@ def _now():
     return datetime.datetime.now().isoformat(timespec="milliseconds")
 
 
+def _environment():
+    """Python, the packages the results depend on, and the machine."""
+    import importlib
+    import platform
+
+    out = {"python": platform.python_version(), "platform": platform.platform()}
+    for name in ("numpy", "scipy", "numba", "h5py", "obspy"):
+        out[name] = importlib.import_module(name).__version__
+    return out
+
+
+def _finished(cfg, folder):
+    """When the step in folder finished (its params.yaml), or why there is no such time."""
+    path = os.path.join(cfg["output_dir"], folder, "params.yaml")
+    if not os.path.exists(path):
+        return "not run"
+    with open(path) as fh:
+        rec = yaml.safe_load(fh)
+    return rec.get("finished") if rec.get("status") == "finished" else rec.get("status", "unknown")
+
+
 class Step:
     """One step's folder, log, parameters and summary:
 
@@ -84,6 +106,9 @@ class Step:
         self.constants = {}
         self.numbers = {}
         self.status, self.started, self.finished = "running", _now(), None
+        self.environment = _environment()
+        before = list(STEPS)[: list(STEPS).index(folder)] if folder in STEPS else list(STEPS)  # 5_checker: all
+        self.upstream = {f: _finished(cfg, f) for f in before}
 
     def __enter__(self):
         os.makedirs(self.figures, exist_ok=True)
@@ -153,6 +178,8 @@ class Step:
             out["constants"] = self.constants
         out["lant_version"] = __version__
         out["status"], out["started"], out["finished"] = self.status, self.started, self.finished
+        out["upstream"] = self.upstream  # when each earlier step finished: which of its results this run used
+        out["environment"] = self.environment
         with open(os.path.join(self.dir, "params.yaml"), "w") as fh:
             yaml.safe_dump(_plain(out), fh, sort_keys=False, allow_unicode=True)
 

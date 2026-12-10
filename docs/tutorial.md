@@ -9,7 +9,7 @@ Every step writes into its own folder of the output directory:
 | File | Content |
 |---|---|
 | `figures/` | the figures to check |
-| `params.yaml` | the settings the step used, every value it derived with the rule that gave it, and its status (running, finished, stopped) with the times it started and finished |
+| `params.yaml` | the settings the step used, every value it derived with the rule that gave it, its status (running, finished, stopped) with the times it started and finished, when each earlier step finished (the results it used), and the versions of Python and the packages |
 | `log.txt` | everything the step printed (with times), ending with the key numbers |
 | `data/` | the results, the input of the next steps (not usually opened) |
 
