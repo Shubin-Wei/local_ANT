@@ -11,6 +11,7 @@ on part of a path the pair has the fundamental mode only at that frequency.  Thr
 band-limited Gaussian noise of `noise` times the largest correlation, give the jackknife.
 
 Writes OUT/config.yaml (the 1-D test's settings, results in OUT/output), OUT/output/1_clean/data/stations_used.csv,
+the params.yaml of part 1's 1_clean and 2_cc,
 OUT/output/2_cc/data/stack.h5 and days/*.h5 as lant cc writes them, and OUT/pairs_true.csv: the true fundamental
 phase and group velocity of every pair at the map frequencies in the band (path averages of the columns' phase
 and group slowness).
@@ -148,6 +149,8 @@ def build(config_1d, out_dir, maps, noise, seed):
     os.makedirs(os.path.join(out, "2_cc", "data", "days"), exist_ok=True)
     os.makedirs(os.path.join(out, "1_clean", "data"), exist_ok=True)
     shutil.copy(os.path.join(src, "1_clean", "data", "stations_used.csv"), os.path.join(out, "1_clean", "data"))
+    for step in ("1_clean", "2_cc"):  # the settings and status of part 1's steps, which lant disp checks
+        shutil.copy(os.path.join(src, step, "params.yaml"), os.path.join(out, step))
     with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "w") as h:
         h["ccf"] = subs.mean(axis=0)
         h["count"] = np.full(len(dist), SUBSTACKS * SEGMENTS, np.int64)
