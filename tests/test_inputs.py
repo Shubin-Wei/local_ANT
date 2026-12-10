@@ -234,6 +234,40 @@ def test_configuration_rules(tmp_path):
         config.load(str(p))
 
 
+def test_values_types_duplicates_paths_and_samples_are_checked(tmp_path):
+    p = tmp_path / "c.yaml"
+    base = "output_dir: out\ndata:\n  velocity_range_kms: [1, 3]\n"
+    cc = "cc:\n  fmin_hz: 1\n  fmax_hz: 4\n  maxlag_s: 5\n  segment_s: 20\n"
+    for text, why in (
+        (base + "data:\n  channel: DPZ\n", "key 'data' is given twice"),
+        (base + "clean:\n  fs_hz: fifty\n", "clean.fs_hz must be finite numbers"),
+        (base + "cc:\n  overlap: .nan\n", "cc.overlap must be finite numbers"),
+        ("output_dir: out\ndata:\n  velocity_range_kms: [1, .inf]\n", "data.velocity_range_kms must be finite"),
+    ):
+        p.write_text(text)
+        with pytest.raises(config.ConfigError, match=why):
+            config.load(str(p))
+    p.write_text("output_dir: out\ndata:\n  raw_dir: ''\n")
+    with pytest.raises(config.ConfigError, match="data.raw_dir is empty"):
+        config.load(str(p))
+    p.write_text("output_dir: out\nplots:\n  relief: grids/relief.nc\n")
+    assert config.load(str(p))["plots"]["relief"] == str(tmp_path / "grids" / "relief.nc")  # beside the file
+    for old, new, why in (
+        ("maxlag_s: 5", "maxlag_s: 0", "maxlag_s must be positive"),
+        ("segment_s: 20", "segment_s: 20\n  substack_hours: 0", "divide 24"),  # was a division by zero
+    ):
+        p.write_text(base + cc.replace(old, new))
+        with pytest.raises(config.ConfigError, match=why):
+            config.check_cc(config.load(str(p)))
+    p.write_text(base + cc.replace("fmax_hz: 4", "fmax_hz: 1.04"))  # one frequency of a 20 s segment in the band
+    cfg = config.load(str(p))
+    config.check_cc(cfg)
+    with pytest.raises(config.ConfigError, match="holds 1 frequencies"):
+        config.check_samples(cfg, 10.0)
+    with pytest.raises(config.ConfigError, match="shorter than one sample"):
+        config.check_samples(dict(cfg, cc=dict(cfg["cc"], maxlag_s=0.01, fmax_hz=4)), 10.0)
+
+
 def test_cleaned_day_file(tmp_path):
     rng = np.random.default_rng(1)
     x = rng.standard_normal((3, 1000)).astype(np.float32)

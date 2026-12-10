@@ -367,6 +367,7 @@ def run(cfg):
         sources, names, coords, fs = _cleaned(cfg)
         step.derive("fs_hz", fs, "sampling rate of the cleaned days (1_clean/data/days)")
         C.check_fs(fs, float(cfg["cc"]["fmax_hz"]), "the sampling rate of the cleaned days")
+        C.check_samples(cfg, fs)
         if cfg["data"]["response"]:
             with h5py.File(sources[0], "r") as h:
                 pre = list(h.attrs["prefilter_hz"])

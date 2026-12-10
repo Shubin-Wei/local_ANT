@@ -8,8 +8,10 @@ can be filled in step by step.
 
 import copy
 import difflib
+import math
 import os
 
+import numpy as np
 import yaml
 
 TEMPLATE = os.path.join(os.path.dirname(__file__), "config_template.yaml")
@@ -25,6 +27,58 @@ PATH_KEYS = [
 
 class ConfigError(ValueError):
     pass
+
+
+# keys that hold a number when given (their template value is null); every key whose template value is a number
+# must hold one as well, and the elements of these lists are numbers
+NUMBERS = [
+    "clean.fs_hz", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s", "cc.max_distance_km", "disp.fmin_hz",
+    "disp.fmax_hz", "disp.fj_max_distance_km", "disp.max_jackknife_rel", "inv.grid_km", "inv.vs_min_kms",
+    "inv.vs_max_kms",
+]  # fmt: skip
+NUMBER_LISTS = [
+    "data.velocity_range_kms", "cc.notch_hz", "disp.fj_band_hz", "disp.fj_points", "inv.band_hz", "inv.depths_km",
+    "plots.vs_range_kms", "plots.slice_depths_km",
+]  # fmt: skip
+
+
+class _UniqueKeys(yaml.SafeLoader):
+    """yaml.safe_load that stops on a key given twice in one mapping (YAML would keep the last one silently)."""
+
+
+def _mapping(loader, node, deep=False):
+    seen = set()
+    for k, _ in node.value:
+        key = loader.construct_object(k, deep=deep)
+        if key in seen:
+            raise ConfigError("key '%s' is given twice (line %d)" % (key, k.start_mark.line + 1))
+        seen.add(key)
+    return loader.construct_mapping(node, deep)
+
+
+_UniqueKeys.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _check_numbers(cfg):
+    """The numeric settings are finite numbers (not text, not .nan or .inf), the lists of NUMBER_LISTS of them."""
+    tpl = defaults()
+    keys = set(NUMBERS)
+    for sec, values in tpl.items():
+        if isinstance(values, dict):
+            keys |= {"%s.%s" % (sec, k) for k, v in values.items() if _is_number(v)}
+    keys |= {k for k, v in tpl.items() if _is_number(v)}
+    bad = [k for k in sorted(keys) if get(cfg, k) is not None and not _is_number(get(cfg, k))]
+
+    def flat(v):
+        return [x for e in v for x in flat(e)] if isinstance(v, (list, tuple)) else [v]
+
+    bad += [k for k in NUMBER_LISTS if get(cfg, k) is not None and not all(_is_number(x) for x in flat(get(cfg, k)))]
+    if bad:
+        raise ConfigError("%s must be finite numbers" % ", ".join(bad))
 
 
 def template_text():
@@ -67,17 +121,21 @@ def load(path):
         raise ConfigError("configuration file %s not found (write one with `lant init`)" % path)
     with open(path) as fh:
         try:
-            user = yaml.safe_load(fh) or {}
+            user = yaml.load(fh, Loader=_UniqueKeys) or {}
         except yaml.YAMLError as exc:
             raise ConfigError("%s is not valid YAML: %s" % (path, exc)) from exc
     cfg = _merge(defaults(), user)
     base = os.path.dirname(os.path.abspath(path))
-    for key in PATH_KEYS:
+    paths = PATH_KEYS + ([("plots", "relief")] if cfg["plots"]["relief"] != "auto" else [])  # auto: GMT's own
+    for key in paths:
         d = cfg
         for part in key[:-1]:
             d = d[part]
+        if d[key[-1]] == "":
+            raise ConfigError("%s is empty: give a path, or null" % ".".join(key))
         if d[key[-1]] is not None:
             d[key[-1]] = os.path.normpath(os.path.join(base, os.path.expanduser(str(d[key[-1]]))))
+    _check_numbers(cfg)
     ex = cfg["data"]["exclude_stations"]
     if not isinstance(ex, list) or not all(isinstance(n, str) for n in ex):
         raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1
@@ -117,6 +175,22 @@ def _check_array(cfg):
         raise ConfigError("data.array must be areal or line")
 
 
+def check_samples(cfg, fs):
+    """The correlation settings at the sampling rate fs of the cleaned days: a lag of at least one sample, and at
+    least two frequencies of a segment's spectrum inside the band."""
+    c = cfg["cc"]
+    n = int(round(float(c["segment_s"]) * fs))
+    f = np.arange(n // 2 + 1) * fs / n
+    nband = int(np.count_nonzero((f >= float(c["fmin_hz"])) & (f <= float(c["fmax_hz"]))))
+    if int(round(float(c["maxlag_s"]) * fs)) < 1:
+        raise ConfigError("cc.maxlag_s %g s is shorter than one sample at %g Hz" % (float(c["maxlag_s"]), fs))
+    if nband < 2:
+        raise ConfigError(
+            "cc.fmin_hz-cc.fmax_hz holds %d frequencies of a %g s segment (steps of %.3g Hz): widen the band or "
+            "lengthen cc.segment_s" % (nband, float(c["segment_s"]), fs / n)
+        )
+
+
 def check_clean(cfg):
     """Settings of lant clean; the correlation band is needed only to remove responses (the pre-filter)."""
     require(cfg, "output_dir", "data.raw_dir", "data.station_file", "clean.fs_hz")
@@ -135,6 +209,8 @@ def check_cc(cfg):
     c = cfg["cc"]
     f0, _ = _check_band(cfg)
     lag, seg = float(c["maxlag_s"]), float(c["segment_s"])
+    if lag <= 0:
+        raise ConfigError("cc.maxlag_s must be positive")
     if seg < 2 * lag:
         raise ConfigError(
             "cc.segment_s %g s is shorter than 2 x cc.maxlag_s: the correlation of a segment computed with the FFT "
@@ -144,7 +220,7 @@ def check_cc(cfg):
         raise ConfigError("cc.segment_s %g s holds fewer than 2 periods of cc.fmin_hz" % seg)
     if not 0 <= float(c["overlap"]) < 1:
         raise ConfigError("cc.overlap must be in [0, 1)")
-    if 24 % int(c["substack_hours"]) or int(c["substack_hours"]) < 1:
+    if int(c["substack_hours"]) < 1 or 24 % int(c["substack_hours"]):
         raise ConfigError("cc.substack_hours must divide 24 (1, 2, 3, 4, 6, 8, 12 or 24)")
     if float(c["max_over_std"]) < 0:
         raise ConfigError("cc.max_over_std must be >= 0 (0: no segment left out for its amplitude)")
