@@ -178,16 +178,37 @@ def test_cleaned_day_file(tmp_path):
     ok = np.ones_like(x, bool)
     ok[1, 200:300] = False
     path = str(tmp_path / "d.h5")
-    opt = dict(fs=10.0, response="none", prefilter_hz=[])
+    opt = dict(fs=10.0, response="none", prefilter_hz=[], response_sha1="", format=clean.DAY_FORMAT)
     clean.save_day(path, ["A", "B", "C"], x, ok, dict(opt, sources="abc"))
     names, y, ok2, attrs = clean.load_day(path, ["C", "B"])
     assert names == ["B", "C"] and (ok2 == ok[1:]).all() and (y[ok2] == x[1:][ok[1:]]).all() and (y[~ok2] == 0).all()
     assert attrs["fs"] == 10.0 and clean._reusable(path, opt, "abc")  # same settings and raw files: reused
     assert not clean._reusable(path, opt, "abd") and not clean._reusable(path, dict(opt, fs=20.0), "abc")
     assert not clean._reusable(path, dict(opt, prefilter_hz=[0.5, 10.0]), "abc")
+    assert not clean._reusable(path, dict(opt, response_sha1="x"), "abc")
     clean.save_day(path, ["C", "A", "B"], x, ok, dict(opt, sources="abc"))  # not in alphabetical order (by hand)
     names, y, ok2, _ = clean.load_day(path)
     assert names == ["A", "B", "C"] and (ok2 == ok[[1, 2, 0]]).all() and (y[ok2] == x[[1, 2, 0]][ok2]).all()
+
+
+def test_a_cleaned_day_is_read_again_when_its_stations_channels_or_responses_change(tmp_path):
+    t0 = 86400.0
+    day = lambda **kw: dict(_row("XX", "A", start=t0, end=2 * t0), **kw)  # noqa: E731
+    recs = {"XX.A": [day()], "XX.B": [day(station="B")]}
+    key = clean._sources(recs, ["XX.A", "XX.B"], t0, 10.0)
+    renamed = {"XX.A": [day()], "XX.C": [day(station="B")]}  # the same file under another table name
+    assert clean._sources(renamed, ["XX.A", "XX.C"], t0, 10.0) != key
+    other = {"XX.A": [day(channel="DPN")], "XX.B": [day(station="B")]}  # another channel of a multi-channel file
+    assert clean._sources(other, ["XX.A", "XX.B"], t0, 10.0) != key
+    before = {"XX.A": [day(), day(file="g", start=t0 - 3600, end=t0 - 5)], "XX.B": [day(station="B")]}
+    assert clean._sources(before, ["XX.A", "XX.B"], t0, 10.0) != key  # ends 5 s before the day: the low-pass reads it
+
+    resp = tmp_path / "resp.xml"
+    resp.write_text("a")
+    cfg = {"clean": {"fs_hz": 10}, "data": {"response": str(resp)}, "cc": {"fmin_hz": 0.5, "fmax_hz": 4}}
+    first = clean.settings(cfg)["response_sha1"]
+    resp.write_text("b")  # an edited gain
+    assert clean.settings(cfg)["response_sha1"] != first
 
 
 def test_init_suggestions_and_written_file(tmp_path):

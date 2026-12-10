@@ -47,7 +47,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 - **`log.txt`**：台站对应情况（没有记录的台站、表外台站的记录、有多个传感器的台站）、不是地震记录的文件、复用的天；每清洗完一天写一行，一天较长时至少每分钟写一次已读的台站·天数。
 - **`figures/stations.png`**：台站是否齐全、位置是否正确。
 
-结果（在 `data/` 里）：`days/YYYY-MM-DD.h5`（每天一个数组：台站 × 样点，没有有效样点处为 NaN）、`stations_used.csv`、`availability.csv`、`record_index.csv`。只有原始文件或设置变了的天才会重新清洗。
+结果（在 `data/` 里）：`days/YYYY-MM-DD.h5`（每天一个数组：台站 × 样点，没有有效样点处为 NaN）、`stations_used.csv`、`availability.csv`、`record_index.csv`。只有原始文件、从中读取的台站和通道、响应文件或设置变了的天才会重新清洗。
 
 ## 2. 互相关：`lant cc -c my.yaml`
 

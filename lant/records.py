@@ -290,13 +290,17 @@ def day_name(t0):
 
 
 # -------------------------------------------------------------------------------------------------- the responses
+def response_files(path):
+    """The response file, or every file under the response folder."""
+    return [path] if os.path.isfile(path) else sorted(os.path.join(r, f) for r, _, fs in os.walk(path) for f in fs)
+
+
 def load_responses(path):
     """Inventory of a response file or of every readable file of a folder (StationXML, RESP, dataless SEED ...)."""
     import obspy
 
-    files = [path] if os.path.isfile(path) else sorted(os.path.join(r, f) for r, _, fs in os.walk(path) for f in fs)
     inv, bad = None, []
-    for f in files:
+    for f in response_files(path):
         try:
             part = obspy.read_inventory(f)
         except Exception as exc:
@@ -347,6 +351,15 @@ def _decimate(d, q, sos, pad, r0):
     return out
 
 
+def read_margin(raw_fs, fs):
+    """-> (pad, guard) raw samples of the low-pass beyond each end of a piece, and the raw data read beyond each end
+    of the day (s)."""
+    q = int(round(raw_fs / fs))
+    pad = 200 * q
+    guard = int(np.ceil(max(1.0, 50.0 / fs) * raw_fs))
+    return pad, guard, (pad + guard) / raw_fs + 1.0
+
+
 def read_day(rows, t0, fs, inv=None, band=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
@@ -361,9 +374,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
     if q < 1 or abs(raw_fs / fs - q) > 1e-6:
         raise DataError("raw sampling rate %g Hz is not a whole multiple of clean.fs_hz = %g Hz" % (raw_fs, fs))
     nout = int(round(DAY * fs))
-    pad = 200 * q
-    guard = int(np.ceil(max(1.0, 50.0 / fs) * raw_fs))
-    extra = (pad + guard) / raw_fs + 1.0
+    pad, guard, extra = read_margin(raw_fs, fs)
     want = (rows[0]["network"], rows[0]["station"], rows[0]["location"], rows[0]["channel"])
     st = obspy.Stream()
     for path in sorted({r["file"] for r in rows if r["end"] > t0 - extra and r["start"] < t0 + DAY + extra}):

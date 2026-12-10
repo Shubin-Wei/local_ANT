@@ -47,7 +47,7 @@ Check:
 - **`log.txt`**: the station matching (stations without records, records of stations not in the table, stations with several sensors), files that are not seismic records, days that were reused; a line for every day cleaned, and at least once a minute the station-days read so far.
 - **`figures/stations.png`**: are all stations there, in the right place?
 
-Results (in `data/`): `days/YYYY-MM-DD.h5` (one array per day: station × sample, NaN where there is no valid sample), `stations_used.csv`, `availability.csv`, `record_index.csv`. A day is cleaned again only when its raw files or the settings change.
+Results (in `data/`): `days/YYYY-MM-DD.h5` (one array per day: station × sample, NaN where there is no valid sample), `stations_used.csv`, `availability.csv`, `record_index.csv`. A day is cleaned again only when its raw files, the stations and channels read from them, the response files or the settings change.
 
 ## 2. Cross-correlation: `lant cc -c my.yaml`
 

@@ -12,7 +12,8 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
   availability.csv     hours of cleaned data per station (rows) and day (columns)
   days/YYYY-MM-DD.h5   data [station, sample] float32 at fs, NaN where there is no valid sample; stations (names);
                        attributes t0 (UTC timestamp of 00:00), fs, response, prefilter_hz, made (when written).
-                       A day written with the same settings from the same raw files is reused.
+                       A day written with the same settings and response files from the same raw files, read for
+                       the same stations and channels, is reused.
 """
 
 import hashlib
@@ -30,7 +31,8 @@ from . import resources, stations
 from .step import Step
 
 READ_THREADS = 4
-SETTINGS = ("fs", "response", "prefilter_hz")
+DAY_FORMAT = 2  # the cleaned days of an older lant are cleaned again
+SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
 
 def save_day(path, names, data, ok, attrs):
@@ -62,18 +64,29 @@ def load_day(path, names=None):
     return [have[rows[i]] for i in order], x, ok, attrs
 
 
-def _sources(recs, names, t0):
-    """Fingerprint of the raw files of a day (path, size, modification time, and the station's time at its place when
-    the table gives one): a changed file or time is cleaned again."""
-    rows = sorted(
-        {
-            (r["file"], r["size"], r["mtime"]) + ((s, r["on"], r["off"]) if "on" in r else ())
-            for s in names
+def _sources(recs, names, t0, fs):
+    """Fingerprint of what a day is read from: per station, the channel and every raw file read (path, size,
+    modification time, SAC cmpinc), with those just outside the day that the low-pass reads, and the station's time
+    at its place when the table gives one.  A change of any of them cleans the day again."""
+    rows = []
+    for s in names:
+        extra = R.read_margin(recs[s][0]["fs"], fs)[2]
+        rows += sorted(
+            (s, r["network"], r["station"], r["location"], r["channel"], r["fs"], r["file"], r["size"], r["mtime"])
+            + (r["cmpinc"], r.get("on"), r.get("off"))
             for r in recs[s]
-            if r["end"] > t0 and r["start"] < t0 + R.DAY
-        }
-    )
+            if r["end"] > t0 - extra and r["start"] < t0 + R.DAY + extra
+        )
     return hashlib.sha1(repr(rows).encode()).hexdigest()
+
+
+def _files_sha1(files):
+    h = hashlib.sha1()
+    for f in files:
+        h.update(f.encode())
+        with open(f, "rb") as fh:
+            h.update(hashlib.sha1(fh.read()).digest())
+    return h.hexdigest()
 
 
 def _reusable(path, opt, src):
@@ -103,7 +116,7 @@ def _one_day(t0):
     name = R.day_name(t0)
     path = os.path.join(G["out_dir"], name + ".h5")
     want = sorted(s for s, rows in recs.items() if any(r["end"] > t0 and r["start"] < t0 + R.DAY for r in rows))
-    src = _sources(recs, want, t0)
+    src = _sources(recs, want, t0, opt["fs"])
     if _reusable(path, opt, src):
         with h5py.File(path, "r") as h:
             names = [s.decode() for s in h["stations"][:]]
@@ -155,7 +168,10 @@ def settings(cfg):
     c = cfg["clean"]
     resp = cfg["data"]["response"]
     pre = [float(cfg["cc"]["fmin_hz"]), float(cfg["cc"]["fmax_hz"])] if resp else []
-    return dict(fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre)
+    digest = _files_sha1(R.response_files(resp)) if resp else ""  # an edited response file cleans every day again
+    return dict(
+        fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre, response_sha1=digest, format=DAY_FORMAT
+    )
 
 
 def _write_availability(path, hours, names, day_names):
