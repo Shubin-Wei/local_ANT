@@ -111,7 +111,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 - **`figures/paths.png`**：数据覆盖在哪里。测线的路径在地图上会叠在一起，因此改画沿测线的两幅：(a) 每条路径按其周期画成从台到台的横线；(b) 反演的导数权重和（各节点上所有走时导数之和，把路径密度和深度敏感性合在一起）沿测线随深度的剖面。
 - **`figures/slices.png`**、**`figures/sections.png`**：模型在反演的每个深度节点（最多 12 个）的切片，以及沿切片上所画两条剖面线的剖面。只在分辨率检验能恢复异常的地方解释。
 
-结果（在 `data/` 里）：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据）、`start_model.csv`、`start_fit.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
+结果（在 `data/` 里）：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据；最后一个深度是反演节点下方固定的半空间）、`start_model.csv`、`start_fit.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
 
 ## 5. 分辨率检验：`lant checker -c my.yaml --size 公里数`
 

@@ -43,8 +43,7 @@ def slice_depths(cfg, dep):
     want = cfg["plots"]["slice_depths_km"]
     if want:
         return [float(dep[np.argmin(np.abs(dep - z))]) for z in want]
-    # dep: the depths of vs_model.csv / DSurfTomo's model files, which hold the inverted nodes only (the fixed
-    # half-space below them is not written)
+    # dep: the depths of the inverted nodes (the fixed half-space below them is not drawn)
     idx = np.unique(np.round(np.linspace(0, len(dep) - 1, min(MAX_SLICES, len(dep)))).astype(int))
     return [float(dep[i]) for i in idx]
 
@@ -55,6 +54,7 @@ def make(cfg, step, pdir):
     start_model(step, dpi)
     residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
+    a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
     sta = ST.used(cfg)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"

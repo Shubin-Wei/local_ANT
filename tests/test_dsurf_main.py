@@ -71,6 +71,20 @@ def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):
     assert (folder / "dws.txt").exists()
 
 
+def test_vs_model_keeps_the_fixed_half_space_below_the_inverted_nodes(tmp_path):
+    from lant.inversion.run import model_table, with_half_space
+
+    folder = project(tmp_path, iterations=1)
+    dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), dws_file="dws.txt")
+    p = dsurf_input.read_project(folder)
+    a, dws = model_table(folder, "DSurfTomo.inMeasure.dat")
+    full, dws_full = with_half_space(folder, a, dws)
+    assert np.allclose(np.unique(full[:, 2]), p.depths)  # every depth node, the last one too
+    n = (p.control.nx - 2) * (p.control.ny - 2)
+    assert np.array_equal(full[-n:, :2], a[:n, :2]) and np.allclose(full[-n:, 3], p.vs[-1, 1:-1, 1:-1].ravel())
+    assert np.array_equal(dws_full[-n:], np.zeros(n))
+
+
 def test_synthetic_branch_writes_true_and_inverted_models(tmp_path):
     folder = project(tmp_path, iterations=1, synthetic=True)
     dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO())

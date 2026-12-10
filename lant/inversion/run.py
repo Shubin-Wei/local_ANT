@@ -21,7 +21,8 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
                       weight, damp and threshold of DSurfTomo.in are set on its scale (they hold lant's)
   start_model.csv     depth, Vs of the starting model
   start_fit.csv       period, velocity, pairs, median velocity, and starting-model prediction
-  vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data)
+  vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data); the
+                      last depth is the fixed half-space
   residuals.csv       per period and velocity: travel times, kept, rms (start/final, of the travel times kept for
                       both), variance reduction, relative rms
 """
@@ -341,8 +342,21 @@ def _rms(r):
     return float(np.sqrt(np.mean(r**2))) if r.size else np.nan
 
 
+def with_half_space(pdir, a, dws):
+    """The inverted nodes (DSurfTomo's model file: all depths but the last) and below them the fixed half-space of
+    MOD at the last depth node (DWS 0): the whole layered model, which a 3-D reference (disp.reference_file) reads
+    back as such; without it the deepest inverted layer would be taken as the half-space."""
+    from . import dsurf_input
+
+    c = dsurf_input.read_control(os.path.join(pdir, "DSurfTomo.in"))
+    depths, mod = dsurf_input.read_model(os.path.join(pdir, "MOD"), c.nx, c.ny, c.nz)
+    n = (c.nx - 2) * (c.ny - 2)  # nodes per depth, in the order of model_lines (longitude, then latitude)
+    half = np.c_[a[-n:, :2], np.full(n, round(float(depths[-1]), 5)), mod[-1, 1:-1, 1:-1].ravel()]
+    return np.r_[a, half], np.r_[dws, np.zeros(n)]
+
+
 def results(pdir, out, z, vs, step):
-    a, dws = model_table(pdir, "DSurfTomo.inMeasure.dat")
+    a, dws = with_half_space(pdir, *model_table(pdir, "DSurfTomo.inMeasure.dat"))
     base = np.interp(a[:, 2], z, vs)
     np.savetxt(
         os.path.join(out, "vs_model.csv"),
@@ -377,4 +391,5 @@ def results(pdir, out, z, vs, step):
     step.number("variance reduction (kept, %)", round(vr, 1))
     step.number("relative rms residual of the final model (kept, %)", round(rel1, 2))
     step.number("rms residual of all travel times, start-final (s)", [round(rms0_all, 5), round(rms1_all, 5)])
-    step.number("Vs range of the model (km/s)", [round(float(a[:, 3].min()), 3), round(float(a[:, 3].max()), 3)])
+    v = a[a[:, 2] < a[:, 2].max(), 3]  # the inverted nodes, without the fixed half-space
+    step.number("Vs range of the model (km/s)", [round(float(v.min()), 3), round(float(v.max()), 3)])

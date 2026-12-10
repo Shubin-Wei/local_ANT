@@ -660,7 +660,8 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
 
 
 def test_slice_depths_include_deepest_inverted_node():
-    """vs_model.csv and DSurfTomo's model files hold the inverted nodes only: the deepest of them is drawn."""
+    """The depths drawn are those of the inverted nodes (vs_model.csv's last depth, the fixed half-space, is left out
+    before): the deepest of them is drawn."""
     from lant.config import defaults
     from lant.plotting import inv_figures
 

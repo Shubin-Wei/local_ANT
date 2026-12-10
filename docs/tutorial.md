@@ -111,7 +111,7 @@ Check:
 - **`figures/paths.png`**: where the data are. On a line array, where the paths would lie on top of each other on a map: (a) each path from station to station at its period, along the line; (b) the derivative weight sum of the inversion (the sum of the derivatives of all travel times at a node: path density and depth sensitivity together) along the line against depth.
 - **`figures/slices.png`**, **`figures/sections.png`**: the model at every inverted depth node (at most 12) and along the two sections drawn on the slices. Interpret it only where the resolution test recovers the anomalies.
 
-Results (in `data/`): `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node), `start_model.csv`, `start_fit.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
+Results (in `data/`): `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node; the last depth is the fixed half-space below the inverted nodes), `start_model.csv`, `start_fit.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
 
 ## 5. Resolution test: `lant checker -c my.yaml --size KM`
 
