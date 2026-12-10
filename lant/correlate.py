@@ -15,8 +15,9 @@ The stack is the average of all segments (linear stack, Bensen et al. 2007).
 
 Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
   days/YYYY-MM-DD.h5   sub-stacks of one day: ccf [sub-stack, pair, lag], count [sub-stack, pair] (segments),
-                       pair (index into stack.h5), stations; a day computed with the same settings, from the same
-                       cleaned day and for the same pairs is reused (its pair indices rewritten for this stack.h5)
+                       pair (index into stack.h5), stations, requested (the stations asked for); a day computed
+                       with the same settings, from the same cleaned day and for the same pairs is reused (its
+                       pair indices rewritten for this stack.h5)
   stack.h5             ccf [pair, lag], count [pair], sta1, sta2, lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
 """
 
@@ -161,7 +162,8 @@ def _reusable(path, opt, names, made, pairs):
     try:
         with h5py.File(path, "r") as h:
             same = all(h.attrs.get(k) == opt[k] for k in SETTINGS)
-            same = same and list(h.attrs.get("requested", [])) == names and h.attrs.get("cleaned") == made
+            requested = list(h["requested"][:].astype(str)) if "requested" in h else None
+            same = same and requested == names and h.attrs.get("cleaned") == made
             return same and h.attrs.get("pairs") == pairs
     except OSError:
         return False
@@ -235,7 +237,7 @@ def _one_day(src):
         h["segments_used"] = used
         h["segments_gapfree"] = gapfree
         h.attrs.update(opt)
-        h.attrs["requested"] = want
+        h["requested"] = np.array(want, "S")  # a dataset: an attribute holds at most 64 KiB (about 4000 names)
         h.attrs["cleaned"] = made
         h.attrs["pairs"] = pairs
     os.replace(path + ".tmp", path)

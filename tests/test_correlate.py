@@ -186,3 +186,19 @@ def test_pairs_within_a_distance_found_without_every_pair():
         got = pairs_of(names, coords, max_dist)
         assert np.array_equal(got[0], iu[keep]) and np.array_equal(got[1], ju[keep])
         assert np.allclose(got[2], d_all[keep], rtol=1e-9, atol=0)  # Vincenty iterates until the batch converges
+
+
+def test_a_day_of_thousands_of_stations_can_be_written(tmp_path):
+    """The requested stations were an HDF5 attribute, limited to 64 KiB: 5000 names could not be written."""
+    import h5py
+
+    from lant import correlate
+
+    names = ["XX.S%05d" % k for k in range(5000)]
+    path = str(tmp_path / "d.h5")
+    opt = dict(fs=1.0, fmin=0.1, fmax=0.4, maxlag=10.0, segment=60.0, overlap=0.5, max_over_std=0.0, substack_hours=24)
+    with h5py.File(path, "w") as h:  # as _one_day writes it
+        h["requested"] = np.array(names, "S")
+        h.attrs.update(opt)
+        h.attrs.update(cleaned="t", pairs="p")
+    assert correlate._reusable(path, opt, names, "t", "p") and not correlate._reusable(path, opt, names[1:], "t", "p")
