@@ -205,7 +205,8 @@ def check_clean(cfg):
 def check_cc(cfg):
     """Consistency of the correlation settings, with the reason of each rule (the sampling rate is that of the
     cleaned days, checked by lant cc)."""
-    require(cfg, "output_dir", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s")
+    require(cfg, "output_dir", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s", "data.velocity_range_kms")
+    check_velocity_range(cfg)  # the correlation figures draw the arrivals of these velocities
     c = cfg["cc"]
     f0, _ = _check_band(cfg)
     lag, seg = float(c["maxlag_s"]), float(c["segment_s"])
@@ -234,11 +235,15 @@ def check_cc(cfg):
             raise ConfigError("cc.notch_hz: frequencies and half-widths must be positive")
 
 
-def check_disp(cfg):
-    require(cfg, "output_dir", "data.velocity_range_kms")
+def check_velocity_range(cfg):
     v = cfg["data"]["velocity_range_kms"]
     if not (isinstance(v, (list, tuple)) and len(v) == 2 and 0 < float(v[0]) < float(v[1])):
         raise ConfigError("data.velocity_range_kms must be [slowest, fastest] in km/s")
+
+
+def check_disp(cfg):
+    require(cfg, "output_dir", "data.velocity_range_kms")
+    check_velocity_range(cfg)
     d = cfg["disp"]
     if d["reference"] not in ("fj", "model", "file"):
         raise ConfigError("disp.reference must be fj, model or file")
