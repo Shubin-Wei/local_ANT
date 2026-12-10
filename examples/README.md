@@ -37,7 +37,7 @@ The settings that differ from the suggestions of `lant init` are in `settings.ya
 | `2_raw_records.png` | part 1: one day of a raw record, 20 s of stations along the array, amplitude spectra |
 | `3_correlations.png` | the correlations against distance in two bands, parts 1 and 2, with the true group arrival |
 | `4_dispersion.png` | measured against true: part 1 every pair's phase and group velocity with the true curves; part 2 every pair and frequency |
-| `5_inversion.png` | part 2: true and recovered Vs perturbation (the areal array at two depths, the line along the line) and the checkerboard recovery against depth |
+| `5_inversion.png` | part 2: true and recovered Vs perturbation and the recovered 1 km checkerboard with its input cells outlined (the areal array at two depths, the line along the line) |
 
 The step folders in the work folder keep lant's own figures and logs (tutorial).
 

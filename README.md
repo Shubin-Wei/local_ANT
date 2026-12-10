@@ -89,8 +89,8 @@ through the model with structures (part 2), with the true group arrival.*
 
 ![True and recovered model](examples/areal/figures/5_inversion.png)
 
-*Areal example, part 2: true and recovered Vs perturbation at two depths, and the recovery of a 1 km checkerboard
-against depth.*
+*Areal example, part 2: true and recovered Vs perturbation at two depths, and the recovered 1 km checkerboard at the
+same depths (input cells outlined; correlation and slope of recovered on input above each panel).*
 
 ## Documentation
 

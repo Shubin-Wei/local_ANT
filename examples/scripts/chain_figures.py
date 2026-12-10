@@ -15,8 +15,8 @@ CONFIG_2: part 2 after `lant checker`: the model with a basin, a fault zone and 
                      arrival of the layered model
 4_dispersion.png     measured against true: part 1, every pair's c and U with the true curves (the same for every
                      pair); part 2, measured against true c and U of every pair and frequency
-5_inversion.png      part 2: the true and the recovered Vs perturbation (map slices; a line array: the section along
-                     the line) and the recovery of the checkerboard (lant checker) against depth
+5_inversion.png      part 2: the true and the recovered Vs perturbation and the recovered 1 km checkerboard (lant
+                     checker) with its input cells outlined (map slices; a line array: sections along the line)
 """
 
 import os
@@ -240,64 +240,104 @@ def truth_3d(cfg_path):
     return curves(t)
 
 
-def fig_inversion(kind, out_2, out):
-    """True against recovered dVs (% of the depth median of the recovered model, of the layered model for the true)
-    at the nodes with data (DWS > 0), and the checkerboard recovery against depth."""
-    a = np.loadtxt(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), delimiter=",", skiprows=1)
+def model_grid(path, cols, masked=True):
+    """A model table of lant (lon, lat, depth, ..., DWS in column 5) -> x, y (km from the array centre), depths and
+    one [x, y, depth] array per column of cols, NaN where DWS = 0 (masked)."""
+    a = np.loadtxt(path, delimiter=",", skiprows=1)
     lon, lat, dep = (np.unique(np.round(a[:, k], 6)) for k in range(3))
-    V = np.full((len(lon), len(lat), len(dep)), np.nan)
     i, j, k = (np.searchsorted(u, np.round(a[:, c], 6)) for c, u in enumerate((lon, lat, dep)))
-    V[i, j, k] = np.where(a[:, 5] > 0, a[:, 3], np.nan)
+    out = []
+    for c in cols:
+        V = np.full((len(lon), len(lat), len(dep)), np.nan)
+        V[i, j, k] = np.where(a[:, 5] > 0, a[:, c], np.nan) if masked else a[:, c]
+        out.append(V)
     x = arrays.to_xy(lon, np.full_like(lon, arrays.LAT0))[:, 0]
     y = arrays.to_xy(np.full_like(lat, arrays.LON0), lat)[:, 1]
+    return x, y, dep, out
+
+
+def fig_inversion(kind, out_2, out):
+    """Part 2: true and recovered dVs (% of the depth median of the recovered model, of the layered model for the true)
+    and the recovered 1 km checkerboard (lant checker; its input outlined), at the nodes with data (DWS > 0)."""
+    x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
     V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
-    rec = np.loadtxt(os.path.join(out_2, "5_checker_1km", "data", "recovery.csv"), delimiter=",", skiprows=1)
-    fig = plt.figure(figsize=(8.0, 5.6))
-    gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 0.05, 0.3, 0.7], wspace=0.3, hspace=0.42)
+    ck = os.path.join(out_2, "5_checker_1km", "data")
+    _, _, _, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])
+    _, _, _, (Ct,) = model_grid(os.path.join(ck, "model.csv"), [3], masked=False)  # input, outlined everywhere
+    rec = np.loadtxt(os.path.join(ck, "recovery.csv"), delimiter=",", skiprows=1)
+    clim = 5 * np.ceil(np.nanmax(np.abs(Ct)) / 5)
+
+    def scores(k):  # one depth, or the range over the depths
+        r, s = np.atleast_1d(rec[k, 2]), np.atleast_1d(rec[k, 3])
+        if r.size == 1:
+            return "r %.2f, slope %.2f" % (r[0], s[0])
+        return "r %.2f–%.2f, slope %.2f–%.2f" % (np.nanmin(r), np.nanmax(r), np.nanmin(s), np.nanmax(s))
+
     if kind == "areal":
-        rows = [float(dep[np.argmin(np.abs(dep - z))]) for z in (0.06, 0.35)]
+        fig = plt.figure(figsize=(9.6, 5.4))
+        gs = fig.add_gridspec(2, 6, width_ratios=[1, 1, 0.05, 0.22, 1, 0.05], wspace=0.3, hspace=0.42)
         xf = np.linspace(x[0], x[-1], 200)
         Xf, Yf = np.meshgrid(xf, np.linspace(y[0], y[-1], 200))
-        for r, z in enumerate(rows):
+        pts = np.c_[Xf.ravel(), Yf.ravel()]
+        for r, z in enumerate((0.06, 0.35)):
             kz = int(np.argmin(np.abs(dep - z)))
-            t = 100 * D.anomaly(Xf, Yf, z)
-            lim = 5 * np.ceil(np.abs(t).max() / 5)
-            pts = np.c_[Xf.ravel(), Yf.ravel()]
+            z = float(dep[kz])
             inside = np.isfinite(RegularGridInterpolator((x, y), V[:, :, kz], method="nearest")(pts))
-            rv = RegularGridInterpolator((x, y), np.nan_to_num(V[:, :, kz]))(pts)
-            t, rv = (np.where(inside, v, np.nan).reshape(Xf.shape) for v in (t.ravel(), rv))
-            for c, (v, what) in enumerate(((t, "true"), (rv, "lant"))):
+
+            def fine(A):
+                v = RegularGridInterpolator((x, y), np.nan_to_num(A[:, :, kz]))(pts)
+                return np.where(inside, v, np.nan).reshape(Xf.shape)
+
+            t = np.where(inside.reshape(Xf.shape), 100 * D.anomaly(Xf, Yf, z), np.nan)
+            lim = 5 * np.ceil(np.nanmax(np.abs(t)) / 5)
+            panels = ((t, "true, %g km" % z, lim), (fine(V), "lant, %g km" % z, lim), (fine(Cr), None, clim))
+            for c, (v, what, vl) in zip((0, 1, 4), panels):
                 ax = fig.add_subplot(gs[r, c])
-                im = ax.pcolormesh(xf, Yf[:, 0], v, cmap=PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud",
+                im = ax.pcolormesh(xf, Yf[:, 0], v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud",
                                    rasterized=True)  # fmt: skip
                 ax.plot(*arrays.stations(kind)[0].T, "^", ms=2, mfc="none", mec="k", mew=0.4)
                 ax.set(aspect="equal", xlabel="East (km)")
                 if c == 0:
                     ax.set_ylabel("North (km)")
-                title(ax, "abcd"[2 * r + c], "%s, %g km" % (what, z))
-            fig.colorbar(im, cax=fig.add_subplot(gs[r, 2])).set_label("dVs (%)")
+                if what is None:  # the checkerboard: input cells outlined
+                    ct = RegularGridInterpolator((x, y), Ct[:, :, kz])(pts).reshape(Xf.shape)
+                    ax.contour(xf, Yf[:, 0], np.where(inside.reshape(Xf.shape), ct, np.nan), levels=[0],
+                               colors="0.35", linewidths=0.5)  # fmt: skip
+                    title(ax, "abcdef"[3 * r + 2], "checkerboard")
+                    ax.set_title(scores(kz), loc="right", fontsize=7.5)
+                else:
+                    title(ax, "abcdef"[3 * r + c], what)
+                if c != 0:
+                    fig.colorbar(im, cax=fig.add_subplot(gs[r, c + 1])).set_label("dVs (%)")
     else:
+        fig = plt.figure(figsize=(8.0, 7.2))
+        gs = fig.add_gridspec(3, 2, width_ratios=[1, 0.018], wspace=0.06, hspace=0.45)
         ky = int(np.argmin(np.abs(y - arrays.LINE_Y)))
         xf, zf = np.linspace(x[0], x[-1], 300), np.linspace(0, dep[-1], 150)
         Xf, Zf = np.meshgrid(xf, zf)
-        t = 100 * D.anomaly(Xf, np.full_like(Xf, arrays.LINE_Y), Zf)
-        sec = RegularGridInterpolator((x, dep), V[:, ky, :], bounds_error=False)(np.c_[Xf.ravel(), Zf.ravel()])
-        sec = sec.reshape(Xf.shape)
+        pts = np.c_[Xf.ravel(), Zf.ravel()]
+
+        def sec(A):
+            return RegularGridInterpolator((x, dep), A[:, ky, :], bounds_error=False)(pts).reshape(Xf.shape)
+
+        lant = sec(V)
+        t = np.where(np.isfinite(lant), 100 * D.anomaly(Xf, np.full_like(Xf, arrays.LINE_Y), Zf), np.nan)
         lim = 5 * np.ceil(np.nanpercentile(np.abs(t), 99) / 5)
-        for r, (v, what) in enumerate(((np.where(np.isfinite(sec), t, np.nan), "true"), (sec, "lant"))):
-            ax = fig.add_subplot(gs[r, :2])
-            im = ax.pcolormesh(xf, zf, v, cmap=PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud", rasterized=True)
-            ax.set(ylim=(dep[-1], 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r else "")
-            title(ax, "ab"[r], "%s, along the line" % what)
-            fig.colorbar(im, cax=fig.add_subplot(gs[r, 2])).set_label("dVs (%)")
-    ax = fig.add_subplot(gs[:, 4])
-    ax.plot(rec[:, 2], rec[:, 0], "o-", ms=3, color="k", label="correlation")
-    ax.plot(rec[:, 3], rec[:, 0], "s--", ms=3, color="C3", label="slope")
-    ax.set(xlim=(0, 1.05), ylim=(rec[-1, 0] * 1.22, 0), xlabel="Recovered on input", ylabel="Depth (km)")
-    ax.legend(fontsize=7, frameon=False, loc="lower left")  # below the deepest node: ylim leaves the room
-    ax.set_yticks([v for v in ax.get_yticks() if v <= rec[-1, 0] + 1e-9])
-    title(ax, "e" if kind == "areal" else "c", "checkerboard 1 km")
-    fig.suptitle("%s array, part 2: true and recovered Vs (DWS > 0)" % kind.capitalize(), fontsize=9, y=0.97)
+        rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr), None, clim))
+        for r, (v, what, vl) in enumerate(rows):
+            ax = fig.add_subplot(gs[r, 0])
+            im = ax.pcolormesh(xf, zf, v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud", rasterized=True)
+            ax.set(ylim=(dep[-1], 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r == 2 else "")
+            if what is None:
+                ax.contour(xf, zf, np.where(np.isfinite(lant), sec(Ct), np.nan), levels=[0], colors="0.35",
+                           linewidths=0.5)  # fmt: skip
+                title(ax, "c", "checkerboard, along the line")
+                ax.set_title(scores(slice(None)), loc="right", fontsize=7.5)
+            else:
+                title(ax, "ab"[r], what)
+            fig.colorbar(im, cax=fig.add_subplot(gs[r, 1])).set_label("dVs (%)")
+    fig.suptitle("%s array, part 2: true and recovered Vs, and a 1 km checkerboard (DWS > 0)" % kind.capitalize(),
+                 fontsize=9, y=0.97)  # fmt: skip
     fig.savefig(os.path.join(out, "5_inversion.png"), bbox_inches="tight")
     plt.close(fig)
 
