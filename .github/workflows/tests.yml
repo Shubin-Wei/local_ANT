@@ -1,5 +1,5 @@
-# Lint, unit tests on the supported Python versions, an installed wheel and the tests of the unpacked sdist, on every
-# push and pull request.
+# Lint, unit tests on the supported Python versions, in the conda environment with GMT (maps), an installed wheel and
+# the tests of the unpacked sdist, on every push and pull request.
 name: tests
 on: [push, pull_request]
 jobs:
@@ -30,9 +30,28 @@ jobs:
       - name: install
         run: |
           pip install -e ".[dev]"
-          lant check || true  # GMT is not installed here; the tests that draw maps skip without it
+          lant check  # GMT is not installed here (job maps has it); the tests that draw maps skip without it
       - name: unit tests
         run: python -m pytest tests -q --cov=lant --cov-report=term-missing --cov-report=xml
+
+  maps:  # the environment of environment.yml, with GMT and PyGMT: the tests draw the maps
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          environment-file: environment.yml
+          activate-environment: lant
+          miniforge-version: latest
+      - name: lant check, PyGMT and GMT present
+        run: |
+          lant check
+          python -c "from lant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
+      - name: unit tests
+        run: python -m pytest tests -q
 
   package:
     runs-on: ubuntu-22.04
