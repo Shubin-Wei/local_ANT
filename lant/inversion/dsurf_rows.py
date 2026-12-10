@@ -16,47 +16,53 @@ FTOL = np.float32(1e-4)
 
 
 @njit(cache=True)
-def _row(F, fdm, sen_vs, ftol, row):
-    """One dense row; sen_vs (ny, nx, nz) double for this period."""
-    nz = sen_vs.shape[2]
-    nvz = fdm.shape[0] - 2
-    nvx = fdm.shape[1] - 2
-    row[:] = 0
-    for jj in range(1, nvz + 1):
-        for kk in range(1, nvx + 1):
-            f = fdm[jj, kk]
-            if abs(f) >= ftol:
-                for k in range(nz - 1):
-                    row[k * nvz * nvx + (jj - 1) * nvx + (kk - 1)] = F(sen_vs[jj, kk, k] * np.float64(f))
+def _vertices(fdm, ftol, vj, vk):
+    """The vertices (jj, kk) of one ray with |fdm| >= ftol, in column order (jj, then kk) -> their number."""
+    n = 0
+    for jj in range(1, fdm.shape[0] - 1):
+        for kk in range(1, fdm.shape[1] - 1):
+            if abs(fdm[jj, kk]) >= ftol:
+                vj[n], vk[n] = jj, kk
+                n += 1
+    return n
 
 
 @njit(cache=True, parallel=True)
 def _count(F, fdm, knum, sen_vs, ftol, nparam):
+    nz = sen_vs.shape[3]
     counts = np.zeros(fdm.shape[0], dtype=np.int64)
     for r in prange(fdm.shape[0]):
-        row = np.empty(nparam, dtype=F)
-        k = knum[r]
-        _row(F, fdm[r], sen_vs[k], ftol, row)
+        vj = np.empty(fdm.shape[1] * fdm.shape[2], np.int64)
+        vk = np.empty_like(vj)
+        nv = _vertices(fdm[r], ftol, vj, vk)
         n = 0
-        for i in range(nparam):
-            if abs(row[i]) > ftol:
-                n += 1
+        for k in range(nz - 1):
+            for v in range(nv):
+                if abs(F(sen_vs[knum[r], vj[v], vk[v], k] * np.float64(fdm[r, vj[v], vk[v]]))) > ftol:
+                    n += 1
         counts[r] = n
     return counts
 
 
 @njit(cache=True, parallel=True)
 def _fill(F, fdm, knum, sen_vs, ftol, nparam, indptr, indices, data):
+    """The entries of each row in increasing column order (depth, then vertex), only over the vertices the ray
+    touches: the work grows with the rows' entries, not with rows x parameters as a dense row per ray."""
+    nz = sen_vs.shape[3]
+    nvz = fdm.shape[1] - 2
+    nvx = fdm.shape[2] - 2
     for r in prange(fdm.shape[0]):
-        row = np.empty(nparam, dtype=F)
-        k = knum[r]
-        _row(F, fdm[r], sen_vs[k], ftol, row)
+        vj = np.empty(fdm.shape[1] * fdm.shape[2], np.int64)
+        vk = np.empty_like(vj)
+        nv = _vertices(fdm[r], ftol, vj, vk)
         at = indptr[r]
-        for i in range(nparam):
-            if abs(row[i]) > ftol:
-                indices[at] = i
-                data[at] = row[i]
-                at += 1
+        for k in range(nz - 1):
+            for v in range(nv):
+                value = F(sen_vs[knum[r], vj[v], vk[v], k] * np.float64(fdm[r, vj[v], vk[v]]))
+                if abs(value) > ftol:
+                    indices[at] = k * nvz * nvx + (vj[v] - 1) * nvx + (vk[v] - 1)
+                    data[at] = value
+                    at += 1
 
 
 def assemble(fdm, knum, sen_vs, real=np.float32):
