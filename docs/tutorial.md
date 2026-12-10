@@ -123,7 +123,7 @@ lant checker -c my.yaml --size 3
 lant checker -c my.yaml --size 3 --flip-depth 0.5
 ```
 
-Check `figures/checker.png` (input and output at each depth) and `data/recovery.csv` (correlation and slope per depth; the slope is the fraction of the anomaly recovered).
+Check `figures/checker.png` (input and output at each depth) and `data/recovery.csv` (correlation and slope per depth; the slope is the fraction of the anomaly recovered). `data/model.csv` holds the true and recovered perturbation of every node, for figures of your own.
 
 ## Odd figures of real data: causes and what to do
 

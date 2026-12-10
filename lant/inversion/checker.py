@@ -10,7 +10,8 @@ same settings as the real data.  Noise: checker.noise auto takes, per period, th
 Rawlinson & Spakman 2016); a number is used as the standard deviation in seconds for every period.
 
 Results in OUTPUT/5_checker_<size>km[_flip<depth>km]/data (the figures in its figures/):
-  dsurftomo/     the project (MOD.true is the true model)
+  model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
+                 of the inversion
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
                  perturbation; the slope is the fraction of the anomaly the inversion recovers at that size
 """
@@ -112,7 +113,16 @@ def run(cfg, size, flip=None):
         dsurf_main.run(
             pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say), write_iterations=False
         )
-        rec = recovery(pdir, z, vs1d)
+        m = model_rows(pdir, z, vs1d)
+        np.savetxt(
+            step.path("model.csv"),
+            m,
+            fmt=("%.6f", "%.6f", "%.4f", "%.3f", "%.3f", "%.6g"),
+            delimiter=",",
+            header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
+            comments="",
+        )
+        rec = recovery(m)
         np.savetxt(
             step.path("recovery.csv"),
             rec,
@@ -130,17 +140,23 @@ def run(cfg, size, flip=None):
         shutil.rmtree(pdir)
 
 
-def recovery(pdir, z, vs1d):
+def model_rows(pdir, z, vs1d):
+    """lon, lat, depth, true and recovered dVs (% of the starting model z, vs1d) and DWS of the inverted nodes."""
     true = np.loadtxt(os.path.join(pdir, "Vs_model.real"), ndmin=2)
     syn = np.loadtxt(os.path.join(pdir, "DSurfTomo.inSyn.dat"), ndmin=2)
     dws = np.loadtxt(os.path.join(pdir, "dws.txt"), ndmin=2)[:, 3]
+    b = np.interp(syn[:, 2], z, vs1d)
+    return np.c_[syn[:, :3], 100 * (true[:, 3] / b - 1), 100 * (syn[:, 3] / b - 1), dws]
+
+
+def recovery(m):
+    """Per depth of the model_rows m: nodes with data, correlation and slope of recovered on true dVs."""
     rows = []
-    for zk in np.unique(np.round(syn[:, 2], 4)):
-        m = (np.abs(syn[:, 2] - zk) < 1e-4) & (dws > 0)
-        b = np.interp(zk, z, vs1d)
-        x, y = true[m, 3] / b - 1, syn[m, 3] / b - 1
-        if m.sum() < 3 or np.std(x) == 0:
-            rows.append((zk, int(m.sum()), np.nan, np.nan))
+    for zk in np.unique(np.round(m[:, 2], 4)):
+        k = (np.abs(m[:, 2] - zk) < 1e-4) & (m[:, 5] > 0)
+        x, y = m[k, 3], m[k, 4]
+        if k.sum() < 3 or np.std(x) == 0:
+            rows.append((zk, int(k.sum()), np.nan, np.nan))
             continue
-        rows.append((zk, int(m.sum()), float(np.corrcoef(x, y)[0, 1]), float(np.dot(x, y) / np.dot(x, x))))
+        rows.append((zk, int(k.sum()), float(np.corrcoef(x, y)[0, 1]), float(np.dot(x, y) / np.dot(x, x))))
     return np.array(rows)

@@ -65,7 +65,7 @@ OUT/<step>/data/      the results:
   2_cc      stack.h5, days/*.h5 (sub-stacks)
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker recovery.csv, dsurftomo/
+  5_checker model.csv, recovery.csv
 ```
 
 Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.

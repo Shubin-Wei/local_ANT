@@ -321,6 +321,25 @@ def test_a_line_array_checkerboard_follows_its_line():
     assert np.allclose(pat[0], pat[-1], atol=0.02)  # nearly the same across the line
 
 
+def test_checker_keeps_the_true_and_recovered_model(tmp_path):
+    """lant checker's model.csv: true and recovered dVs (% of the starting model) and DWS of every inverted node;
+    recovery.csv per depth from the nodes with data: a pattern recovered at half its amplitude has slope 0.5."""
+    from lant.inversion import checker
+
+    lon, lat, dep = (a.ravel() for a in np.meshgrid([100.0, 100.01, 100.02], [30.0, 30.01], [0.0, 0.5]))
+    z, vs1d = np.array([0.0, 0.5]), np.array([1.0, 2.0])
+    pat = np.sin(lon * 300.0) * np.cos(lat * 200.0)
+    b = np.interp(dep, z, vs1d)
+    for name, a in (("Vs_model.real", 0.1), ("DSurfTomo.inSyn.dat", 0.05)):
+        np.savetxt(tmp_path / name, np.c_[lon, lat, dep, b * (1 + a * pat)])
+    np.savetxt(tmp_path / "dws.txt", np.c_[lon, lat, dep, np.where(dep > 0, 1.0, 0.0)])
+    m = checker.model_rows(str(tmp_path), z, vs1d)
+    assert np.allclose(m[:, 3], 10 * pat) and np.allclose(m[:, 4], 5 * pat)
+    rec = checker.recovery(m)
+    assert rec[0, 1] == 0 and np.isnan(rec[0, 2])  # no data at 0 km
+    assert rec[1, 1] == 6 and np.isclose(rec[1, 2], 1.0) and np.isclose(rec[1, 3], 0.5)
+
+
 def test_round_frequencies_and_depths():
     """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
     fifth of them; depth nodes 1-2-5 steps and then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k."""

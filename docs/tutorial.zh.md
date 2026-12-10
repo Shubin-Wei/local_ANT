@@ -123,7 +123,7 @@ lant checker -c my.yaml --size 3
 lant checker -c my.yaml --size 3 --flip-depth 0.5
 ```
 
-看 `figures/checker.png`（各深度的输入与输出）和 `data/recovery.csv`（按深度的相关系数和斜率；斜率即恢复的比例）。
+看 `figures/checker.png`（各深度的输入与输出）和 `data/recovery.csv`（按深度的相关系数和斜率；斜率即恢复的比例）。`data/model.csv` 给出每个节点的真实扰动和恢复扰动，可用来自己出图。
 
 ## 真实数据的图出现异常：原因和处理
 

@@ -65,7 +65,7 @@ OUT/<步骤>/data/        结果数据：
   2_cc      stack.h5, days/*.h5（子叠加）
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker recovery.csv, dsurftomo/
+  5_checker model.csv, recovery.csv
 ```
 
 大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
