@@ -1,7 +1,7 @@
 """Figures of step 4 (4_inv/figures) and of the resolution test (5_checker_*/figures):
 
 start_model.png  the average curve with the fit of the starting model, and the starting model
-residuals.png    travel-time residuals of the starting and the final model (kept travel times)
+residuals.png    travel-time residuals of the starting and the final model (the travel times kept for both)
 paths.png        the paths of the shortest, a middle and the longest period (GMT); a line array, where the paths lie on
                  top of each other on a map, as two sections along the line instead: (a) every path from station to
                  station at its period (spread within the period's row), period growing downwards like the depth it
@@ -188,10 +188,13 @@ def start_model(step, dpi):
 
 
 def residuals(pdir, out, dpi):
+    from ..inversion.run import kept_both
+
     first = np.loadtxt(os.path.join(pdir, "residualFirst.dat"), ndmin=2)
     last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
-    r0 = 1e3 * (first[:, 2] - first[:, 1])[first[:, 5] > 0]
-    r1 = 1e3 * (last[:, 2] - last[:, 1])[last[:, 5] > 0]
+    both = kept_both(first, last)  # the same travel times for both models
+    r0 = 1e3 * (first[:, 2] - first[:, 1])[both]
+    r1 = 1e3 * (last[:, 2] - last[:, 1])[both]
     lim = np.percentile(np.abs(np.r_[r0, r1]), 99.5) if r0.size else 1.0
     bins = np.linspace(-lim, lim, 61)
     fig, ax = plt.subplots(figsize=(6.5, 4.2))

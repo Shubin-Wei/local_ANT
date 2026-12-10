@@ -22,7 +22,8 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
   start_model.csv     depth, Vs of the starting model
   start_fit.csv       period, velocity, pairs, median velocity, and starting-model prediction
   vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data)
-  residuals.csv       per period and velocity: travel times, kept, rms (start/final), variance reduction, relative rms
+  residuals.csv       per period and velocity: travel times, kept, rms (start/final, of the travel times kept for
+                      both), variance reduction, relative rms
 """
 
 import os
@@ -267,6 +268,11 @@ class Progress:
                 self.say("  iteration %d: depth kernels and ray tracing" % self.it)
             elif "solving the linear system" in line:
                 self.say("  iteration %d: solving the linear system (LSMR)" % self.it)
+            elif "forward modelling of the final model" in line:
+                self.say("  final model: depth kernels and ray tracing")
+            elif line.startswith(" final model:"):
+                mean, std = line.split(":")[2].split()[:2]
+                self.say("  final model: residuals after weighting, mean %s, standard deviation %s" % (mean, std))
             elif "th iteration" in line:
                 self.it = int(line.split("th")[0])
             elif "rms of residual" in line:
@@ -291,7 +297,9 @@ def model_table(pdir, name):
 
 
 def residual_table(pdir):
-    """Per period: travel times, kept by the rejection, rms (start/final), variance reduction (%), rel rms (%), MAD."""
+    """Per period: travel times, kept by the rejection for the final model, rms (start/final) and variance reduction
+    (%) of the travel times kept for both models, rel rms (%) and robust standard deviation of those kept for the
+    final model."""
     from . import dsurf_input
 
     pr = dsurf_input.read_project(pdir)
@@ -302,10 +310,9 @@ def residual_table(pdir):
     nrc = len(pr.control.periods_rc)
     for k, t in enumerate(pr.control.periods_all, start=1):
         m = per == k
-        k0, k1 = m & (first[:, 5] > 0), m & (last[:, 5] > 0)
-        r0 = first[k0, 2] - first[k0, 1]
+        k1, both = m & (last[:, 5] > 0), m & kept_both(first, last)
         r1 = last[k1, 2] - last[k1, 1]
-        rms0, rms1 = _rms(r0), _rms(r1)
+        rms0, rms1 = _rms(first[both, 2] - first[both, 1]), _rms(last[both, 2] - last[both, 1])
         vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if np.isfinite(rms0) and rms0 > 0 and np.isfinite(rms1) else np.nan
         rel1 = 100.0 * _rms(r1 / np.maximum(last[k1, 2], 1e-9)) if r1.size else np.nan
         rows.append(
@@ -322,6 +329,12 @@ def residual_table(pdir):
             )
         )
     return np.array(rows), first, last
+
+
+def kept_both(first, last):
+    """The travel times kept by the rejection for the starting and for the final model: the fit of both is compared
+    on the same data."""
+    return (first[:, 5] > 0) & (last[:, 5] > 0)
 
 
 def _rms(r):
@@ -342,7 +355,7 @@ def results(pdir, out, z, vs, step):
     rows, first, last = residual_table(pdir)
     with open(os.path.join(out, "residuals.csv"), "w") as fh:
         fh.write(
-            "period_s,velocity,travel_times,kept_last_iteration,rms_start_s,rms_final_s,"
+            "period_s,velocity,travel_times,kept_final,rms_start_s,rms_final_s,"
             "var_reduction_pct,rms_rel_final_pct,robust_sd_final_s\n"
         )
         for r in rows:
@@ -351,9 +364,9 @@ def results(pdir, out, z, vs, step):
                 step.say(
                     "  note: %.4g s (%d pairs) final rms %.1f ms > start %.1f ms" % (r[0], r[2], 1e3 * r[5], 1e3 * r[4])
                 )
-    k0, k1 = first[:, 5] > 0, last[:, 5] > 0
-    rms0 = _rms(first[k0, 2] - first[k0, 1])
-    rms1 = _rms(last[k1, 2] - last[k1, 1])
+    both, k1 = kept_both(first, last), last[:, 5] > 0
+    rms0 = _rms(first[both, 2] - first[both, 1])
+    rms1 = _rms(last[both, 2] - last[both, 1])
     vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else np.nan
     rel1 = 100.0 * _rms((last[k1, 2] - last[k1, 1]) / np.maximum(last[k1, 2], 1e-9))
     rms0_all = _rms(first[:, 2] - first[:, 1])

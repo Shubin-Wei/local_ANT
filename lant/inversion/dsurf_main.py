@@ -318,24 +318,22 @@ def run(
                 it,
                 workers,
                 kernels,
-                dws_file if it == c.maxiter else None,
                 reg,
                 write_iterations,
             )
             for it in range(1, c.maxiter + 1)
         ]
+        _final_residuals(out, directory, project, obst, maxvp, workers, kernels, dws_file)
         _finish(out, directory, inputfile, project, true_vs)
     finally:
         out.close()
     return timings
 
 
-def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels, dws_file, reg, write_iterations):
+def _predict(project, obst, workers, kernels, seconds):
+    """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
+    (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
     c, m = project.control, project.measurements
-    dall = len(obst)
-    seconds = {}
-    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
-    out.say(" computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind)
     start = time.perf_counter()
     if kernels is None:  # partials only of the columns the rays touch (the same G)
         k = dsurf_kernels.LazyKernels(project.depths, project.vs, c.periods_all, c.minthk, workers, len(c.periods_rc))
@@ -345,23 +343,48 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     result = forward(project, workers=workers, kernels=k)
     seconds["senk"] += getattr(k, "seconds", 0.0)
     seconds["traveltime"] = result.seconds["fields_and_rays"] + result.seconds["rows"]
-    start = time.perf_counter()
-    dsyn = np.zeros(dall, F)  # rows CalSurfG does not visit (a repeated period block) stay 0
+    dsyn = np.zeros(len(obst), F)  # rows CalSurfG does not visit (a repeated period block) stay 0
     dsyn[: len(result.times)] = result.times
-    cbst = obst - dsyn
-    weight, cbst = dsurf_system.reject_mad(cbst, c.threshold, m.row_periods())  # the threshold line holds k
+    weight, cbst = dsurf_system.reject_mad(obst - dsyn, c.threshold, m.row_periods())  # the threshold line holds k
     g = result.jacobian
     rows = np.repeat(np.arange(g.shape[0]), np.diff(g.indptr))
     values = g.data.astype(F) * weight[rows]
-    cols = g.indices.astype(np.int64)
+    return dsyn, weight, cbst, rows, g.indices.astype(np.int64), values
+
+
+def _residual_numbers(cbst, weight):
+    mean, std, rms = dsurf_system.residual_statistics(cbst[weight > 0])  # lant: the kept rows
+    return fmt.fixed(mean * F(1000), 8, 1) + "ms " + fmt.fixed(F(1000) * std, 8, 2) + "ms " + fmt.fixed(rms, 8, 3)
+
+
+def _final_residuals(out, directory, project, obst, maxvp, workers, kernels, dws_file):
+    """residualLast.dat and the DWS of the model the inversion delivers, after its last update.  main.f90 writes them
+    in its last iteration, before that update: of the model one iteration earlier."""
+    c, m = project.control, project.measurements
+    out.say(" forward modelling of the final model...")
+    dsyn, weight, cbst, _, cols, values = _predict(project, obst, workers, kernels, {})
+    _residual_file(directory / "residualLast.dat", m.distance, dsyn, obst, weight)
     largest, average = dsurf_system.dws(cols, values, maxvp)
-    out.write(fmt.list_record("Maximum and Average DWS values:", largest, average))
+    out.write(fmt.list_record("Maximum and Average DWS values of the final model:", largest, average))
     if dws_file:
         _dws_file(directory / dws_file, c, project.depths, dsurf_system.dws_nodes(cols, values, maxvp))
+    numbers = _residual_numbers(cbst, weight)
+    out.say(" final model: mean,std_devs and rms of residual after weighting: " + numbers)
+    out.write("final model: mean,std_devs and rms of residual: " + numbers)
+
+
+def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels, reg, write_iterations):
+    c, m = project.control, project.measurements
+    dall = len(obst)
+    seconds = {}
+    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
+    out.say(" computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind)
+    dsyn, weight, cbst, rows, cols, values = _predict(project, obst, workers, kernels, seconds)
+    start = time.perf_counter()
+    largest, average = dsurf_system.dws(cols, values, maxvp)
+    out.write(fmt.list_record("Maximum and Average DWS values:", largest, average))
     if it == 1:
         _residual_file(directory / "residualFirst.dat", m.distance, dsyn, obst, weight)
-    if it == c.maxiter:
-        _residual_file(directory / "residualLast.dat", m.distance, dsyn, obst, weight)
     # data rows per datum (1/sqrt(N) of the kept rows), smoothing of the model itself (model_regularization)
     scale = F(1.0 / math.sqrt(max(1, int((weight > 0).sum()))))
     r_rows, r_cols, r_values, r_rhs = reg.rows(project.vs[:-1, 1:-1, 1:-1], dall)
@@ -377,8 +400,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     seconds["lsmr_istop"] = int(solution.istop)
     seconds["rejected"] = int((weight == 0).sum())
     start = time.perf_counter()
-    mean, std, rms = dsurf_system.residual_statistics(cbst[weight > 0])  # lant: the kept rows
-    numbers = fmt.fixed(mean * F(1000), 8, 1) + "ms " + fmt.fixed(F(1000) * std, 8, 2) + "ms " + fmt.fixed(rms, 8, 3)
+    numbers = _residual_numbers(cbst, weight)
     dv = solution.x.astype(F)
     variation = fmt.fixed(dv.min(), 7, 4) + fmt.fixed(dv.max(), 7, 4)
     out.say(fmt.integer(it, 2) + "th iteration...", " mean,std_devs and rms of residual after weighting: " + numbers)

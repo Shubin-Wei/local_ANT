@@ -48,10 +48,27 @@ def test_writes_native_files_and_log_lines(tmp_path):
     rows = (folder / "DSurfTomo.inMeasure.dat").read_text().splitlines()
     assert len(rows) == 5 * 6 * 3 and len(rows[0]) == 40
     log = (folder / "DSurfTomo.in.log").read_text()
-    assert log.count("mean,std_devs and rms of residual:") == 2 and "Maximum and Average DWS values:" in log
+    assert log.count("mean,std_devs and rms of residual:") == 3 and "Maximum and Average DWS values:" in log
+    assert log.count("final model: mean,std_devs and rms of residual:") == 1  # and one per iteration
     assert " mean,std_devs and rms of residual after weighting: " in screen.getvalue()
     residual = np.loadtxt(folder / "residualFirst.dat")
     assert residual.shape == (12, 6) and set(residual[:, 5]) <= {0.0, 1.0}
+
+
+def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):
+    """main.f90 writes residualLast.dat in its last iteration, before the update: with one iteration it equals
+    residualFirst.dat.  lant computes it, and the DWS, again for the model it delivers."""
+    folder = project(tmp_path, iterations=1)
+    dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), dws_file="dws.txt")
+    first, last = np.loadtxt(folder / "residualFirst.dat"), np.loadtxt(folder / "residualLast.dat")
+    assert np.array_equal(first[:, 2], last[:, 2]) and not np.allclose(first[:, 1], last[:, 1])
+    p = dsurf_input.read_project(folder)
+    _, vs = dsurf_input.read_model(folder / "MOD", p.control.nx, p.control.ny, p.control.nz)
+    final = np.loadtxt(folder / "DSurfTomo.inMeasure.dat")[:, 3]
+    p.vs[:-1, 1:-1, 1:-1] = final.reshape(p.control.nz - 1, p.control.ny - 2, p.control.nx - 2)
+    times = dsurf_main.forward(p, workers=1, kernels=fake_kernels(folder)(p.depths, p.vs)).times
+    assert np.allclose(last[: len(times), 1], times, rtol=1e-5)
+    assert (folder / "dws.txt").exists()
 
 
 def test_synthetic_branch_writes_true_and_inverted_models(tmp_path):
@@ -104,6 +121,12 @@ def test_progress_shows_the_stages_of_every_iteration():
         "  iteration 1: residuals after weighting, mean -2.4, standard deviation 33.5",
     ]
     assert said[3] == "  iteration 2: depth kernels and ray tracing" and len(said) == 6
+    p.write(" forward modelling of the final model...\n")
+    p.write(" final model: mean,std_devs and rms of residual after weighting:   -1.0 20.5 0.021\n")
+    assert said[6:] == [
+        "  final model: depth kernels and ray tracing",
+        "  final model: residuals after weighting, mean -1.0, standard deviation 20.5",
+    ]
 
 
 def test_skip_iteration_model_files(tmp_path):
