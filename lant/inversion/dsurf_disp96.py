@@ -83,7 +83,15 @@ def brocher(vs):
 
 @njit(cache=True, nogil=True)
 def refine(minthk0, dep, vp, vs, rho):
-    """refineGrid2LayerMdl -> (rmax, rthk, rvp, rvs, rrho), REAL arrays of length NL."""
+    """refineGrid2LayerMdl -> (rmax, rthk, rvp, rvs, rrho), REAL arrays of length NL.  Numba does not check the
+    bounds of the arrays: a model that would need more than NL layers (more than about 50 nodes, or nodes closer
+    than 0.1 m, which get many sublayers) is refused before they are written."""
+    n = 1
+    for i in range(dep.size - 1):
+        thk = dep[i + 1] - dep[i]
+        n += int((thk + F4(1.0e-4)) / (thk / minthk0)) + 1
+    if n > NL:
+        raise ValueError("the depth nodes need more than 200 layers (DSurfTomo's NL): fewer or wider-spaced nodes")
     rthk = np.zeros(NL, F4)
     rvp = np.zeros(NL, F4)
     rvs = np.zeros(NL, F4)

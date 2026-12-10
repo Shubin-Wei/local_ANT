@@ -63,3 +63,17 @@ def test_a_steep_increase_with_depth_gives_the_fundamental_mode():
     sen = np.zeros((t.size, z.size))
     ck = D.column_kernel(z, vs, np.float32(3), t, z.size - 1, sen)
     assert np.allclose(ck, c, rtol=1e-5) and np.all(np.isfinite(sen)) and sen[:, :-1].min() > -0.2 and sen.max() < 1.5
+
+
+def test_a_model_of_more_layers_than_nl_is_refused():
+    """refine wrote past its arrays of NL = 200 layers (Numba has no bounds check) for many or very close nodes."""
+    import pytest
+
+    vs = np.linspace(1.0, 3.0, 60).astype(np.float32)  # 60 nodes x 4 sublayers
+    vp, rho = D.brocher(vs)
+    with pytest.raises(ValueError, match="more than 200 layers"):
+        D.refine(np.float32(3), np.linspace(0, 2, 60).astype(np.float32), vp, vs, rho)
+    z = np.array([0, 0.00001, 0.5, 1.0], np.float32)  # two nodes 1 cm apart: 34 sublayers between them, fine
+    v4 = np.array([1.0, 1.1, 2.0, 3.0], np.float32)
+    p4, r4 = D.brocher(v4)
+    assert D.refine(np.float32(3), z, p4, v4, r4)[0] < 200
