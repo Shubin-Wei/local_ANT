@@ -36,7 +36,8 @@ cc:                           # step 2: cross-correlation (lant cc)
                               #   [[f_Hz, half_width_Hz], ...]; null: none (lant cc warns of the lines it finds)
 
 disp:                         # step 3: phase and group velocities (lant disp)
-  fmin_hz: null               # measurement band (null: the correlation band); measured at 1.0, 1.1, ... 1.9, 2.0,
+  fmin_hz: null               # measurement band (null: the correlation band narrowed so that the filters at its edges keep half
+                              #   gain inside it); measured at 1.0, 1.1, ... 1.9, 2.0,
   fmax_hz: null               #   2.2, ... 4.8, 5.0, 5.5, ... 9.5, 10, 11 ... x 10^k Hz (steps of a tenth of the lower
                               #   end of each 1-2-5 segment: 4-10 % apart, about log-spaced as in AFTAN)
   reference: fj               # reference curve: fj (this array's F-J spectrum) | model (1-D Vs model) | file
@@ -85,7 +86,7 @@ checker:                      # resolution test (lant checker --size KM)
                               #   number (s)
 
 plots:
-  relief: auto                # auto: GMT remote relief (@earth_relief, needs internet; or LANT_RELIEF env var;
+  relief: auto                # auto: GMT remote relief (@earth_relief_03s, needs internet; or LANT_RELIEF env var;
                               #   skipped if unavailable) | a grid file | null: no relief
   sections: true              # areal array: draw automatic principal-axis sections (sections.png) and their
                               #   lines on slices.png (line arrays always draw the section along the line)

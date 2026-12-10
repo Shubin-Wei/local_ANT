@@ -1,5 +1,5 @@
 """DSurfTomo's main program in Python: outputs and the synthetic branch (the identity with the native binary was
-shown with comparison tools kept outside the repository, docs/python_backends.md)."""
+shown with comparison tools kept outside the repository)."""
 
 import io
 

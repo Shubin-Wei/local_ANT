@@ -1,5 +1,5 @@
 """DSurfTomo-compatible forward: end-to-end rows (the identity with native CalSurfG was shown with comparison tools
-kept outside the repository, docs/python_backends.md)."""
+kept outside the repository)."""
 
 import numpy as np
 import pytest
