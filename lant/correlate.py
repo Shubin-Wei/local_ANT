@@ -320,10 +320,22 @@ def apply_notches(ccf, fs, notches):
 
 
 def pairs_of(names, coords, max_dist=None):
-    """Pairs (i < j) of the sorted names with distance (km, WGS84) and azimuth from station 1 to 2."""
-    iu, ju = np.triu_indices(len(names), 1)
+    """Pairs (i < j) of the sorted names with distance (km, WGS84) and azimuth from station 1 to 2.  With max_dist
+    the candidates are first those within it on a sphere, 1 % wider (a k-d tree of the stations: the ellipsoid
+    differs from the sphere by less), not every pair of a large array."""
     lon = np.array([coords[n]["lon"] for n in names])
     lat = np.array([coords[n]["lat"] for n in names])
+    if max_dist:
+        from scipy.spatial import cKDTree
+
+        lo, la = np.radians(lon), np.radians(lat)
+        xyz = np.c_[np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)]
+        chord = 2 * np.sin(min(np.pi, 1.01 * float(max_dist) / geo.EARTH_RADIUS_KM) / 2)
+        cand = cKDTree(xyz).query_pairs(chord, output_type="ndarray").reshape(-1, 2)
+        cand = cand[np.lexsort((cand[:, 1], cand[:, 0]))]  # i < j, in the order of np.triu_indices
+        iu, ju = cand[:, 0].astype(np.int64), cand[:, 1].astype(np.int64)
+    else:
+        iu, ju = np.triu_indices(len(names), 1)
     d, az = geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])
     d, az = np.atleast_1d(d), np.atleast_1d(az)
     keep = np.ones(iu.size, bool) if not max_dist else d <= float(max_dist)

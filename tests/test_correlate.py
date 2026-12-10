@@ -168,3 +168,21 @@ def test_a_colour_table_of_one_value(tmp_path):
         pytest.skip("PyGMT or GMT missing")
     path = gmt.Canvas(str(tmp_path)).cpt("v", "roma", 2.5, 2.5)
     assert os.path.getsize(path) > 0
+
+
+def test_pairs_within_a_distance_found_without_every_pair():
+    """With cc.max_distance_km the pairs come from a k-d tree; the same pairs, in the same order, as filtering all."""
+    from lant import geo
+    from lant.correlate import pairs_of
+
+    rng = np.random.default_rng(8)
+    names = ["S%03d" % k for k in range(300)]
+    coords = {n: dict(lon=100 + 0.3 * rng.random(), lat=30 + 0.3 * rng.random()) for n in names}
+    iu, ju = np.triu_indices(len(names), 1)
+    lon, lat = (np.array([coords[n][k] for n in names]) for k in ("lon", "lat"))
+    d_all = geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0]
+    for max_dist in (2.0, 10.0):
+        keep = d_all <= max_dist
+        got = pairs_of(names, coords, max_dist)
+        assert np.array_equal(got[0], iu[keep]) and np.array_equal(got[1], ju[keep])
+        assert np.allclose(got[2], d_all[keep], rtol=1e-9, atol=0)  # Vincenty iterates until the batch converges
