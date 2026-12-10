@@ -171,6 +171,12 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     data = tmp / "out" / "4_inv" / "data"
     a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
     assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
+    from lant.inversion import lcurve
+
+    lcurve.run(cfg, [0.1, 0.5, 2.0])
+    lc = np.loadtxt(tmp / "out" / "5_lcurve" / "data" / "lcurve.csv", delimiter=",", skiprows=1)
+    assert lc.shape == (3, 4) and lc[0, 2] > lc[-1, 2]  # smoother with a larger weight
+    assert (tmp / "out" / "5_lcurve" / "figures" / "lcurve.png").exists()
     checker.run(cfg, 4.0, flip=0.7)
     rec = np.loadtxt(tmp / "out" / "5_checker_4km_flip0.7km" / "data" / "recovery.csv", delimiter=",", skiprows=1)
     assert rec.shape == (3, 4) and (rec[:, 1] > 0).all()  # the inverted depths, all with data

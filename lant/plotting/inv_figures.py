@@ -189,6 +189,24 @@ def start_model(step, dpi):
     style.save(fig, step.fig("start_model"), dpi)
 
 
+def lcurve(a, k, out, dpi):
+    """The L-curve: rms roughness against rms residual (rows of lcurve.csv: weight, residual, roughness, kept) on
+    logarithmic axes, each point labelled with its weight, the corner k marked."""
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    ax.loglog(1e3 * a[:, 1], a[:, 2], "-o", color="k", ms=5, lw=1.2)
+    for w, x, y in zip(a[:, 0], 1e3 * a[:, 1], a[:, 2]):
+        ax.annotate("%g" % w, (x, y), xytext=(6, 4), textcoords="offset points", fontsize=11)
+    if k is not None:
+        ax.loglog(1e3 * a[k, 1], a[k, 2], "o", ms=11, mfc="none", mec=style.RED, mew=1.8, label="corner")
+        ax.legend(loc="upper right")
+    style.plain_log(ax.xaxis)
+    style.plain_log(ax.yaxis)
+    ax.set_xlabel("rms travel-time residual of the final model (ms)")
+    ax.set_ylabel("rms roughness of the model (km/s)")
+    ax.set_title("L-curve of inv.weight", loc="left", fontsize=13)
+    style.save(fig, out, dpi)
+
+
 def residuals(pdir, out, dpi):
     from ..inversion.run import kept_both
 

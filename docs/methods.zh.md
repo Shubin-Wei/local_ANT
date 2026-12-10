@@ -118,7 +118,7 @@ c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣
 r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为保留的走时条数，n 为参数个数，L 为整个网格的 7 点 Laplacian（每个节点用它实有的邻点），m₀ 为起始模型，w = `inv.weight`，d = `inv.damping`。与 DSurfTomo 的不同：
 
 - 平滑和阻尼作用于模型本身而不是每轮更新量（Occam 的 "jumping" 形式；Constable et al. 1987），约束的是最终模型，不随迭代累加；但结果仍随迭代次数变化，因为每轮都重新追踪射线、重新剔除异常值、更新量限制在 0.5 km/s 以内、Vs 限制在上下限之间；
-- 数据项和模型项取均值，权重不随数据量和节点数变化。但它仍是走时残差（s）与粗糙度（km/s）之比：走时及其误差随台阵尺度增大，适合一个台阵的权重不适合尺度不同的另一个；每套数据按残差与粗糙度的折中另选；
+- 数据项和模型项取均值，权重不随数据量和节点数变化。但它仍是走时残差（s）与粗糙度（km/s）之比：走时及其误差随台阵尺度增大，适合一个台阵的权重不适合尺度不同的另一个；每套数据按残差与粗糙度的折中另选（`lant lcurve`：L 曲线，Hansen 1992；拐角取曲率最大处，Hansen & O'Leary 1993）；
 - 每轮最小二乘问题用双精度 LSMR 解到收敛（Fong & Saunders 2011，列归一化见 Paige & Saunders 1982）；
 - 群速度走时的射线和导数 −ds/U² 与走时本身一样在群速度图里计算，使 G 正是所算走时的导数；DSurfTomo 在相速度图里取射线和导数。
 - 导数沿整条射线积分：DSurfTomo 的射线走到离震源两步（一个粗网格间距）以内就停，最后这一段不计；接收点离震源这么近时整行为零；一步跨过 B 样条单元边界时，把起点在旧单元里算的权重加到新单元的顶点上。台对很短的测线上，缺的这一段占路径的很大一部分。
@@ -177,6 +177,8 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. doi:10.1137/10079687X
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. doi:10.1007/s10518-017-0206-7
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
+- Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. doi:10.1137/1034115
+- Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. doi:10.1137/0914086
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. doi:10.1785/0220110096
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. doi:10.1785/0220190364
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.

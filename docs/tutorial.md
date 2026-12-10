@@ -113,6 +113,8 @@ Check:
 
 Results (in `data/`): `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the starting model, DWS: 0 means no data at that node; the last depth is the fixed half-space below the inverted nodes), `start_model.csv`, `start_fit.csv`, `residuals.csv`, and `dsurftomo/` (the project in DSurfTomo's format, which the original DSurfTomo also runs; its `DSurfTomo.in` holds lant's weight, damping and outlier factor, whose scale differs from the original's: set them again before running the original).
 
+**Smoothing weight: `lant lcurve -c my.yaml`.** `inv.weight` trades the travel-time misfit (s) against the roughness of the model (km/s); the travel times and their errors grow with the size of the array, so the default 0.5 is only a start. `lant lcurve` runs the inversion again with weights from 0.05 to 5 (`--weights` to give others) and draws `5_lcurve/figures/lcurve.png`, the rms roughness against the rms residual of each final model (Hansen 1992). Take the weight near the corner of the L (the log gives the point of largest curvature), set `inv.weight` and run `lant inv` again. Each weight costs one inversion.
+
 ## 5. Resolution test: `lant checker -c my.yaml --size KM`
 
 Checkerboard of cells `--size` km, ±10 % (`checker.amplitude`), with noise as in the data; `--flip-depth KM` reverses the pattern below that depth. Run several sizes, e.g. 2, 3 and 4 times the grid spacing (at least 2 times: at cells of one spacing the pattern is zero at every node):

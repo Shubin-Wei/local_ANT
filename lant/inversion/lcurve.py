@@ -1,0 +1,117 @@
+"""Choice of the smoothing weight (lant lcurve): the L-curve (Hansen 1992, SIAM Review 34, 561-580).
+
+The inversion of lant inv (its starting model, grid, data and every setting but inv.weight) is run again for each
+weight given; for each final model the rms travel-time residual of the kept travel times (s) and the rms roughness
+of its perturbation from the starting model, |L (m - m0)| / sqrt(n) (km/s; L the Laplacian of the regularization,
+model_regularization) are written and drawn on logarithmic axes.  A weight too small fits the noise with a rough
+model, one too large smooths away what the data require; the corner of the curve between the two branches is the
+usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
+the polyline through the weights given).  The weight has to be chosen for each data set: the travel times and their
+errors grow with the size of the array.
+
+Results in OUTPUT/5_lcurve/data (the figure in its figures/):
+  lcurve.csv    weight, rms residual of the final model (s), rms roughness (km/s), travel times kept
+"""
+
+import os
+import shutil
+
+import numpy as np
+
+from .. import resources
+from ..step import Step, data_dir, need
+from . import dsurf_input
+from . import project as P
+from .model_regularization import laplacian
+from .run import DIR as INV_DIR
+from .run import PROJECT
+
+FOLDER = "5_lcurve"
+WEIGHTS = (0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # a factor of 2-2.5 apart over two decades around the default 0.5
+
+
+def roughness(pdir):
+    """rms of L (m - m0) over the inverted nodes: the final model (DSurfTomo.inMeasure.dat) against MOD."""
+    pr = dsurf_input.read_project(pdir)
+    c = pr.control
+    m0 = np.asarray(pr.vs[:-1, 1:-1, 1:-1], np.float64).ravel()
+    m = np.loadtxt(os.path.join(pdir, "DSurfTomo.inMeasure.dat"), ndmin=2)[:, 3]  # the same node order
+    rows, cols, vals = laplacian(c.nx - 2, c.ny - 2, c.nz - 1)
+    lx = np.zeros(m.size)
+    np.add.at(lx, rows, vals.astype(np.float64) * (m - m0)[cols])
+    return float(np.sqrt(np.mean(lx**2)))
+
+
+def misfit(pdir):
+    """rms residual (s) of the travel times kept for the final model, and their number."""
+    last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
+    k = last[:, 5] > 0
+    return float(np.sqrt(np.mean((last[k, 2] - last[k, 1]) ** 2))), int(k.sum())
+
+
+def corner(x, y):
+    """Index of the largest curvature of the polyline (log x, log y): the curvature of the circle through each
+    point and its neighbours, its sign that of an L's corner (Hansen & O'Leary 1993)."""
+    p = np.c_[np.log10(x), np.log10(y)]
+    best, kappa = None, -np.inf
+    for i in range(1, len(p) - 1):
+        a, b, c = p[i - 1], p[i], p[i + 1]
+        cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        k = 2 * cross / (np.linalg.norm(b - a) * np.linalg.norm(c - b) * np.linalg.norm(c - a))
+        if k > kappa:
+            best, kappa = i, k
+    return best
+
+
+def run(cfg, weights=WEIGHTS):
+    from .. import config as C
+
+    C.check_inv(cfg)
+    weights = sorted(float(w) for w in weights)
+    if len(weights) < 3 or weights[0] <= 0:
+        raise C.ConfigError("lant lcurve --weights: at least three positive weights")
+    src = data_dir(cfg, INV_DIR, PROJECT)
+    need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
+    with Step(cfg, FOLDER, ["data", "inv", "cores"]) as step:
+        n_cores, how = resources.cores(cfg["cores"])
+        step.say("cores: %d (%s); weights %s" % (n_cores, how, ", ".join("%g" % w for w in weights)))
+        pr = dsurf_input.read_project(src)
+        c = pr.control
+        g = dict(nx=c.nx, ny=c.ny, goxd=float(c.goxd), gozd=float(c.gozd), dvxd=float(c.dvxd), dvzd=float(c.dvzd))
+        rows = []
+        from . import dsurf_main
+        from .run import Progress
+
+        for w in weights:
+            pdir = step.path("weight_%g" % w)
+            if os.path.isdir(pdir):
+                shutil.rmtree(pdir)
+            os.makedirs(pdir)
+            for f in ("surfdata.dat", "MOD"):
+                shutil.copy(os.path.join(src, f), pdir)
+            inv = dict(cfg["inv"], vs_min=float(c.minvel), vs_max=float(c.maxvel), weight=w, damping=float(c.damp))
+            inv.update(iterations=c.maxiter, outlier_mad=float(c.threshold))
+            periods = dict(phase=list(c.periods_rc), group=list(c.periods_rg))
+            P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods)
+            step.say("weight %g:" % w)
+            dsurf_main.run(pdir, "DSurfTomo.in", n_cores, screen=Progress(step.say), write_iterations=False)
+            rms, kept = misfit(pdir)
+            rows.append((w, rms, roughness(pdir), kept))
+            step.say("  weight %g: rms residual %.4g s, rms roughness %.4g km/s" % rows[-1][:3])
+            shutil.rmtree(pdir)
+        a = np.array(rows)
+        np.savetxt(
+            step.path("lcurve.csv"),
+            a,
+            fmt=("%g", "%.6g", "%.6g", "%d"),
+            delimiter=",",
+            header="weight,rms_residual_s,rms_roughness_kms,kept",
+            comments="",
+        )
+        k = corner(a[:, 1], a[:, 2])  # x the misfit, y the roughness, the weights increasing: an L turning left
+        if k is not None:
+            step.say("corner of the L-curve (largest curvature): weight %g" % a[k, 0])
+            step.number("weight at the corner", float(a[k, 0]))
+        from ..plotting import inv_figures
+
+        inv_figures.lcurve(a, k, step.fig("lcurve"), int(cfg["plots"]["dpi"]))

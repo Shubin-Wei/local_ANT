@@ -159,3 +159,11 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
     screen = io.StringIO()
     timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
+
+
+def test_the_corner_of_an_l_curve():
+    from lant.inversion.lcurve import corner
+
+    misfit = np.array([1.0, 1.02, 1.08, 1.5, 4.0, 10.0])  # the weights increasing: misfit up, roughness down
+    rough = np.array([10.0, 4.0, 1.6, 1.15, 1.04, 1.0])
+    assert corner(misfit, rough) == 2

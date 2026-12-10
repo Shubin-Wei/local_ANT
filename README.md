@@ -49,6 +49,7 @@ lant clean -c my.yaml     # check 1_clean/figures
 lant cc    -c my.yaml     # check 2_cc/figures, noise_direction.png among them
 lant disp  -c my.yaml     # check 3_disp/figures/fj_reference.png above all
 lant inv   -c my.yaml
+lant lcurve -c my.yaml    # choose inv.weight for this array, then lant inv again
 lant checker -c my.yaml --size 2
 ```
 

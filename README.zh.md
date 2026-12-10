@@ -49,6 +49,7 @@ lant clean -c my.yaml     # 检查 1_clean/figures
 lant cc    -c my.yaml     # 检查 2_cc/figures，包括 noise_direction.png
 lant disp  -c my.yaml     # 尤其检查 3_disp/figures/fj_reference.png
 lant inv   -c my.yaml
+lant lcurve -c my.yaml    # 为这个台阵选 inv.weight，再跑一次 lant inv
 lant checker -c my.yaml --size 2
 ```
 

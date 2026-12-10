@@ -1,4 +1,4 @@
-"""Command line: lant init | clean | cc | disp | inv | checker | export-sac | check.
+"""Command line: lant init | clean | cc | disp | inv | lcurve | checker | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -14,6 +14,7 @@ STEPS = """steps (run them in this order, checking each one's figures before the
   lant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
   lant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
   lant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
+  lant lcurve -c CONFIG              L-curve of the smoothing weight       -> OUT/5_lcurve
   lant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
 """
 
@@ -62,6 +63,10 @@ def main(argv=None):
     k.add_argument("--size", type=float, required=True, help="cell size (km)")
     k.add_argument("--flip-depth", type=float, default=None, help="the pattern changes sign below this depth (km)")
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
+    w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
+    w.add_argument("-c", "--config", required=True)
+    w.add_argument("--weights", type=float, nargs="+", default=None, help="weights to try (default 0.05 ... 5)")
+    w.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
     e.add_argument("-c", "--config", required=True)
     e.add_argument("-o", "--out", required=True, help="folder for the SAC files")
@@ -125,6 +130,10 @@ def _run(a):
         from .inversion import checker
 
         checker.run(cfg, a.size, a.flip_depth)
+    elif a.cmd == "lcurve":
+        from .inversion import lcurve
+
+        lcurve.run(cfg, a.weights or lcurve.WEIGHTS)
     elif a.cmd == "export-sac":
         from . import export
 

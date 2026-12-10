@@ -113,6 +113,8 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 结果（在 `data/` 里）：`vs_model.csv`（经度、纬度、深度、Vs、相对起始模型的 dVs（%）、DWS：0 表示该节点没有数据；最后一个深度是反演节点下方固定的半空间）、`start_model.csv`、`start_fit.csv`、`residuals.csv`，以及 `dsurftomo/`（DSurfTomo 格式的工程，原版 DSurfTomo 也能直接运行；其中 `DSurfTomo.in` 写的是 lant 的平滑权重、阻尼和异常值倍数，标度与原版不同，用原版运行前要重新设置这三项）。
 
+**平滑权重：`lant lcurve -c my.yaml`。** `inv.weight` 是走时残差（s）与模型粗糙度（km/s）之间的折中；走时及其误差随台阵尺度增大，默认值 0.5 只是起点。`lant lcurve` 用 0.05 到 5 的权重各反演一次（`--weights` 可另给），画出 `5_lcurve/figures/lcurve.png`：各最终模型的均方根粗糙度对均方根残差（Hansen 1992）。取 L 拐角附近的权重（日志给出曲率最大的点），写进 `inv.weight` 后再跑一次 `lant inv`。每个权重要花一次反演的时间。
+
 ## 5. 分辨率检验：`lant checker -c my.yaml --size 公里数`
 
 格子边长 `--size` 公里、幅度 ±10 %（`checker.amplitude`）的棋盘，噪声与数据相当；`--flip-depth 公里数` 使图样在该深度以下反号。做几个尺寸，例如网格间距的 2、3、4 倍（至少 2 倍：格子等于网格间距时图样在每个节点上都是 0）：
