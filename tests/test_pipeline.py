@@ -96,6 +96,27 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         export.run(cfg, str(tmp_path / "sac3"))
 
 
+def test_sac_files_start_at_the_lag_of_their_first_sample(tmp_path):
+    """b was -maxlag from the settings: with maxlag x fs not whole (2.1 s at 4 Hz: 8 samples, 2.0 s) zero lag fell
+    0.1 s off its sample."""
+    from obspy import read
+
+    cfg = _config(tmp_path, data=dict(velocity_range_kms=[1.5, 3.5]))
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    x = np.zeros((1, 17), np.float32)
+    x[0, 8] = 1.0  # zero lag
+    with h5py.File(str(tmp_path / "out" / "2_cc" / "data" / "stack.h5"), "w") as h:
+        h["ccf"], h["count"], h["sta1"], h["sta2"] = x, np.array([5]), np.array([b"XX.A"]), np.array([b"XX.B"])
+        for k in ("lon1", "lat1", "lon2", "lat2", "dist_km", "az_deg"):
+            h[k] = np.array([1.0])
+        h.attrs.update(fs=4.0, maxlag=2.1)
+    assert export.run(cfg, str(tmp_path / "sac")) == 1
+    tr = read(str(tmp_path / "sac" / "XX.A_XX.B.sac"))[0]
+    assert tr.stats.sac.b == -2.0 and tr.data.argmax() == 8
+
+
 @pytest.fixture(scope="module")
 def correlations(tmp_path_factory):
     """Exact correlations of 9 stations (3 sub-stacks with a little noise) in place of lant cc, the steps before it
