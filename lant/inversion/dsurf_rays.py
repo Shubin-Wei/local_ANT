@@ -26,6 +26,7 @@ from numba import njit
 from .dsurf_bspline import basis
 
 RECEIVER_OUTSIDE = 2
+NOT_REACHED = 3  # lant: the ray did not reach the source within nnx x nnz steps (DSurfTomo returns its partial ray)
 
 
 @njit(cache=True)
@@ -240,7 +241,7 @@ def rpaths(
             vio,
             wio,
         )
-    return 0
+    return 0 if sw == 1 else NOT_REACHED
 
 
 @njit(cache=True)

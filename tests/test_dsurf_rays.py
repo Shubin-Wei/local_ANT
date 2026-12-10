@@ -13,7 +13,7 @@ EARTH = F(6371)
 VELOCITY = 2.0
 
 
-def ray_weights(fx, fz, nvz=8, nvx=7, source=(13.37, 20.81)):
+def ray_weights(fx, fz, nvz=8, nvx=7, source=(13.37, 20.81), field=lambda t: t):
     velv = np.full((nvz + 2, nvx + 2), VELOCITY, F)
     veln = bs.gridder(F, velv, 8, 8)
     gox, goz = F(np.radians(60.0)), F(np.radians(100.0))
@@ -32,7 +32,7 @@ def ray_weights(fx, fz, nvz=8, nvx=7, source=(13.37, 20.81)):
         rx,
         rz,
         fdm,
-        ttn,
+        field(ttn),
         veln,
         gox,
         goz,
@@ -108,3 +108,11 @@ def test_source_next_to_the_last_node_stays_inside_the_weights():
         assert status == 0
         assert np.all(fdm.base[-1, :] == 1) and np.all(fdm.base[:, -1] == 1)
         assert abs(-float(fdm.sum()) * VELOCITY**2 - d) < 0.05 * d
+
+
+def test_a_ray_that_does_not_reach_the_source_is_an_error():
+    """A ray that runs its nnx x nnz steps without reaching the source returned success with a partial path; here a
+    field reversed in sign leads the ray away from the source, to the edge of the grid."""
+    status = ray_weights(30.0, 40.0, field=lambda t: -t)[0]
+    assert status == rays.NOT_REACHED
+    assert ray_weights(30.0, 40.0)[0] == 0

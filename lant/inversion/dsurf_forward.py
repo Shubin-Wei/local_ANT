@@ -248,10 +248,12 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
             bad = np.flatnonzero(status)
             if len(bad):
                 i = bad[0]
-                raise ValueError(
-                    "period block %d source %d: %s lies outside the model (code %d), as DSurfTomo would stop"
-                    % (k[i] + 1, s[i] + 1, "source" if status[i] == 1 else "receiver", status[i])
-                )
+                why = {
+                    1: "the source lies outside the model, as DSurfTomo would stop",
+                    2: "a receiver lies outside the model, as DSurfTomo would stop",
+                    3: "a ray did not reach the source (its row would be a partial path)",
+                }[int(status[i])]
+                raise ValueError("period block %d source %d: %s" % (k[i] + 1, s[i] + 1, why))
             if derivatives:
                 if hasattr(kernels, "ensure"):  # dsurf_kernels.LazyKernels: partials of the columns these rays touch
                     kernels.ensure((np.abs(fdm) >= real(FTOL)).any(axis=0))
