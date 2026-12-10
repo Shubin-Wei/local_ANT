@@ -10,16 +10,14 @@ import os
 import h5py
 import numpy as np
 
-from .step import data_dir
+from .step import need
 
 
 def run(cfg, out_dir, min_count=1):
     import obspy
     from obspy.io.sac import SACTrace
 
-    stack = data_dir(cfg, "2_cc", "stack.h5")
-    if not os.path.exists(stack):
-        raise FileNotFoundError("%s not found: run `lant cc` first" % stack)
+    stack = need(cfg, "2_cc", "stack.h5")
     os.makedirs(out_dir, exist_ok=True)
     n = 0
     with h5py.File(stack, "r") as h:

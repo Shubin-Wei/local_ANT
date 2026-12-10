@@ -99,8 +99,9 @@ def settings(cfg):
 
 def run(cfg):
     C.check_disp(cfg)
-    stack = need(data_dir(cfg, "2_cc", "stack.h5"), "cc")
-    day_files = sorted(glob.glob(data_dir(cfg, "2_cc", "days", "*.h5")))
+    stack = need(cfg, "2_cc", "stack.h5")
+    with h5py.File(stack, "r") as h:  # the days of this stack
+        day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
     with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))

@@ -287,6 +287,41 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     assert "constants:\n  grid margin (cells):\n    value: 3" in (tmp_path / "4_inv" / "params.yaml").read_text()
 
 
+def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_present_settings(tmp_path):
+    from lant.step import Step, StepError, need
+
+    data = dict.fromkeys(["raw_dir", "station_file", "channel", "response", "start_date", "end_date"])
+    cfg = {"output_dir": str(tmp_path), "_file": "c.yaml", "data": dict(data, exclude_stations=[]), "clean": {}}
+    cfg["cc"] = {"fmax_hz": 4.0}
+
+    def run(folder, sec, fail=False):
+        with Step(cfg, folder, ["data", sec]) as s:
+            open(s.path("result"), "w").close()
+            if fail:
+                raise ValueError("stop")
+
+    run("1_clean", "clean")
+    run("2_cc", "cc")
+    assert need(cfg, "2_cc", "result").endswith("result")
+    with pytest.raises(ValueError):
+        run("2_cc", "cc", fail=True)  # stopped: its old results stay, but are not used
+    with pytest.raises(StepError, match="last `lant cc` did not finish"):
+        need(cfg, "2_cc", "result")
+    run("2_cc", "cc")
+    cfg["cc"]["fmax_hz"] = 5.0
+    with pytest.raises(StepError, match="cc.fmax_hz changed since `lant cc` ran"):
+        need(cfg, "2_cc", "result")
+    cfg["cc"]["fmax_hz"] = 4.0
+    cfg["data"]["channel"] = "*N"  # an input of lant clean: checked when the result of cc is used
+    with pytest.raises(StepError, match="data.channel changed since `lant clean` ran"):
+        need(cfg, "2_cc", "result")
+    run("1_clean", "clean")
+    with pytest.raises(StepError, match="`lant clean` ran after the steps that use its results"):
+        need(cfg, "2_cc", "result")
+    run("2_cc", "cc")
+    assert need(cfg, "2_cc", "result")
+
+
 def test_summary_lines_align_their_values():
     from lant.step import summary_text
 

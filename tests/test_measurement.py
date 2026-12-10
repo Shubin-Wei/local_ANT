@@ -553,6 +553,7 @@ def test_lant_disp_with_the_stronger_branch(tmp_path):
 
     from lant import config, disp_run
     from lant.correlate import pairs_of
+    from lant.step import Step
 
     km = np.array([[0, 0], [6, 1], [2, 7], [9, 8], [4, 3.5], [11, 2]], float)
     names = ["N%d" % k for k in (4, 1, 5, 0, 3, 2)]  # names unrelated to the positions
@@ -576,6 +577,7 @@ def test_lant_disp_with_the_stronger_branch(tmp_path):
             h["lon" + k] = np.array([coords[srt[i]]["lon"] for i in idx])
             h["lat" + k] = np.array([coords[srt[i]]["lat"] for i in idx])
         h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=0.4, fmax=16.0)
+        h["days"] = np.array(["2026-01-0%d.h5" % (d + 1) for d in range(3)], "S")
     for d in range(3):
         with h5py.File(str(cc / "days" / ("2026-01-0%d.h5" % (d + 1))), "w") as h:
             h["pair"], h["ccf"], h["count"] = np.arange(len(dist)), subs[d][None], np.full((1, len(dist)), 10)
@@ -585,7 +587,11 @@ def test_lant_disp_with_the_stronger_branch(tmp_path):
         "output_dir: out\ndata:\n  velocity_range_kms: [1.5, 3.5]\ndisp:\n  fmin_hz: 1.0\n  fmax_hz: 4.0\n"
         "  reference: file\n  reference_file: curve.txt\n  branch: stronger\ncores: 2\nplots:\n  dpi: 50\n"
     )
-    disp_run.run(config.load(str(tmp_path / "config.yaml")))
+    cfg = config.load(str(tmp_path / "config.yaml"))
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):  # the steps before lant disp finished
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    disp_run.run(cfg)
     out = tmp_path / "out" / "3_disp"
     with h5py.File(str(out / "data" / "measurements.h5"), "r") as h:
         assert np.array_equal(h["side"][:], side) and h.attrs["branch"] == "stronger"

@@ -333,7 +333,7 @@ def pairs_of(names, coords, max_dist=None):
 def _cleaned(cfg):
     """The cleaned days and stations of lant clean within the selection of data.* -> (files, names, coords, fs)."""
     folder = data_dir(cfg, "1_clean")
-    table = need(os.path.join(folder, "stations_used.csv"), "clean")
+    table = need(cfg, "1_clean", "stations_used.csv")
     coords = stations.read_csv(table)
     names = sorted(set(coords) - set(cfg["data"]["exclude_stations"]))
     lo, hi = cfg["data"]["start_date"], cfg["data"]["end_date"]

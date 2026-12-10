@@ -32,7 +32,7 @@ import numpy as np
 
 from .. import resources
 from ..geo import ROUND, nice_number, round_step
-from ..step import Step, data_dir, need
+from ..step import Step, need
 from . import project as P
 from . import start_model as S
 
@@ -52,7 +52,7 @@ def run(cfg):
     from .. import config as C
 
     C.check_inv(cfg)
-    disp = need(data_dir(cfg, "3_disp", "dispersion.csv"), "disp")
+    disp = need(cfg, "3_disp", "dispersion.csv")
     if cfg["data"]["array"] == "areal":  # stations on a line have no hull for the maps: say so before the inversion
         from .. import stations
         from ..plotting import maps

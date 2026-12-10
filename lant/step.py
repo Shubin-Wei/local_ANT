@@ -2,7 +2,9 @@
 
 figures/      its figures
 params.yaml   the settings it used (the sections of the configuration), the values it derived, each with the
-              rule that gave it, and the fixed constants of its methods with their basis
+              rule that gave it, the fixed constants of its methods with their basis, and its status (running,
+              finished or stopped) with the times it started and finished; a later step uses its results only when
+              it finished, after the steps before it, with the settings of the present configuration
 log.txt       everything it printed (standard output and errors), with the time, and its key numbers at the end;
               when it stops on an error, the full traceback
 data/         its results, the input of the next steps (listed in each step's module)
@@ -45,6 +47,26 @@ def data_dir(cfg, folder, *parts):
     return os.path.join(cfg["output_dir"], folder, "data", *parts)
 
 
+STEPS = {"1_clean": "clean", "2_cc": "cc", "3_disp": "disp", "4_inv": "inv"}  # folder: command, in order
+INPUTS = {  # the settings each step's results depend on: a change makes them out of date
+    "1_clean": {
+        "data": ["raw_dir", "station_file", "channel", "response", "start_date", "end_date", "exclude_stations"],
+        "clean": None,  # None: the whole section
+    },
+    "2_cc": {"data": ["response", "start_date", "end_date", "exclude_stations"], "cc": None},
+    "3_disp": {"data": ["velocity_range_kms"], "disp": None},
+    "4_inv": {"data": ["array"], "inv": None},
+}
+
+
+class StepError(RuntimeError):
+    pass
+
+
+def _now():
+    return datetime.datetime.now().isoformat(timespec="milliseconds")
+
+
 class Step:
     """One step's folder, log, parameters and summary:
 
@@ -61,6 +83,7 @@ class Step:
         self.derived = {}
         self.constants = {}
         self.numbers = {}
+        self.status, self.started, self.finished = "running", _now(), None
 
     def __enter__(self):
         os.makedirs(self.figures, exist_ok=True)
@@ -83,6 +106,8 @@ class Step:
 
     def __exit__(self, kind, value, tb):
         dt = time.time() - self.t0
+        self.status, self.finished = ("finished" if kind is None else "stopped"), _now()
+        self._write_params()
         if kind is None:
             self.numbers["run time (s)"] = round(dt, 1)
             print("summary\n" + summary_text(self.numbers), end="", flush=True)
@@ -127,6 +152,7 @@ class Step:
         if self.constants:
             out["constants"] = self.constants
         out["lant_version"] = __version__
+        out["status"], out["started"], out["finished"] = self.status, self.started, self.finished
         with open(os.path.join(self.dir, "params.yaml"), "w") as fh:
             yaml.safe_dump(_plain(out), fh, sort_keys=False, allow_unicode=True)
 
@@ -165,8 +191,33 @@ def _plain(x):
     return x
 
 
-def need(path, step):
-    """A result of an earlier step, or a clear message which step to run first."""
+def need(cfg, folder, *parts):
+    """A result of an earlier step (OUTPUT/folder/data/parts), when that step and every step before it finished,
+    each after the one before it, with the settings of the present configuration; otherwise a message which step to
+    run (again)."""
+    path = data_dir(cfg, folder, *parts)
+    chain = list(STEPS)[: list(STEPS).index(folder) + 1]
+    started = None  # of the later step of the chain
+    for f in reversed(chain):
+        run = "run `lant %s`" % STEPS[f]
+        params = os.path.join(cfg["output_dir"], f, "params.yaml")
+        if not os.path.exists(params):
+            raise StepError("%s not found: %s first" % (params, run))
+        with open(params) as fh:
+            rec = yaml.safe_load(fh)
+        if rec.get("status") != "finished":
+            raise StepError("the last `lant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
+        changed = [
+            "%s.%s" % (sec, k)
+            for sec, keys in INPUTS[f].items()
+            for k in (keys or cfg[sec])
+            if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
+        ]
+        if changed:
+            raise StepError("%s changed since `lant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
+        if started is not None and rec["finished"] > started:
+            raise StepError("`lant %s` ran after the steps that use its results: run them again" % STEPS[f])
+        started = rec["started"]
     if not os.path.exists(path):
-        raise FileNotFoundError("%s not found: run `lant %s` first" % (path, step))
+        raise StepError("%s not found: run `lant %s`" % (path, STEPS[folder]))
     return path

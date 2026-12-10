@@ -53,7 +53,7 @@ def run(cfg, size, flip=None):
 
     C.check_checker(cfg, size, flip)
     src = data_dir(cfg, INV_DIR, PROJECT)
-    need(os.path.join(src, "DSurfTomo.inMeasure.dat"), "inv")
+    need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
     with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))

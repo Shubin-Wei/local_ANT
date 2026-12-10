@@ -2,14 +2,14 @@
 
 [中文](tutorial.zh.md) | English
 
-Run the steps one after the other and look at each step's figures and log before the next one. A step that is run again overwrites its own folder only; the steps after it then have to be run again as well.
+Run the steps one after the other and look at each step's figures and log before the next one. A step that is run again overwrites its own folder only; the steps after it then have to be run again as well. A step does not start on the results of an earlier one that stopped, ran after the steps that use it, or whose settings have changed since; it says which step to run again.
 
 Every step writes into its own folder of the output directory:
 
 | File | Content |
 |---|---|
 | `figures/` | the figures to check |
-| `params.yaml` | the settings the step used, and every value it derived with the rule that gave it |
+| `params.yaml` | the settings the step used, every value it derived with the rule that gave it, and its status (running, finished, stopped) with the times it started and finished |
 | `log.txt` | everything the step printed (with times), ending with the key numbers |
 | `data/` | the results, the input of the next steps (not usually opened) |
 
