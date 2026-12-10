@@ -3,7 +3,7 @@ inversion.
 
 The true model is the starting model of lant inv times 1 + a sin(pi x / s) sin(pi y / s) (a = checker.amplitude,
 s = the cell size given with --size, at least twice the grid spacing; a line array: 1 + a sin(pi u / s), u along
-the line); with --flip-depth the
+the line) at the nodes the inversion updates (the outer boundary and the half-space stay); with --flip-depth the
 sign of the pattern changes below that depth, to see how anomalies of different depths are separated.  Travel times of the true model are computed for every pair and
 period of the inversion (DSurfTomo's synthetic mode), Gaussian noise is added, and the data are inverted with the
 same settings as the real data.  Noise: checker.noise auto takes, per period, the robust standard deviation
@@ -141,7 +141,8 @@ def run(cfg, size, flip=None):
 
 
 def true_pattern(g, z, size, amp, line=None, flip=None):
-    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z."""
+    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z: zero at the nodes the
+    inversion keeps fixed, the outer boundary and the half-space (their perturbation cannot be recovered)."""
     from ..config import ConfigError
 
     spacing = g["dvxd"] * P.KM_PER_DEG  # dvxd: the spacing in degrees to 3 digits (project.grid)
@@ -150,7 +151,9 @@ def true_pattern(g, z, size, amp, line=None, flip=None):
             "lant checker --size %g km: at least twice the grid spacing of lant inv (%.3g km)" % (size, spacing)
         )
     pattern = P.checker_pattern(g, size, amp, line)
+    pattern[[0, -1], :] = pattern[:, [0, -1]] = 0.0
     sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
+    sign[-1] = 0.0
     return pattern, sign
 
 
