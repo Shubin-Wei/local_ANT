@@ -578,6 +578,19 @@ def test_round_frequencies_and_depths():
     assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75]
 
 
+def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
+    """Average group velocities of the areal example with structures (part 2): from a uniform start the 1-D inversion
+    ended in a fast lid (2.9 km/s) over a slow half-space (0.65 km/s), whose slowest root fitted the 0.70 km/s at
+    10-14 Hz only to +11 %; from the wavelength-depth start the model increases with depth and fits within 5 %."""
+    from lant.inversion.start_model import invert1d
+
+    T = np.array([0.071429, 0.1, 0.133333, 0.2, 0.25, 0.333333, 0.5, 0.666667, 0.769231])
+    u = np.array([0.70508, 0.69251, 0.69619, 0.86924, 0.93919, 1.13071, 1.44985, 1.65101, 1.71816])
+    z = np.array([0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75])
+    vs, pred, _ = invert1d(T, u, z, log=lambda s: None, group=True)
+    assert np.all(np.diff(vs[:-1]) > 0) and vs[-1] > vs[0] and np.max(np.abs(pred / u - 1)) < 0.05
+
+
 def test_correlation_figure_bands_and_bins():
     """Sub-bands cut at the periods on 1-2-5 inside the correlation band, periods below 0.5 s in one band (a piece
     narrower than 1.5 left out); distance bins of the station spacing rounded to 1-2-5, doubled until at most 250;

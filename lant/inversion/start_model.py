@@ -126,12 +126,16 @@ def invert1d(T, d, z, log=print, group=False):
 
     Each step minimises |G dm - r|^2 + SMOOTH^2 |R (m + dm)|^2 + DAMP^2 |dm|^2: the curvature of the model itself is
     smoothed ("jumping", Shaw & Orcutt 1985; Constable et al. 1987), so the result does not drift with the number of
-    iterations.  Start: Vs = 1.087 x the velocity of the shortest period (a Poisson half-space has c = U = 0.92 Vs).
+    iterations.  Start: Vs = 1.1 v at the depth v T / 3 of each average velocity v (the wavelength-depth
+    approximation used for initial models, Foti et al. 2018), constant above the shallowest and below the deepest of
+    these depths; a uniform start went astray on group velocities, whose kernels change sign with depth.
     The Jacobian is a forward difference of 1 % in Vs.  -> (vs, predicted velocities, rms per iteration)."""
     z = np.asarray(z, float)
     group = np.broadcast_to(np.asarray(group, bool), np.shape(T))
     nz = len(z)
-    vs = np.full(nz, 1.087 * d[np.argmin(T)])
+    lam = d * T
+    o = np.argsort(lam)
+    vs = np.interp(z, lam[o] / 3, 1.1 * d[o])
     R = curvature_operator(z)
     hist = []
     for it in range(ITERATIONS):

@@ -233,8 +233,8 @@ def constants(step):
         ("1-D starting model: largest step", S.MAX_STEP, "of ln Vs per iteration (start_model.MAX_STEP)"),
         (
             "1-D starting model: initial Vs",
-            "1.087 x the velocity of the shortest period",
-            "a Poisson half-space has c = U = 0.92 Vs",
+            "1.1 x the average velocity v at the depth v T / 3",
+            "wavelength-depth approximation for initial models (Foti et al. 2018)",
         ),
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
         ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
