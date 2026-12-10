@@ -12,7 +12,7 @@
 - 一个模块一个职责；约 500 行时检查是否混了几个职责。
 - 每个方法或默认值都要有出处（文献或理论），否则在 docs/parameters 里标为"约定"。不为某一批数据加功能。
 - 不静默失败：报错说明哪里不对、该改什么。
-- 改了设置或方法：同步更新 `lant/config_template.yaml` 和文档（中英两版）以及 `docs/history`。
+- 改了设置或方法：同步更新 `lant/config_template.yaml` 和文档（中英两版）。
 
 提交 pull request 之前：
 

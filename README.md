@@ -98,7 +98,7 @@ same depths (input cells outlined; correlation and slope of recovered on input a
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
 - [Examples](examples/README.md): the two synthetic examples and their five figures
-- [History](docs/history.md)
+- [Releases](https://github.com/Shubin-Wei/local_ANT/releases): what changed in each version
 
 ## Citation
 

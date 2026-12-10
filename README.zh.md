@@ -92,7 +92,7 @@ OUT/<步骤>/data/        结果数据：
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
 - [参数](docs/parameters.zh.md)：每个设置、默认值及依据
 - [示例](examples/README.zh.md)：两个合成数据示例及其五张图
-- [版本记录](docs/history.zh.md)
+- [Releases](https://github.com/Shubin-Wei/local_ANT/releases)：各版本的改动
 
 ## 引用
 

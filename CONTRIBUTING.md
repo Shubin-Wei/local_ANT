@@ -12,7 +12,7 @@ Open an issue with the bug template: `lant --version`, `lant check`, the command
 - One responsibility per module; about 500 lines is the point to check whether a module holds several.
 - Every method or default needs a source (literature or theory), or is labelled "convention" in docs/parameters.md. Nothing for one particular data set.
 - No silent failures: errors say what is wrong and what to change.
-- A changed setting or method: update `lant/config_template.yaml` and the documents (English and Chinese), and `docs/history.md`.
+- A changed setting or method: update `lant/config_template.yaml` and the documents (English and Chinese).
 
 Before a pull request:
 
