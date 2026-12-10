@@ -9,6 +9,8 @@ bash areal/run.sh /path/to/work_areal 8     # 一个新文件夹（约 2 GB）�
 bash line/run.sh  /path/to/work_line  8
 ```
 
+每次运行还在工作文件夹里写 `score.txt`：测量（第二部分还有反演和棋盘）相对已知答案的精度，由 `scripts/score.py` 计算；[方法第 9 节](../docs/methods.zh.md)的表就是这些数字。
+
 `example.yaml` 是带注释的配置范例，README 和教程引用的就是它。
 
 ## 两部分

@@ -147,7 +147,8 @@ Checkerboard test (Lévêque et al. 1993): the starting model times 1 + a sin(π
 
 ## 9. Accuracy on synthetic data
 
-Five synthetic sets with known answers, run with the default settings (and the F-J guide points of the examples):
+Five synthetic sets with known answers, run with the default settings (and the F-J guide points of the examples);
+`examples/scripts/score.py` computes these numbers from a run of an example:
 the two parts of each example ([examples](../examples/README.md)), and the records of the areal array over a layered
 model with a low-velocity layer, made in the same way as part 1. Only accepted values count. Error: |measured / true
 − 1|; off by half a cycle: |r / c − r / c_true| f ≥ 1/2. The values are split by where the method holds:

@@ -11,6 +11,10 @@ bash areal/run.sh /path/to/work_areal 8     # a new folder (about 2 GB) and the 
 bash line/run.sh  /path/to/work_line  8
 ```
 
+Each run also writes `score.txt` in the work folder: the accuracy of the measurements (and, for part 2, of the
+inversion and the checkerboard) against the known answer, computed by `scripts/score.py`; the table of
+[methods, section 9](../docs/methods.md) is made of these numbers.
+
 `example.yaml` is an annotated configuration, the one the README and the tutorial refer to.
 
 ## Two parts

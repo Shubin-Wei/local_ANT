@@ -9,7 +9,8 @@
 # Part 2, the model with a basin, a fault zone and a buried body: the correlations of the same pairs computed from
 #         theory (scripts/make_ccfs.py; raw records through this model would need a 3-D wavefield simulation)
 #         -> lant disp, inv, checker
-# Figures: WORK/figures (scripts/chain_figures.py); the step folders keep lant's own figures.
+# Figures: WORK/figures (scripts/chain_figures.py); the step folders keep lant's own figures.  Accuracy against the
+# known answer: WORK/score.txt (scripts/score.py; the numbers of docs/methods.md, section 9).
 set -e
 [ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,4 +35,6 @@ lant inv -c config.yaml
 lant checker -c config.yaml --size 1
 
 python "$S/chain_figures.py" areal "$W/part1/config.yaml" "$W/part2/config.yaml" "$W/figures"
+python "$S/score.py" "$W/part1/config.yaml" > "$W/score.txt"  # the accuracy against the known answer
+python "$S/score.py" "$W/part2/config.yaml" >> "$W/score.txt"
 echo "figures: $W/figures"
