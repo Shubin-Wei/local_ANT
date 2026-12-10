@@ -1,4 +1,5 @@
 # The environment of lant (Linux): conda env create -f environment.yml && conda activate lant
+# The lower bounds are those of pyproject.toml (dependencies and the extra "maps").
 # It installs lant itself from this checkout (pip -e .); then check the installation with: lant check
 name: lant
 channels:
@@ -6,15 +7,16 @@ channels:
 dependencies:
   - python>=3.11,<3.14  # the versions the tests run on (3.14 starts process pools by forkserver)
   - numpy>=1.26
-  - scipy
-  - numba
-  - h5py
-  - obspy
-  - matplotlib-base     # without the Qt GUI (figures are written to files)
-  - pyyaml
-  - threadpoolctl
+  - scipy>=1.12
+  - numba>=0.61
+  - h5py>=2.10
+  - obspy>=1.2
+  - matplotlib-base>=3.5  # without the Qt GUI (figures are written to files)
+  - pyyaml>=6.0
+  - threadpoolctl>=3.0
   - gmt>=6.4          # maps, through PyGMT (optional: without them the maps are not drawn)
   - pygmt>=0.19        # Figure.scalebar
+  - xarray              # the grids of the maps (lant.plotting.maps)
   - ghostscript
   - pytest
   - pip
