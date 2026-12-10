@@ -42,8 +42,14 @@ DIR = "4_inv"
 PROJECT = "dsurftomo"
 
 
-def read_dispersion(path):
-    return np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8")
+def read_table(path, text=("sta1", "sta2")):
+    """A CSV table of lant with a header line -> structured array, at least 1-D: the columns text as text, the
+    others as numbers, an empty cell (a rejected c or U, no prediction) NaN.  (dtype=None would read a column without
+    any value as False, which passes np.isfinite, and one row as a 0-d array.)"""
+    with open(path) as fh:
+        names = fh.readline().strip().split(",")
+    dtype = [(n, "U64" if n in text else float) for n in names]
+    return np.genfromtxt(path, delimiter=",", skip_header=1, dtype=dtype, encoding="utf-8", ndmin=1)
 
 
 def min_pairs(n_pairs):
@@ -66,7 +72,7 @@ def run(cfg):
         inv = dict(cfg["inv"])
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
-        tab = read_dispersion(disp)
+        tab = read_table(disp)
         if inv["band_hz"] is not None:
             lo, hi = (float(f) for f in inv["band_hz"])
             tab = tab[(tab["frequency_hz"] >= lo) & (tab["frequency_hz"] <= hi)]

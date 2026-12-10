@@ -151,7 +151,9 @@ def start_model(step, dpi):
     fit = step.path("start_fit.csv")
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(9.0, 4.2))
     if os.path.exists(fit):
-        a = np.genfromtxt(fit, delimiter=",", names=True, dtype=None, encoding="utf-8")
+        from ..inversion.run import read_table
+
+        a = read_table(fit, ("velocity",))
         for kind, mk in (("phase", "o"), ("group", "s")):
             m = a["velocity"] == kind
             if m.any():

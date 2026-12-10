@@ -454,6 +454,19 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
     assert np.abs(pattern[1:-1, 1:-1]).max() > 0.09 and list(sign) == [1, 1, -1, 0]  # and the half-space
 
 
+def test_tables_with_an_empty_column_or_one_row(tmp_path):
+    from lant.inversion.run import read_table
+
+    p = tmp_path / "dispersion.csv"
+    p.write_text("sta1,sta2,frequency_hz,c_kms,u_kms\n001,002,2.0,1.5,\n")  # one row; no group velocity at all
+    t = read_table(str(p))
+    assert t.shape == (1,) and t["sta1"][0] == "001" and np.isnan(t["u_kms"][0]) and t["c_kms"][0] == 1.5
+    p = tmp_path / "start_fit.csv"
+    p.write_text("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n0.5,phase,9,1.5,\n0.25,phase,8,1.2,\n")
+    t = read_table(str(p), ("velocity",))  # inv.start_model_file given: no prediction
+    assert list(t["velocity"]) == ["phase", "phase"] and np.isnan(t["v_start_model_kms"]).all()
+
+
 def test_round_frequencies_and_depths():
     """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
     fifth of them; depth nodes 1-2-5 steps and then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k."""
