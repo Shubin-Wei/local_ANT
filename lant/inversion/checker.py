@@ -134,6 +134,11 @@ def run(cfg, size, flip=None):
         for row in rec:
             step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
         step.number("median slope over the depths", round(float(np.nanmedian(rec[:, 3])), 3))
+        step.say(
+            "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; it is "
+            "computed with the inversion's own forward calculation, so wrong cycle counts, higher modes and the ray "
+            "approximation do not show in it (methods, section 7)"
+        )
         from ..plotting import inv_figures
 
         inv_figures.checker(cfg, step, pdir, z, vs1d)
