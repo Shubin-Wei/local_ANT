@@ -117,8 +117,8 @@ Every rejected value keeps its reasons (bit masks `reason` for c and `reason_u` 
 
 r: travel-time residuals; G: travel-time derivatives; W: 0/1 weights of the rejection; N kept travel times; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
 
-- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that the result does not depend on the number of iterations;
-- data and model terms are means, so the same weight means the same for any number of data and nodes;
+- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that they hold the final model instead of adding up over the iterations; the result still changes with the number of iterations, since each one traces the rays anew, rejects outliers anew, limits the step to 0.5 km/s and keeps Vs within its bounds;
+- data and model terms are means, so the weight does not change with the number of data and nodes. It is still the ratio of a travel-time misfit (s) to a roughness (km/s): the travel times and their errors grow with the size of the array, so a weight suited to one array is not suited to a larger or smaller one; choose it for each data set, from the trade-off of misfit against roughness;
 - the least-squares problem is solved to convergence in double precision (LSMR, Fong & Saunders 2011, with column scaling, Paige & Saunders 1982);
 - for group travel times the ray and the derivative −ds/U² are taken in the group-velocity map, like the time itself, so that G is the derivative of the computed times; DSurfTomo takes them in the phase-velocity map.
 - the derivative is integrated along the whole ray: DSurfTomo stops the ray within two steps (one coarse node spacing) of the source without adding that last segment, gives a receiver that close a zero row, and where a step crosses a B-spline cell face adds the weights of its start, taken in the old cell, to the vertices of the new one. On a line of short pairs the missing segment is a large part of each path.

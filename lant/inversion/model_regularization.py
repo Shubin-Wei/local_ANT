@@ -6,8 +6,9 @@ penalties act on the model itself, m + dv - m0 (m0 the starting model), not on t
     min  (1/N) ||W (G dv - r)||^2  +  (w^2/n) ||L (m + dv - m0)||^2
 
 - "jumping" instead of "creeping" (Shaw & Orcutt 1985, Geophys. J. R. astr. Soc. 82, 375-414): the smoothing holds
-  the final model, so the weight sets how rough the result may be, whatever the number of iterations; DSurfTomo
-  damps and smooths each update, whose sum is not controlled.  The same choice as Occam's
+  the final model, so the weight sets how rough the result may be instead of adding up over the iterations; DSurfTomo
+  damps and smooths each update, whose sum is not controlled.  The result still changes with the iterations (new
+  rays, the rejection, the step limit and the Vs bounds).  The same choice as Occam's
   inversion (Constable, Parker & Constable 1987, Geophysics 52, 289-300) and as lant's 1-D inversion.
 - L: the 7-point Laplacian of DSurfTomo's interior rows (6 at the node, -1 at each neighbour, grid-index units: the
   lateral spacing is equal in km in both directions, the depth nodes follow the resolution), extended to the nodes on
@@ -18,7 +19,8 @@ penalties act on the model itself, m + dv - m0 (m0 the starting model), not on t
   Aster et al. 2013 ch. 2; Constable et al. 1987), so the weight does not change with the number of travel times.
   With DSurfTomo's sum over all rows the same weight is weaker the more travel times there are.  For the same
   reason the model terms are means over the n parameters: w is then the ratio of the rms travel-time misfit (s) to
-  the rms roughness (km/s) it trades against, the same number for any grid and data set.
+  the rms roughness (km/s) it trades against, independent of the numbers of data and nodes; the misfit itself grows
+  with the size of the array, so w is chosen for each data set.
 
 - damping (the damp of DSurfTomo.in): rows d (m + dv - m0) / sqrt(n), towards the starting model, also as a mean
   over the parameters.  Nodes no ray reaches are held by it near the starting model instead of following the
