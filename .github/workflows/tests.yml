@@ -1,4 +1,5 @@
-# Lint, unit tests on the supported Python versions and an installed wheel, on every push and pull request.
+# Lint, unit tests on the supported Python versions, an installed wheel and the tests of the unpacked sdist, on every
+# push and pull request.
 name: tests
 on: [push, pull_request]
 jobs:
@@ -50,3 +51,10 @@ jobs:
           /tmp/lant-installed/bin/lant --version
           /tmp/lant-installed/bin/python -c "from lant import config; assert config.defaults()['cc']['overlap'] == 0.5"
           /tmp/lant-installed/bin/python -c "import lant.inversion.dsurf_main"
+      - name: unit tests from the unpacked sdist
+        run: |
+          mkdir /tmp/sdist && tar xzf dist/*.tar.gz -C /tmp/sdist
+          python -m venv /tmp/lant-sdist
+          cd /tmp/sdist/lant-*
+          /tmp/lant-sdist/bin/pip install ".[dev]"
+          /tmp/lant-sdist/bin/python -m pytest tests -q
