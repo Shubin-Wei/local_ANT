@@ -177,14 +177,19 @@ class Measurements:
 
     scx: np.ndarray  # (kmax, nsrc) float32 source colatitude, rad
     scz: np.ndarray  # (kmax, nsrc) float32 source longitude, rad
-    rcx: np.ndarray  # (kmax, nsrc, nrc) float32 receiver colatitude, rad
-    rcz: np.ndarray
     period: np.ndarray  # (kmax, nsrc) period index of each source line (1-based)
     nrc1: np.ndarray  # (kmax, nsrc) receivers per source
     nsrc1: np.ndarray  # (kmax,) sources per period block
-    file_row: np.ndarray  # (kmax, nsrc, nrc) index of the surfdata.dat row that set the entry
+    # (knum - 1, source, receiver) -> (colatitude, longitude in rad float32, index of the surfdata.dat row that set
+    # it): main.f90's rcx, rcz arrays (kmax, nsrc, nrc), whose size grows with the square of the stations, by entry
+    receivers: dict
     observed: np.ndarray  # (rows in file,) float32 delsph distance / velocity, file order
     distance: np.ndarray  # (rows in file,) float32 km
+
+    def receiver_arrays(self, kk, ss, rr):
+        """-> (colatitude, longitude, file row) of the entries (kk, ss, rr) (0-based knum)."""
+        a = np.array([self.receivers[key] for key in zip(kk.tolist(), ss.tolist(), rr.tolist())]).reshape(-1, 3)
+        return a[:, 0].astype(F32), a[:, 1].astype(F32), a[:, 2].astype(np.int64)
 
     def calsurfg_rows(self):
         """(knum, source, receiver) of every predicted row, in CalSurfG order (1-based knum)."""
@@ -198,8 +203,8 @@ class Measurements:
         """Period index (1-based) of each residual cbst(i) = obst(i) - dsyn(i): CalSurfG order for the rows it
         predicts (lant's files: the same as the file order), file order for any rows beyond."""
         out = np.zeros(len(self.observed), np.int64)
-        for k, s, r in zip(*np.nonzero(self.file_row >= 0)):
-            out[self.file_row[k, s, r]] = k + 1
+        for (k, _, _), (_, _, row) in self.receivers.items():
+            out[int(row)] = k + 1
         visited = self.calsurfg_rows()[:, 0]
         out[: len(visited)] = visited[: len(out)]
         return out
@@ -210,11 +215,10 @@ def read_measurements(path, control):
     kmax, ns = control.kmax, control.nsrc
     nrc = ns
     scx, scz = np.zeros((kmax, ns), F32), np.zeros((kmax, ns), F32)
-    rcx, rcz = np.zeros((kmax, ns, nrc), F32), np.zeros((kmax, ns, nrc), F32)
     period = np.zeros((kmax, ns), np.int64)
     nrc1 = np.zeros((kmax, ns), np.int64)
     nsrc1 = np.zeros(kmax, np.int64)
-    file_row = np.full((kmax, ns, nrc), -1, np.int64)
+    receivers = {}
     observed, distance = [], []
     krc, krg = len(control.periods_rc), len(control.periods_rg)
     knum, knumo, istep, istep1 = 0, 12345, 0, 0
@@ -249,18 +253,15 @@ def read_measurements(path, control):
             if istep1 > nrc:
                 raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
             x, z = colatitude_radians(lat), longitude_radians(lon)
-            rcx[knum - 1, istep - 1, istep1 - 1], rcz[knum - 1, istep - 1, istep1 - 1] = x, z
+            receivers[(knum - 1, istep - 1, istep1 - 1)] = (x, z, len(observed))  # a later line overwrites
             d = delsph(source[0], source[1], x, z)
-            file_row[knum - 1, istep - 1, istep1 - 1] = len(observed)
             distance.append(d)
             observed.append(d / velocity)
             nrc1[knum - 1, istep - 1] = istep1
         else:
             # main.f90 reads a blank line as a receiver record and stops with a read error.
             raise ValueError("line %d: blank line in measurement file" % number)
-    return Measurements(
-        scx, scz, rcx, rcz, period, nrc1, nsrc1, file_row, np.array(observed, F32), np.array(distance, F32)
-    )
+    return Measurements(scx, scz, period, nrc1, nsrc1, receivers, np.array(observed, F32), np.array(distance, F32))
 
 
 def _velocities(r, nx, ny, nz):

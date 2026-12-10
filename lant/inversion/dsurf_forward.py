@@ -210,7 +210,8 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     times = np.zeros(len(rows), real)
     status = np.zeros(len(first), np.int64)
     sx, sz, svel = m.scx[k, s].astype(real), m.scz[k, s].astype(real), np.searchsorted(used, velocity_index)
-    rx, rz = m.rcx[kk, ss, rr].astype(real), m.rcz[kk, ss, rr].astype(real)
+    rx, rz, file_rows = m.receiver_arrays(kk, ss, rr)
+    rx, rz = rx.astype(real), rz.astype(real)
     row_bytes = (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
     blocks = source_blocks(count, row_bytes) if derivatives else [(0, len(first))]
     pieces = []
@@ -265,4 +266,4 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
             jacobian = pieces[0] if len(pieces) == 1 else _stack_rows(pieces, ncols)
     finally:
         numba.set_num_threads(previous)
-    return ForwardResult(times, jacobian, rows, m.file_row[kk, ss, rr], seconds)
+    return ForwardResult(times, jacobian, rows, file_rows, seconds)

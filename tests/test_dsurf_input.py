@@ -56,7 +56,9 @@ def test_measurements_follow_main_grouping_and_overwrite(tmp_path):
     assert m.nrc1[0, :2].tolist() == [1, 1]  # the first source and its receiver count were overwritten
     assert m.calsurfg_rows().tolist() == [[1, 0, 0], [2, 0, 0]]
     # The overwritten slot points at the last file row; its stale second receiver stays unused.
-    assert m.file_row[0, 0, :2].tolist() == [4, 1]
+    assert m.receivers[(0, 0, 0)][2] == 4 and m.receivers[(0, 0, 1)][2] == 1
+    assert m.receiver_arrays(np.array([0]), np.array([0]), np.array([0]))[2].tolist() == [4]
+    assert len(m.receivers) == 4  # entries only for the receivers read, not (periods x sources x receivers)
     assert len(m.observed) == 5 and m.observed.dtype == np.float32
 
 
