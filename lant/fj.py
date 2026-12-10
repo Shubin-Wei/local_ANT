@@ -37,13 +37,24 @@ def fj_integral(X, r, k):
     return out
 
 
-def image(ccf, dist, fs, freqs, c, log=None):
-    """max(I(f, c), 0) [nfreq, nc] of the correlations ccf [npair, 2L+1] at distances dist (km): the positive main
-    lobes, as Wang et al. (2019) and CC-FJpy (Li et al. 2021) (|I| would turn the negative side lobes of J0 into
-    false ridges); log: a line per tenth of the frequencies."""
-    L = (ccf.shape[1] - 1) // 2
-    lag = np.arange(-L, L + 1) / fs
-    X = spectrum_at(ccf, lag, freqs)
+def stack_spectra(path, rows, freqs, block=2000):
+    """spectrum_at of the stacked correlations of the pairs rows (increasing) of stack.h5 -> [len(rows), nfreq],
+    read a block of pairs at a time (the stack of a large array need not fit in memory)."""
+    import h5py
+
+    with h5py.File(path, "r") as h:
+        L = (h["ccf"].shape[1] - 1) // 2
+        lag = np.arange(-L, L + 1) / float(h.attrs["fs"])
+        X = np.empty((len(rows), len(freqs)))
+        for i0 in range(0, len(rows), block):
+            X[i0 : i0 + block] = spectrum_at(h["ccf"][rows[i0 : i0 + block]], lag, freqs)
+    return X
+
+
+def image(X, dist, freqs, c, log=None):
+    """max(I(f, c), 0) [nfreq, nc] of the spectra X [npair, nfreq] (stack_spectra, spectrum_at) of the pairs at
+    distances dist (km): the positive main lobes, as Wang et al. (2019) and CC-FJpy (Li et al. 2021) (|I| would
+    turn the negative side lobes of J0 into false ridges); log: a line per tenth of the frequencies."""
     out = np.zeros((len(freqs), len(c)))
     every = max(1, len(freqs) // 10)
     for i, f in enumerate(freqs):

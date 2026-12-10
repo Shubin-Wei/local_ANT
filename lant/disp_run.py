@@ -25,7 +25,7 @@ import numpy as np
 
 from . import config as C
 from . import dispersion as D
-from . import reference, resources
+from . import fj, reference, resources
 from .signal import grid_freqs
 from .step import Step, data_dir, need
 
@@ -116,7 +116,7 @@ def run(cfg):
         with h5py.File(stack, "r") as h:
             cnt = h["count"][:]
             use = np.where(cnt > 0)[0]
-            ccf, dist, fs = h["ccf"][use], h["dist_km"][use], float(h.attrs["fs"])
+            dist = h["dist_km"][use]
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
@@ -128,8 +128,8 @@ def run(cfg):
         fj_path = step.path("fj.h5")
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"])
-        ref = reference.build(cfg, ccf, dist, fs, freqs, step.say, coords, n_cores, fj_image=cached_fj)
-        del ccf
+        X = fj.stack_spectra(stack, use, freqs) if cached_fj is None else None
+        ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj)
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
         md = cfg["disp"]["fj_max_distance_km"]

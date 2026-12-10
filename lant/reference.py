@@ -155,9 +155,10 @@ def fj_picks(img, c_scan, freqs, points, band, vrange):
     return picks
 
 
-def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1, fj_image=None):
+def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None):
     """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source); with a 3-D model also pair_c, pair_u [pairs of the
-    stack, nf] (c, u: their medians over the pairs)."""
+    stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with data (fj.stack_spectra), at
+    distances dist; not needed with fj_image (the image of fj.h5)."""
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
     if fj_image is not None:
@@ -174,7 +175,7 @@ def build(cfg, ccf, dist, fs, freqs, log=print, coords=None, n_cores=1, fj_image
             "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
         )
-        img = fj.image(ccf[near], dist[near], fs, freqs, c_scan, log)
+        img = fj.image(X[near], dist[near], freqs, c_scan, log)
     band = d["fj_band_hz"]
     points = d["fj_points"]
     picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"])

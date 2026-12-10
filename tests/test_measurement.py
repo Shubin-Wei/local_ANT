@@ -34,6 +34,11 @@ def j0_correlations(dist, band=(0.4, 16.0), c=C_TRUE):
     return out / np.abs(out).max(axis=1, keepdims=True)
 
 
+def _spectra(ccf, freqs):
+    L = (ccf.shape[1] - 1) // 2
+    return fj.spectrum_at(ccf, np.arange(-L, L + 1) / FS, freqs)
+
+
 def settings(**kw):
     p = dict(
         alpha=5.0,
@@ -230,7 +235,7 @@ def test_fj_spectrum_peaks_on_the_curve():
     dist = np.hypot(x[iu] - x[ju], y[iu] - y[ju])
     freqs = grid_freqs(1.0, 10.0)
     c = np.arange(1.0, 4.5, 0.005)
-    img = fj.image(j0_correlations(dist), dist, FS, freqs, c)
+    img = fj.image(_spectra(j0_correlations(dist), freqs), dist, freqs, c)
     picks = fj.pick(img, c, freqs)
     ok = np.isfinite(picks)
     assert ok.sum() >= 20 and np.abs(picks[ok] / C_TRUE(freqs[ok]) - 1).max() < 0.015
@@ -259,12 +264,14 @@ def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
     cfg = defaults()
     cfg["data"]["velocity_range_kms"] = [1.0, 4.0]
     cfg["disp"]["fj_max_distance_km"] = 6.0
-    ref = reference.build(cfg, ccf, dist, FS, freqs, log=lambda *a: None)
+    ref = reference.build(cfg, _spectra(ccf, freqs), dist, freqs, log=lambda *a: None)
     near = dist <= 6.0
-    assert np.array_equal(ref["fj_image"], fj.image(ccf[near], dist[near], FS, freqs, ref["fj_c"]))
+    assert np.allclose(
+        ref["fj_image"], fj.image(_spectra(ccf[near], freqs), dist[near], freqs, ref["fj_c"]), rtol=1e-12
+    )
     cfg["disp"]["fj_max_distance_km"] = 0.6  # one pair
     with pytest.raises(ValueError, match="leaves 1 pair"):
-        reference.build(cfg, ccf, dist, FS, freqs, log=lambda *a: None)
+        reference.build(cfg, _spectra(ccf, freqs), dist, freqs, log=lambda *a: None)
 
 
 def test_group_velocity_of_the_reference():
@@ -521,8 +528,22 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
     c_grid = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
     fake_img = np.ones((len(freqs), len(c_grid)))
     msgs = []
-    out = reference.build(cfg, None, None, 50.0, freqs, log=msgs.append, fj_image=fake_img)
+    out = reference.build(cfg, None, None, freqs, log=msgs.append, fj_image=fake_img)
     assert out["fj_image"] is fake_img and any("reused from fj.h5" in m for m in msgs)
+
+
+def test_stack_spectra_read_in_blocks(tmp_path):
+    """The F-J spectra of the stack, read a block of pairs at a time instead of the whole stack in memory."""
+    import h5py
+
+    ccf = np.random.default_rng(3).standard_normal((7, 41)).astype(np.float32)
+    with h5py.File(str(tmp_path / "stack.h5"), "w") as h:
+        h["ccf"] = ccf
+        h.attrs["fs"] = FS
+    f = np.array([1.0, 2.5, 4.0])
+    rows = np.array([0, 2, 3, 6])
+    X = fj.stack_spectra(str(tmp_path / "stack.h5"), rows, f, block=3)
+    assert np.allclose(X, fj.spectrum_at(ccf[rows], np.arange(-20, 21) / FS, f), rtol=1e-12)
 
 
 def test_fj_spectrum_negative_side_lobes_give_no_ridge():
@@ -538,7 +559,7 @@ def test_fj_spectrum_negative_side_lobes_give_no_ridge():
     I = fj.fj_integral(X, dist, 2 * np.pi * f[0] / c)
     lobe = int(np.argmin(I))  # the deepest negative side lobe: |I| makes it a peak
     assert I[lobe] < -0.2 * I.max() and 0 < lobe < len(c) - 1
-    img = fj.image(ccf, dist, FS, f, c)[0]
+    img = fj.image(_spectra(ccf, f), dist, f, c)[0]
     assert img[lobe] == 0 and img.min() == 0
     assert np.array_equal(img, np.maximum(I, 0))
     assert abs(c[np.argmax(img)] / C_TRUE(2.0) - 1) < 0.015
