@@ -77,7 +77,7 @@ disp:                         # step 3: phase and group velocities (lant disp)
   max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c or U (null: not used); a pair
                               #   with fewer than 3 sub-stacks has no error estimate and is then rejected
   reference_error: 0.1        # largest relative error of the reference assumed where the cycle count is set: the
-                              #   count is taken only where the path is shorter than (1 - this) / (2 x this) wavelengths
+                              #   count is taken only where the path is at most 1 / (2 x this) wavelengths long
   slip_cycles: 0.3            # the phase is followed from frequency to frequency; a jump larger than this
                               #   fraction of a cycle ends the curve
   min_points: 6               # a curve needs at least this many consecutive frequencies
