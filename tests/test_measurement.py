@@ -227,6 +227,17 @@ def test_fj_spectrum_peaks_on_the_curve():
     assert abs(k[np.argmax(fj.fj_integral(j0(3.0 * r), r, k))] - 3.0) < 0.02  # a single J0 peaks at its k
 
 
+def test_fj_integral_of_pairs_at_the_same_distance_does_not_depend_on_their_order():
+    """Three pairs at 2 km with different spectra: the trapezoidal rule over sorted distances gave the middle one no
+    weight, so the result depended on which came in the middle; they are averaged first."""
+    r = np.array([1.0, 2.0, 2.0, 2.0, 3.0])
+    X = np.array([0.2, 1.0, -0.5, 0.4, 0.1])
+    k = np.array([0.5, 1.0, 2.0])
+    want = fj.fj_integral(np.array([0.2, np.mean(X[1:4]), 0.1]), np.array([1.0, 2.0, 3.0]), k)
+    for order in ([0, 1, 2, 3, 4], [0, 2, 3, 1, 4], [4, 3, 1, 2, 0]):
+        assert np.allclose(fj.fj_integral(X[order], r[order], k), want)
+
+
 def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
     from lant.config import defaults
 

@@ -7,7 +7,8 @@ C(r, w) ~ J0(w r / c(w)) (Aki 1957).  The F-J spectrum
 
 is largest where c is the phase velocity of a mode at w.  As in the open-source CC-FJpy (Li et al. 2021) for noise
 data, C is the real part of the spectrum of the stacked correlation, and the integral over the pairs is the
-trapezoidal rule over the distances in increasing order; double precision.  Every pair with data is used.
+trapezoidal rule over the distances in increasing order, the pairs at one distance averaged; double precision.
+Every pair with data is used.
 """
 
 import numpy as np
@@ -21,9 +22,11 @@ def spectrum_at(x, lag, f):
 
 
 def fj_integral(X, r, k):
-    """I(k) = sum over the pairs of X J0(k r) r dr with the trapezoidal weights of the sorted distances r."""
-    o = np.argsort(r)
-    r, X = np.asarray(r, np.float64)[o], np.asarray(X, np.float64)[o]
+    """I(k) = sum over the distances of X J0(k r) r dr with the trapezoidal weights of the sorted distances r; pairs
+    at the same distance (to 1 mm; a regular array has many) are averaged first: the trapezoidal rule needs distinct
+    abscissas, and between equal ones it gives the pairs in the middle no weight, whichever they are."""
+    r, inv = np.unique(np.round(np.asarray(r, np.float64), 6), return_inverse=True)
+    X = np.bincount(inv, np.asarray(X, np.float64), len(r)) / np.bincount(inv, minlength=len(r))
     w = np.empty(len(r))
     w[1:-1] = 0.5 * (r[2:] - r[:-2])
     w[0], w[-1] = 0.5 * (r[1] - r[0]), 0.5 * (r[-1] - r[-2])
