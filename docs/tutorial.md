@@ -115,7 +115,7 @@ Results (in `data/`): `vs_model.csv` (lon, lat, depth, Vs, dVs in % of the start
 
 ## 5. Resolution test: `lant checker -c my.yaml --size KM`
 
-Checkerboard of cells `--size` km, ±10 % (`checker.amplitude`), with noise as in the data; `--flip-depth KM` reverses the pattern below that depth. Run several sizes, e.g. 1, 2 and 3 times the grid spacing:
+Checkerboard of cells `--size` km, ±10 % (`checker.amplitude`), with noise as in the data; `--flip-depth KM` reverses the pattern below that depth. Run several sizes, e.g. 2, 3 and 4 times the grid spacing (at least 2 times: at cells of one spacing the pattern is zero at every node):
 
 ```bash
 lant checker -c my.yaml --size 1.5

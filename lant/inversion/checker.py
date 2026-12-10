@@ -2,7 +2,8 @@
 inversion.
 
 The true model is the starting model of lant inv times 1 + a sin(pi x / s) sin(pi y / s) (a = checker.amplitude,
-s = the cell size given with --size; a line array: 1 + a sin(pi u / s), u along the line); with --flip-depth the
+s = the cell size given with --size, at least twice the grid spacing; a line array: 1 + a sin(pi u / s), u along
+the line); with --flip-depth the
 sign of the pattern changes below that depth, to see how anomalies of different depths are separated.  Travel times of the true model are computed for every pair and
 period of the inversion (DSurfTomo's synthetic mode), Gaussian noise is added, and the data are inverted with the
 same settings as the real data.  Noise: checker.noise auto takes, per period, the robust standard deviation
@@ -74,8 +75,7 @@ def run(cfg, size, flip=None):
 
         is_line = cfg["data"]["array"] == "line"
         lines = section_lines(used(cfg), line=is_line)
-        pattern = P.checker_pattern(g, float(size), amp, lines[0] if is_line else None)
-        sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
+        pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
         inv = dict(
             cfg["inv"],
@@ -138,6 +138,20 @@ def run(cfg, size, flip=None):
 
         inv_figures.checker(cfg, step, pdir, z, vs1d)
         shutil.rmtree(pdir)
+
+
+def true_pattern(g, z, size, amp, line=None, flip=None):
+    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z."""
+    from ..config import ConfigError
+
+    spacing = g["dvxd"] * P.KM_PER_DEG  # dvxd: the spacing in degrees to 3 digits (project.grid)
+    if size < 0.99 * 2 * spacing:  # at the nodes x = n h, sin(pi x / s) is 0 for s = h, aliased for s < 2h
+        raise ConfigError(
+            "lant checker --size %g km: at least twice the grid spacing of lant inv (%.3g km)" % (size, spacing)
+        )
+    pattern = P.checker_pattern(g, size, amp, line)
+    sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
+    return pattern, sign
 
 
 def model_rows(pdir, z, vs1d):

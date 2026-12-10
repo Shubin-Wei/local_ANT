@@ -115,7 +115,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 ## 5. 分辨率检验：`lant checker -c my.yaml --size 公里数`
 
-格子边长 `--size` 公里、幅度 ±10 %（`checker.amplitude`）的棋盘，噪声与数据相当；`--flip-depth 公里数` 使图样在该深度以下反号。做几个尺寸，例如网格间距的 1、2、3 倍：
+格子边长 `--size` 公里、幅度 ±10 %（`checker.amplitude`）的棋盘，噪声与数据相当；`--flip-depth 公里数` 使图样在该深度以下反号。做几个尺寸，例如网格间距的 2、3、4 倍（至少 2 倍：格子等于网格间距时图样在每个节点上都是 0）：
 
 ```bash
 lant checker -c my.yaml --size 1.5

@@ -441,6 +441,18 @@ def test_checker_keeps_the_true_and_recovered_model(tmp_path):
     assert rec[1, 1] == 6 and np.isclose(rec[1, 2], 1.0) and np.isclose(rec[1, 3], 0.5)
 
 
+def test_the_checkerboard_has_at_least_two_nodes_per_cell():
+    from lant.inversion import checker
+    from lant.inversion import project as P
+
+    g = P.grid([(30.0, 100.0), (30.02, 100.02)], 0.25)
+    z = np.array([0.0, 0.2, 0.5, 1.0])
+    with pytest.raises(config.ConfigError, match="at least twice the grid spacing"):
+        checker.true_pattern(g, z, 0.25, 0.1)  # sin(pi x / s) = 0 at every node x = n s
+    pattern, sign = checker.true_pattern(g, z, 0.5, 0.1, flip=0.3)
+    assert np.abs(pattern[1:-1, 1:-1]).max() > 0.09 and list(sign) == [1, 1, -1, -1]
+
+
 def test_round_frequencies_and_depths():
     """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
     fifth of them; depth nodes 1-2-5 steps and then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k."""
