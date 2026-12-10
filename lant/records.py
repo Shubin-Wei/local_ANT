@@ -2,7 +2,8 @@
 
 Index: every file under data.raw_dir is read once with ObsPy (headers only; any format ObsPy recognises, any folder
 layout).  The index is the table 1_clean/data/record_index.csv (file, network, station, location, channel, sampling
-rate, start, end); a file whose size and modification time did not change is not read again.  Files ObsPy cannot read are
+rate, start, end); a file whose size and modification time did not change is not read again, unless the stations of
+the table or data.channel changed (records of other stations and channels are kept only as one span per file).  Files ObsPy cannot read are
 listed in the log and skipped.
 
 Stations: a record belongs to a station of the table when its header network and station codes are the table's
@@ -20,6 +21,7 @@ zero-phase 8th-order Butterworth low-pass at 0.8 x the new Nyquist frequency and
 
 import csv
 import fnmatch
+import hashlib
 import os
 from collections import defaultdict
 
@@ -33,7 +35,9 @@ class DataError(ValueError):
 
 
 # ----------------------------------------------------------------------------------------------------- the index
-INDEX_COLUMNS = ["file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc"]
+INDEX_COLUMNS = [
+    "file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc", "context"
+]  # fmt: skip
 
 
 def find_files(raw_dir):
@@ -62,6 +66,12 @@ def _want_codes(table):
     if not table:
         return None
     return {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
+
+
+def _scan_context(want_codes, channel):
+    """Fingerprint of what _scan keeps in detail: the table's station codes and data.channel."""
+    codes = None if want_codes is None else sorted(map(str, want_codes))
+    return hashlib.sha1(repr((codes, channel)).encode()).hexdigest()[:16]
 
 
 def _scan_task(args):
@@ -110,6 +120,7 @@ def _scan(path, want_codes=None, channel=None):
                     start=a,
                     end=b,
                     cmpinc=ci,
+                    context=_scan_context(want_codes, channel),
                 )
             )
     return path, rows, None
@@ -125,11 +136,14 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
         with open(index_csv, newline="") as fh:
             for r in csv.DictReader(fh):
                 old[r["file"]].append(r)
+    want = _want_codes(table)
+    context = _scan_context(want, channel)
     rows, bad_rows, todo, unreadable = [], [], [], []
     for f in files:
         st = os.stat(f)
         prev = old.get(f)
-        if prev and int(prev[0]["size"]) == st.st_size and int(prev[0]["mtime"]) == st.st_mtime_ns:
+        same = prev and int(prev[0]["size"]) == st.st_size and int(prev[0]["mtime"]) == st.st_mtime_ns
+        if same and prev[0].get("context") == context:
             valid = [_typed(r) for r in prev if r["network"] != "" or r["station"] != ""]
             if valid:
                 rows += valid
@@ -142,7 +156,6 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
     if todo:
         from multiprocessing import Pool
 
-        want = _want_codes(table)
         tasks = [(f, want, channel) for f in todo]
         every = max(1, len(todo) // 10)  # a line per tenth of the files
         with Pool(max(1, min(n_cores, len(todo)))) as pool:
@@ -151,7 +164,8 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                     unreadable.append((path, err))
                     st = os.stat(path)
                     bad_rows.append(
-                        dict.fromkeys(INDEX_COLUMNS, "") | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns}
+                        dict.fromkeys(INDEX_COLUMNS, "")
+                        | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns, "context": context}
                     )
                 else:
                     rows += got

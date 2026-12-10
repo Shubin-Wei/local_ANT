@@ -98,6 +98,30 @@ def test_index_and_station_day(tmp_path):
         records.read_day(rows, t0, 3.0)
 
 
+def test_the_index_is_read_again_for_another_table_or_channel(tmp_path):
+    import obspy
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    x = np.zeros(int(600 * fs), np.float32)
+    st = obspy.Stream()
+    for a in (t0, t0 + 1200):  # one file, two records with a gap between them
+        st += obspy.Trace(x.copy(), dict(network="XX", station="A", channel="DPZ", sampling_rate=fs, starttime=a))
+    st.write(str(raw / "a.mseed"), format="MSEED")
+    idx = str(tmp_path / "record_index.csv")
+    table_b = {"XX.B": dict(network="XX", station="B")}
+    table_ab = dict(table_b, **{"XX.A": dict(network="XX", station="A")})
+    assert len(records.build_index(str(raw), idx, 1, lambda s: None, table_b, "*Z")[0]) == 1  # one span: not in table
+    msgs = []
+    rows, _ = records.build_index(str(raw), idx, 1, msgs.append, table_ab, "*Z")  # station A added to the table
+    assert "1 to read" in msgs[0] and len(rows) == 2
+    for channel, read in (("*Z", "0 to read"), ("*N", "1 to read")):
+        msgs = []
+        records.build_index(str(raw), idx, 1, msgs.append, table_ab, channel)
+        assert read in msgs[0]
+
+
 def test_response_found_on_a_day_the_station_was_installed():
     """The response epoch starts at installation, 09:00: a record of that day is looked up at its own start."""
     import obspy
