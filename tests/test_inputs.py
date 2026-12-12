@@ -172,6 +172,55 @@ def test_response_found_on_a_day_the_station_was_installed():
         records.remove_response(tr, inv, (1.0, 10.0))
 
 
+def test_moved_station_with_responses_cut_to_its_time_and_its_epochs_first(tmp_path):
+    """The record ran from 00:00, the station was installed at 01:00 and its gain changed at 02:00 (the response file
+    has one epoch for each).  The response was looked up at the start of the merged record (00:00: no response), and a
+    continuous piece took the response of its start on both sides of a change; a piece cut to a few samples by the
+    station's time crashed the low-pass."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    fs, t0, h = 20.0, 1.7e9 - (1.7e9 % 86400), 3600.0
+    x = np.random.default_rng(5).standard_normal(int(4 * h * fs))
+    x[int(2 * h * fs) :] *= 4  # counts: the gain 4 times larger from 02:00
+    _mseed(tmp_path / "a.mseed", "A", x, fs, t0)
+    epochs = []
+    for start, end, gain in ((t0 + h, t0 + 2 * h, 1000.0), (t0 + 2 * h, None, 4000.0)):
+        resp = Response.from_paz(
+            [0j, 0j], [-4.44 + 4.44j, -4.44 - 4.44j], gain, input_units="M/S", output_units="COUNTS"
+        )
+        epochs.append(
+            Channel(
+                "DPZ",
+                "",
+                30,
+                100,
+                0,
+                0,
+                dip=-90,
+                start_date=obspy.UTCDateTime(start),
+                end_date=None if end is None else obspy.UTCDateTime(end),
+                sample_rate=fs,
+                response=resp,
+            )
+        )
+    inv = Inventory([Network("XX", [Station("A", 30, 100, 0, channels=epochs)])])
+    rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=np.inf)}, "*Z")
+    y, ok = records.read_day(found["XX.A"], t0, 5.0, inv, (1.0, 2.0))
+    assert not ok[: int(h * 5)].any()
+    a, b = y[int(1.2 * h * 5) : int(1.9 * h * 5)], y[int(2.1 * h * 5) : int(2.9 * h * 5)]
+    assert ok[int(1.2 * h * 5) : int(2.9 * h * 5)].sum() >= 0.98 * 1.7 * h * 5  # the guards at 02:00 only
+    assert abs(np.std(b) / np.std(a) - 1) < 0.05  # the same ground motion on both sides of the change
+    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=t0 + h + 0.5)}, "*Z")
+    assert records.read_day(found["XX.A"], t0, 5.0) == (None, None)  # 10 samples
+
+
+def test_guard_covers_the_response_taper():
+    assert records.read_margin(100.0, 25.0)[1] == 200  # 2 s: 50 output samples
+    assert records.read_margin(100.0, 25.0, (0.5, 10.0))[1] == 800  # 8 s: two periods of 0.25 Hz
+
+
 def test_configuration_rules(tmp_path):
     p = tmp_path / "c.yaml"
     p.write_text("output_dir: out\nclean:\n  fs_hz: 50\ncc:\n  fmax_hz: 30\n")

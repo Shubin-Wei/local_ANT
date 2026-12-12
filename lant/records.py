@@ -328,19 +328,49 @@ def load_responses(path):
     return inv
 
 
+def response_taper_s(band):
+    """Length (s) of the cosine taper at each end of a piece before its response is removed, at most: two periods of
+    the lowest pre-filter frequency, half the lower band edge (and at most 5 % of the piece)."""
+    return 2.0 / (0.5 * band[0])
+
+
+def middle(tr):
+    """The time the response file is asked at for a piece within one epoch (response_epochs): its middle, never on
+    the boundary of two epochs, where both match."""
+    return tr.stats.starttime + 0.5 * (tr.stats.endtime - tr.stats.starttime)
+
+
+def response_epochs(tr, inv):
+    """The trace cut where the response file starts or ends an epoch of its channel, so that each piece has one
+    response and one orientation -> [traces]."""
+    s = tr.stats
+    t0, t1 = s.starttime, s.endtime
+    sel = inv.select(network=s.network, station=s.station, location=s.location, channel=s.channel)
+    times = {t.timestamp for net in sel for sta in net for ch in sta for t in (ch.start_date, ch.end_date) if t}
+    cuts = [type(t0)(t) for t in sorted(times) if t0.timestamp < t <= t1.timestamp]
+    out, start = [], t0
+    for t in cuts + [None]:  # the samples before t, then those from t on
+        piece = tr.slice(start, None if t is None else t - 0.5 * s.delta, nearest_sample=False)
+        if piece.stats.npts:
+            out.append(piece)
+        start = t
+    return out
+
+
 def remove_response(tr, inv, band):
-    """Response of the trace's NET.STA.LOC.CHA at its start time removed from a gap-free trace, to ground velocity,
-    in place (the start time, not the day's: a station's response epoch begins when it was installed).  Pre-filter:
+    """Response of the trace's NET.STA.LOC.CHA removed from a gap-free piece within one epoch (response_epochs), to
+    ground velocity, in place (asked at the piece's time, not the day's: a station's epoch begins when it was
+    installed).  Pre-filter:
     cosine edges from half the lower band edge to it and from the upper edge to 1.25 x it (flat inside the band, no
     water level)."""
     f2, f3 = band
     nyq = 0.5 * tr.stats.sampling_rate
     pf = [0.5 * f2, f2, min(f3, 0.8 * nyq), min(1.25 * f3, nyq)]
     try:
-        tr.stats.response = inv.get_response(tr.id, tr.stats.starttime)
+        tr.stats.response = inv.get_response(tr.id, middle(tr))
     except Exception as exc:
-        raise DataError("data.response has no response for %s at %s" % (tr.id, tr.stats.starttime)) from exc
-    frac = min(0.05, (2.0 / pf[0]) / (tr.stats.npts * tr.stats.delta))
+        raise DataError("data.response has no response for %s at %s" % (tr.id, middle(tr))) from exc
+    frac = min(0.05, response_taper_s(band) / (tr.stats.npts * tr.stats.delta))
     tr.data = tr.data.astype(np.float64)
     tr.remove_response(output="VEL", pre_filt=pf, water_level=None, zero_mean=True, taper=True, taper_fraction=frac)
     del tr.stats.response
@@ -370,20 +400,22 @@ def points_down(tr, cmpinc, inv):
     from the horizontal) when it gives one for the trace, otherwise SAC cmpinc 180 of the trace's file."""
     if inv is not None:
         try:
-            dip = inv.get_orientation(tr.id, tr.stats.starttime).get("dip")
+            dip = inv.get_orientation(tr.id, middle(tr)).get("dip")
         except Exception as exc:
-            raise DataError("data.response has no channel %s at %s" % (tr.id, tr.stats.starttime)) from exc
+            raise DataError("data.response has no channel %s at %s" % (tr.id, middle(tr))) from exc
         if dip is not None:
             return dip > 0
     return cmpinc not in ("", None) and abs(abs(float(cmpinc)) - 180) < 1
 
 
-def read_margin(raw_fs, fs):
+def read_margin(raw_fs, fs, band=None):
     """-> (pad, guard) raw samples of the low-pass beyond each end of a piece, and the raw data read beyond each end
-    of the day (s)."""
+    of the day (s).  The guard: max(1 s, 50 output samples), and with responses removed (band: the pre-filter band)
+    at least their taper (response_taper_s), whose samples are not the recorded ground motion."""
     q = int(round(raw_fs / fs))
     pad = 200 * q
-    guard = int(np.ceil(max(1.0, 50.0 / fs) * raw_fs))
+    guard_s = max(1.0, 50.0 / fs, response_taper_s(band) if band is not None else 0.0)
+    guard = int(np.ceil(guard_s * raw_fs))
     return pad, guard, (pad + guard) / raw_fs + 1.0
 
 
@@ -391,8 +423,10 @@ def read_day(rows, t0, fs, inv=None, band=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
     rows: the index rows of the station (one location / channel / rate).  A decimated sample is valid only when the
-    raw data within +-max(1 s, 50 output samples) of it were all present (the low-pass needs them).  A record of a
-    sensor pointing down is multiplied by -1, file by file (points_down)."""
+    raw data within the guard of read_margin were all present (the low-pass needs them).  Only the records within the
+    station's time at its place are read (lant.stations: moved), before anything else is done with them.  A record of
+    a sensor pointing down is multiplied by -1, file by file (points_down); with inv, each epoch of the response file
+    with its own orientation and response (response_epochs)."""
     import obspy
     from scipy.signal import butter
 
@@ -401,18 +435,23 @@ def read_day(rows, t0, fs, inv=None, band=None):
     if q < 1 or abs(raw_fs / fs - q) > 1e-6:
         raise DataError("raw sampling rate %g Hz is not a whole multiple of clean.fs_hz = %g Hz" % (raw_fs, fs))
     nout = int(round(DAY * fs))
-    pad, guard, extra = read_margin(raw_fs, fs)
+    pad, guard, extra = read_margin(raw_fs, fs, band if inv is not None else None)
     want = (rows[0]["network"], rows[0]["station"], rows[0]["location"], rows[0]["channel"])
+    on, off = rows[0].get("on", -np.inf), rows[0].get("off", np.inf)  # the station's time at this place
+    r0, r1 = max(t0 - extra, on), min(t0 + DAY + extra, off)
+    if r1 <= r0:
+        return None, None
     st = obspy.Stream()
     cmpinc = {r["file"]: r["cmpinc"] for r in rows}
-    for path in sorted({r["file"] for r in rows if r["end"] > t0 - extra and r["start"] < t0 + DAY + extra}):
-        part = read_quiet(path, starttime=obspy.UTCDateTime(t0 - extra), endtime=obspy.UTCDateTime(t0 + DAY + extra))
+    for path in sorted({r["file"] for r in rows if r["end"] > r0 and r["start"] < r1}):
+        part = read_quiet(path, starttime=obspy.UTCDateTime(r0), endtime=obspy.UTCDateTime(r1))
         for tr in part:
             s = tr.stats
             if (s.network, s.station, s.location, s.channel) == want and abs(s.sampling_rate - raw_fs) < 1e-6:
-                if points_down(tr, cmpinc[path], inv):
-                    tr.data = -tr.data  # the same type as the other records (merge)
-                st.append(tr)
+                for p in [tr] if inv is None else response_epochs(tr, inv):
+                    if points_down(p, cmpinc[path], inv):
+                        p.data = -p.data  # the same type as the other records (merge)
+                    st.append(p)
     if len(st) > 1:
         st.merge(method=-1)  # identical overlaps joined; differing overlaps become gaps below
         st.merge(method=0, fill_value=None)
@@ -423,21 +462,21 @@ def read_day(rows, t0, fs, inv=None, band=None):
             parts = tr.split()
         else:
             parts = [tr]
-        for p in parts:
+        for p in [q for part in parts for q in ([part] if inv is None else response_epochs(part, inv))]:
             if p.stats.npts <= 2 * guard + 1:
                 continue
-            off = (p.stats.starttime.timestamp - t0) * raw_fs
-            if abs(off - round(off)) > 0.05:  # not on the sample grid: resample onto it (Lanczos)
+            grid = (p.stats.starttime.timestamp - t0) * raw_fs
+            if abs(grid - round(grid)) > 0.05:  # not on the sample grid: resample onto it (Lanczos)
                 p.data = np.asarray(p.data, np.float64)
-                p.interpolate(raw_fs, starttime=obspy.UTCDateTime(t0 + np.ceil(off) / raw_fs), method="lanczos", a=20)
+                p.interpolate(raw_fs, starttime=obspy.UTCDateTime(t0 + np.ceil(grid) / raw_fs), method="lanczos", a=20)
             if inv is not None:
                 remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
             pieces.append((k0, np.asarray(p.data, np.float64)))
-    lo = np.ceil((rows[0].get("on", -np.inf) - t0) * raw_fs)  # the raw samples within the station's time at
-    hi = np.ceil((rows[0].get("off", np.inf) - t0) * raw_fs)  # this place (lant.stations: moved), [lo, hi)
+    lo = np.ceil((on - t0) * raw_fs)  # the raw samples within the station's time at this place, [lo, hi)
+    hi = np.ceil((off - t0) * raw_fs)
     cut = [(int(max(a, lo)), int(min(a + d.size, hi))) for a, d in pieces]
-    pieces = [(b0, d[b0 - a : b1 - a]) for (a, d), (b0, b1) in zip(pieces, cut) if b1 > b0]
+    pieces = [(b0, d[b0 - a : b1 - a]) for (a, d), (b0, b1) in zip(pieces, cut) if b1 - b0 > 2 * guard + 1]
     pieces = [(a, d) for a, d in pieces if a + d.size > 0 and a < nout * q]
     if not pieces:
         return None, None

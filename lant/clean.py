@@ -31,7 +31,7 @@ from . import resources, stations
 from .step import Step
 
 READ_THREADS = 4
-DAY_FORMAT = 2  # the cleaned days of an older lant are cleaned again
+DAY_FORMAT = 3  # the cleaned days of an older lant are cleaned again (3: the guard covers the response taper)
 SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
 
@@ -64,13 +64,13 @@ def load_day(path, names=None):
     return [have[rows[i]] for i in order], x, ok, attrs
 
 
-def _sources(recs, names, t0, fs):
+def _sources(recs, names, t0, fs, band=None):
     """Fingerprint of what a day is read from: per station, the channel and every raw file read (path, size,
     modification time, SAC cmpinc), with those just outside the day that the low-pass reads, and the station's time
     at its place when the table gives one.  A change of any of them cleans the day again."""
     rows = []
     for s in names:
-        extra = R.read_margin(recs[s][0]["fs"], fs)[2]
+        extra = R.read_margin(recs[s][0]["fs"], fs, band)[2]
         rows += sorted(
             (s, r["network"], r["station"], r["location"], r["channel"], r["fs"], r["file"], r["size"], r["mtime"])
             + (r["cmpinc"], r.get("on"), r.get("off"))
@@ -116,7 +116,8 @@ def _one_day(t0):
     name = R.day_name(t0)
     path = os.path.join(G["out_dir"], name + ".h5")
     want = sorted(s for s, rows in recs.items() if any(r["end"] > t0 and r["start"] < t0 + R.DAY for r in rows))
-    src = _sources(recs, want, t0, opt["fs"])
+    band = tuple(opt["prefilter_hz"]) if G.get("inv") is not None else None
+    src = _sources(recs, want, t0, opt["fs"], band)
     if _reusable(path, opt, src):
         with h5py.File(path, "r") as h:
             names = [s.decode() for s in h["stations"][:]]
@@ -125,7 +126,6 @@ def _one_day(t0):
             G["done"].value += len(want)
         return name, "reused (same settings and raw files)", hours
     start = time.time()
-    band = tuple(opt["prefilter_hz"]) if G.get("inv") is not None else None
     nout = int(round(R.DAY * opt["fs"]))
     X = np.zeros((len(want), nout), np.float32)
     OK = np.zeros((len(want), nout), bool)
