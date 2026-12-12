@@ -50,12 +50,12 @@ def line_alias_frequency(freqs, c, spacing):
 
 
 def rising(freqs, c, u, resolved=0.0):
-    """Frequency bands [(f0, f1)] where the reference has U > c, i.e. c rises with frequency (anomalous
-    dispersion), by more than `resolved` (km/s; for an F-J reference the velocity step of the image: a smaller rise
+    """Frequency bands [(f0, f1)] where c rises with frequency (anomalous dispersion): the reference has U > c, or
+    U <= 0 where it rises steeply (d ln c / d ln f >= 1), by more than `resolved` (km/s; for an F-J reference the velocity step of the image: a smaller rise
     is below what the picks resolve)."""
     from .signal import runs_of
 
-    up = np.isfinite(c) & np.isfinite(u) & (u > c)
+    up = np.isfinite(c) & ((u > c) | (u <= 0))
     out = []
     for k0, k1 in runs_of(up):
         start = max(k0 - 1, 0)  # c before the rise

@@ -377,6 +377,8 @@ def test_rising_reference_is_reported():
     c[5:8] = c[4] * np.array([1.01, 1.02, 1.01])  # a bump: c rises with frequency
     bands = reference.rising(f, c, reference.group_velocity(f, c))
     assert len(bands) == 1 and f[4] <= bands[0][0] <= bands[0][1] <= f[8]
+    c = 1.0 * f**1.5  # rising steeply (d ln c / d ln f > 1): U < 0, which U > c alone missed
+    assert (reference.group_velocity(f, c) < 0).all() and reference.rising(f, c, reference.group_velocity(f, c))
 
 
 def test_rise_below_the_resolution_is_not_reported():
