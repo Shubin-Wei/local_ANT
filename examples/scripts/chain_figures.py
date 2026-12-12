@@ -262,7 +262,7 @@ def fig_inversion(kind, out_2, out):
     x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
     V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
     ck = os.path.join(out_2, "5_checker_1km", "data")
-    _, _, _, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])
+    _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])  # without the fixed half-space of V
     _, _, _, (Ct,) = model_grid(os.path.join(ck, "model.csv"), [3], masked=False)  # input, outlined everywhere
     rec = np.loadtxt(os.path.join(ck, "recovery.csv"), delimiter=",", skiprows=1)
     clim = 5 * np.ceil(np.nanmax(np.abs(Ct)) / 5)
@@ -317,19 +317,19 @@ def fig_inversion(kind, out_2, out):
         Xf, Zf = np.meshgrid(xf, zf)
         pts = np.c_[Xf.ravel(), Zf.ravel()]
 
-        def sec(A):
-            return RegularGridInterpolator((x, dep), A[:, ky, :], bounds_error=False)(pts).reshape(Xf.shape)
+        def sec(A, d=dep):
+            return RegularGridInterpolator((x, d), A[:, ky, :], bounds_error=False)(pts).reshape(Xf.shape)
 
         lant = sec(V)
         t = np.where(np.isfinite(lant), 100 * D.anomaly(Xf, np.full_like(Xf, arrays.LINE_Y), Zf), np.nan)
         lim = 5 * np.ceil(np.nanpercentile(np.abs(t), 99) / 5)
-        rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr), None, clim))
+        rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr, dep_c), None, clim))
         for r, (v, what, vl) in enumerate(rows):
             ax = fig.add_subplot(gs[r, 0])
             im = ax.pcolormesh(xf, zf, v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud", rasterized=True)
             ax.set(ylim=(dep[-1], 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r == 2 else "")
             if what is None:
-                ax.contour(xf, zf, np.where(np.isfinite(lant), sec(Ct), np.nan), levels=[0], colors="0.35",
+                ax.contour(xf, zf, np.where(np.isfinite(lant), sec(Ct, dep_c), np.nan), levels=[0], colors="0.35",
                            linewidths=0.5)  # fmt: skip
                 title(ax, "c", "checkerboard, along the line")
                 ax.set_title(scores(slice(None)), loc="right", fontsize=7.5)
