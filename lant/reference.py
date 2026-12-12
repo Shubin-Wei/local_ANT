@@ -180,11 +180,14 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
         log("F-J spectrum: reused from fj.h5")
     else:
         near = dist <= (np.inf if d["fj_max_distance_km"] is None else float(d["fj_max_distance_km"]))
-        if near.sum() < 2:
+        n = len(np.unique(np.round(dist[near], 6)))  # the distances of the F-J integral (fj.fj_integral)
+        if n < 2:
             raise ConfigError(
-                "disp.fj_max_distance_km = %s leaves %d pair%s (the shortest pair is %.3g km)"
-                % (d["fj_max_distance_km"], near.sum(), "" if near.sum() == 1 else "s", dist.min())
-            )
+                "the F-J spectrum needs pairs at two distances at least: %d pair%s at %d distance%s within "
+                "disp.fj_max_distance_km = %s (the shortest pair is %.3g km)"
+                % (near.sum(), "" if near.sum() == 1 else "s", n, "" if n == 1 else "s", d["fj_max_distance_km"],
+                   dist.min())
+            )  # fmt: skip
         log(
             "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])

@@ -278,8 +278,11 @@ def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
         ref["fj_image"], fj.image(_spectra(ccf[near], freqs), dist[near], freqs, ref["fj_c"]), rtol=1e-12
     )
     cfg["disp"]["fj_max_distance_km"] = 0.6  # one pair
-    with pytest.raises(ValueError, match="leaves 1 pair"):
+    with pytest.raises(ValueError, match="1 pair at 1 distance"):
         reference.build(cfg, _spectra(ccf, freqs), dist, freqs, log=lambda *a: None)
+    cfg["disp"]["fj_max_distance_km"] = None  # three pairs of an equilateral triangle: one distance
+    with pytest.raises(ValueError, match="3 pairs at 1 distance"):
+        reference.build(cfg, _spectra(ccf[:3], freqs), np.full(3, 2.0), freqs, log=lambda *a: None)
 
 
 def test_group_velocity_of_the_reference():
