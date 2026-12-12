@@ -294,8 +294,8 @@ class Progress:
                 self.say("  final model: residuals after weighting, mean %s, standard deviation %s" % (mean, std))
             elif "LSMR stopped before converging" in line:
                 self.say("  iteration %d:%s" % (self.it, line))
-            elif "th iteration" in line:
-                self.it = int(line.split("th")[0])
+            elif "th iteration" in line:  # counted above (DSurfTomo's I2 prints ** from the 100th)
+                pass
             elif "rms of residual" in line:
                 mean, std = line.split(":")[1].split()[:2]
                 self.say(

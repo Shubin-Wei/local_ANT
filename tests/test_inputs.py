@@ -963,3 +963,15 @@ def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
     p.write_text("output_dir: out\ndata:\n  start_date: '2024-01-01'\n  end_date: 2024-01-03\n")
     d = config.load(str(p))["data"]
     assert d["start_date"] == datetime.date(2024, 1, 1) and d["end_date"] == datetime.date(2024, 1, 3)
+
+
+def test_progress_past_the_99th_iteration():
+    """DSurfTomo's I2 prints ** from the 100th iteration; the progress lines took the number from it."""
+    from lant.inversion.run import Progress
+
+    said = []
+    p = Progress(said.append)
+    for _ in range(100):
+        p.write("computing sensitivity matrix...\n")
+    p.write("**th iteration...\n mean,std_devs and rms of residual after weighting:   1.0  2.0  3.0\n")
+    assert said[-1].startswith("  iteration 100: residuals")
