@@ -1,16 +1,19 @@
 """Choice of the smoothing weight (lant lcurve): the L-curve (Hansen 1992, SIAM Review 34, 561-580).
 
 The inversion of lant inv (its starting model, grid, data and every setting but inv.weight) is run again for each
-weight given; for each final model the rms travel-time residual of the kept travel times (s) and the rms roughness
+weight given; for each final model the rms travel-time residual (s) and the rms roughness
 of its perturbation from the starting model, |L (m - m0)| / sqrt(n) (km/s; L the Laplacian of the regularization,
-model_regularization) are written and drawn on logarithmic axes.  A weight too small fits the noise with a rough
+model_regularization) are written and drawn on logarithmic axes.  The residual is taken over the travel times that
+every weight kept (the rejection of inv.outlier_mad depends on the model): on travel times kept by some weights
+only, the curve would move with the data left out as well as with the smoothing.  A weight too small fits the noise with a rough
 model, one too large smooths away what the data require; the corner of the curve between the two branches is the
 usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
 the polyline through the weights given).  The weight has to be chosen for each data set: the travel times and their
 errors grow with the size of the array.
 
 Results in OUTPUT/5_lcurve/data (the figure in its figures/):
-  lcurve.csv    weight, rms residual of the final model (s), rms roughness (km/s), travel times kept
+  lcurve.csv    weight, rms residual of the final model over the travel times every weight kept (s), rms
+                roughness (km/s), travel times this weight kept
 """
 
 import os
@@ -42,11 +45,10 @@ def roughness(pdir):
     return float(np.sqrt(np.mean(lx**2)))
 
 
-def misfit(pdir):
-    """rms residual (s) of the travel times kept for the final model, and their number."""
+def residuals(pdir):
+    """Residuals (s) of the final model and which travel times it kept, in the order of surfdata.dat."""
     last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
-    k = last[:, 5] > 0
-    return float(np.sqrt(np.mean((last[k, 2] - last[k, 1]) ** 2))), int(k.sum())
+    return last[:, 2] - last[:, 1], last[:, 5] > 0
 
 
 def corner(x, y):
@@ -68,8 +70,8 @@ def run(cfg, weights=WEIGHTS):
 
     C.check_inv(cfg)
     weights = sorted(float(w) for w in weights)
-    if len(weights) < 3 or weights[0] <= 0:
-        raise C.ConfigError("lant lcurve --weights: at least three positive weights")
+    if len(set(weights)) < 3 or not 0 < weights[0] <= weights[-1] < np.inf or len(set(weights)) < len(weights):
+        raise C.ConfigError("lant lcurve --weights: at least three different positive weights")
     src = data_dir(cfg, INV_DIR, PROJECT)
     need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
     with Step(cfg, FOLDER, ["data", "inv", "cores"]) as step:
@@ -95,11 +97,16 @@ def run(cfg, weights=WEIGHTS):
             P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods)
             step.say("weight %g:" % w)
             dsurf_main.run(pdir, "DSurfTomo.in", n_cores, screen=Progress(step.say), write_iterations=False)
-            rms, kept = misfit(pdir)
-            rows.append((w, rms, roughness(pdir), kept))
-            step.say("  weight %g: rms residual %.4g s, rms roughness %.4g km/s" % rows[-1][:3])
+            res, kept = residuals(pdir)
+            rows.append((w, res, kept, roughness(pdir)))
+            step.say(
+                "  weight %g: rms residual %.4g s (the %d travel times kept), rms roughness %.4g km/s"
+                % (w, np.sqrt(np.mean(res[kept] ** 2)), kept.sum(), rows[-1][3])
+            )
             shutil.rmtree(pdir)
-        a = np.array(rows)
+        common = np.logical_and.reduce([r[2] for r in rows])
+        step.say("travel times kept by every weight: %d of %d" % (common.sum(), common.size))
+        a = np.array([(w, np.sqrt(np.mean(res[common] ** 2)), rough, kept.sum()) for w, res, kept, rough in rows])
         np.savetxt(
             step.path("lcurve.csv"),
             a,
