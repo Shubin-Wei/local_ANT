@@ -131,7 +131,7 @@ def _one_day(t0):
             with G["done"].get_lock():
                 G["done"].value += 1
 
-    with ThreadPoolExecutor(min(READ_THREADS, G["threads"])) as ex:
+    with ThreadPoolExecutor(G["threads"]) as ex:
         for s, got in ex.map(read, want):
             if isinstance(got, Exception):
                 failed.append("%s: %s" % (s, got))
@@ -216,8 +216,11 @@ def run(cfg):
         raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
         day_bytes = len(names) * R.DAY * opt["fs"] * 5 + READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
-        threads = max(1, n_cores // nproc)
-        step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, day_bytes / 1e9))
+        threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
+        step.say(
+            "days in parallel: %d, stations read at once in each: %d (about %.1f GB per day)"
+            % (nproc, threads, day_bytes / 1e9)
+        )
         out_dir = step.path("days")
         os.makedirs(out_dir, exist_ok=True)
         shared = dict(opt=opt, records=recs, out_dir=out_dir, inv=inv)
