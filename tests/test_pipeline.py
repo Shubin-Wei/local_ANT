@@ -86,6 +86,9 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         assert h["sta1"][:].astype(str).tolist() == ["XX.A"] and h["sta2"][:].astype(str).tolist() == ["XX.B"]
         assert h["count"][0] > 0
 
+    with pytest.raises(config.ConfigError, match="leaves no pair"):  # it ran through every day to an empty stack
+        correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=0.5)))
+
     def stop(*args):
         raise RuntimeError("disk full")
 

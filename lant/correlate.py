@@ -393,6 +393,8 @@ def run(cfg):
         if len(names) < 2:
             raise R.DataError("fewer than two cleaned stations (after data.exclude_stations)")
         iu, ju, dist, az = pairs_of(names, coords, cfg["cc"]["max_distance_km"])
+        if not iu.size:
+            raise C.ConfigError("cc.max_distance_km %g km leaves no pair" % float(cfg["cc"]["max_distance_km"]))
         step.say(
             "%d stations, %d pairs, %d cleaned days (%s to %s) at %g Hz"
             % (
@@ -455,6 +457,11 @@ def run(cfg):
         step.say("stacking %d days" % len(files))
         ccf, cnt = stack_days(files, iu.size, nlag)
         valid = cnt > 0
+        if not valid.any():
+            raise R.DataError(
+                "no pair has a segment of cc.segment_s that both its stations recorded without a gap (see the "
+                "availability in 1_clean)"
+            )
         lines = detect_spectral_lines(ccf[valid], fs, opt["fmin"], opt["fmax"]) if valid.any() else []
         notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
         if lines and not notches:
