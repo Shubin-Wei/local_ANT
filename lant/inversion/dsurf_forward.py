@@ -59,8 +59,9 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True):
 
 
 def grid_constants(control, real):
-    """dvx, dvz, gox, goz in radians, computed as CalSurfG (REAL pi, x = colatitude)."""
-    pi = real(PI32)
+    """dvx, dvz, gox, goz in radians, computed as CalSurfG (x = colatitude; REAL pi in single precision, and in double
+    the pi of the station positions, dsurf_input)."""
+    pi = real(PI32) if real is np.float32 else np.pi
     dvx = real(control.dvxd) * pi / real(180.0)
     dvz = real(control.dvzd) * pi / real(180.0)
     gox = (real(90.0) - real(control.goxd)) * pi / real(180.0)

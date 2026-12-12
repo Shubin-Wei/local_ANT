@@ -38,7 +38,7 @@ def test_control_reads_list_directed_records(tmp_path):
     assert (c.nx, c.ny, c.nz, c.nsrc, c.kmax) == (5, 6, 3, 3, 3)
     # Periods may continue on the next line, as a Fortran list-directed READ does.
     assert c.periods_rc.tolist() == [0.2, 0.5, 1.0]
-    assert c.goxd.dtype == np.float32 and c.goxd == np.float32(30.02)
+    assert c.goxd.dtype == np.float64 and c.goxd == 30.02  # lant: positions in double precision
 
 
 def test_measurements_follow_main_grouping_and_overwrite(tmp_path):
@@ -59,19 +59,18 @@ def test_measurements_follow_main_grouping_and_overwrite(tmp_path):
     assert m.receivers[(0, 0, 0)][2] == 4 and m.receivers[(0, 0, 1)][2] == 1
     assert m.receiver_arrays(np.array([0]), np.array([0]), np.array([0]))[2].tolist() == [4]
     assert len(m.receivers) == 4  # entries only for the receivers read, not (periods x sources x receivers)
-    assert len(m.observed) == 5 and m.observed.dtype == np.float32
+    assert len(m.observed) == 5 and m.observed.dtype == np.float32 and m.scx.dtype == np.float64
 
 
-def test_single_precision_coordinates_and_haversine():
-    x = di.colatitude_radians(30.0)
-    assert x.dtype == np.float32
-    assert x == (np.float32(90) - np.float32(30)) * di.PI32 / np.float32(180)
-    a = (di.colatitude_radians(30.0), di.longitude_radians(100.0))
-    b = (di.colatitude_radians(30.0), di.longitude_radians(100.01))
+def test_positions_and_haversine_in_double_precision():
+    """REAL radians resolve about 1.5 m at 115 E: the observed time of a 100 m pair was off by up to 0.2 %."""
+    a = (di.colatitude_radians(35.0), di.longitude_radians(115.0))
+    b = (
+        di.colatitude_radians(35.0),
+        di.longitude_radians(115.0 + 0.1 / (6371 * math.radians(1) * math.cos(math.radians(35)))),
+    )
     d = di.delsph(*a, *b)
-    expected = 6371 * math.radians(0.01) * math.cos(math.radians(30))
-    # REAL radians of 100.01 deg carry ~1e-7 rad error, i.e. ~0.6 m here: the reference's own precision.
-    assert d.dtype == np.float32 and abs(float(d) - expected) < 2e-3
+    assert abs(d - 0.1) < 1e-9
 
 
 def test_model_records_may_span_lines(tmp_path):

@@ -12,8 +12,8 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
    threshold0 (``dsurf_input.read_control``); the log file ``<input>.log`` and
    its header (155-207). Rayleigh phase and group velocities (kmaxLc = kmaxLg = 0).
 3. Measurements (217-285): grouping by period block, colatitude/longitude in
-   REAL radians, REAL delsph distance and obst = dist / velocity, file order
-   (``dsurf_input.read_measurements``).
+   radians, delsph distance and obst = dist / velocity, file order
+   (``dsurf_input.read_measurements``; lant: positions in double precision).
 4. Allocation (286-309): maxvp = (nx-2)(ny-2)(nz-1).  lant: no sparse
    reserve (maxnar = spfra x ...): the arrays are sized from the data; the
    spfra line of DSurfTomo.in is read and not used.

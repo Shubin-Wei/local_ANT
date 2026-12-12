@@ -3,14 +3,15 @@
 Mirrors DSurfTomo a651faf (MIT): list-directed reads of DSurfTomo.in and MOD,
 the measurement grouping of surfdata.dat (a new period block restarts the source
 counter, so a period that reappears later overwrites its earlier sources), the
-single-precision conversion to colatitude/longitude radians, and the
-single-precision haversine of delsph.f90 for observed times. Every real value
-the Fortran stores as REAL is kept as float32 here so the compatible forward
-core starts from identical numbers.
+conversion to colatitude/longitude radians, and the haversine of delsph.f90
+for observed times. Every real value the Fortran stores as REAL is kept as
+float32 here, except (lant) the positions: the grid origin and spacing, the
+stations' colatitudes and longitudes and their distances are read in double
+precision.  A REAL longitude in radians resolves about 1.5 m at 115 E, and the
+observed time of a 100 m pair (REAL distance / velocity) was off by up to
+0.2 %; the forward runs in double precision as well (dsurf_main.REAL_FORWARD).
 """
 
-import ctypes
-import ctypes.util
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,8 +87,8 @@ def read_control(path):
         r.skip()
     datafile = r.read(1)[0]
     nx, ny, nz = (int(v) for v in r.read(3))
-    goxd, gozd = (F32(v) for v in r.read(2))
-    dvxd, dvzd = (F32(v) for v in r.read(2))
+    goxd, gozd = (np.float64(v) for v in r.read(2))  # lant: double (module text)
+    dvxd, dvzd = (np.float64(v) for v in r.read(2))
     nsrc = int(r.read(1)[0])
     weight, damp = (F32(v) for v in r.read(2))
     minthk = F32(r.read(1)[0])
@@ -132,64 +133,41 @@ def read_control(path):
 
 
 def colatitude_radians(lat):
-    """(90.0 - lat) * pi / 180.0 in single precision, as main.f90."""
-    return (F32(90.0) - F32(lat)) * PI32 / F32(180.0)
+    """(90.0 - lat) * pi / 180.0, as main.f90 but in double precision (module text)."""
+    return (90.0 - float(lat)) * math.pi / 180.0
 
 
 def longitude_radians(lon):
-    return F32(lon) * PI32 / F32(180.0)
+    return float(lon) * math.pi / 180.0
 
 
 def delsph(flat1, flon1, flat2, flon2):
-    """delsph.f90: haversine in REAL arithmetic, R = 6371 km, colatitude inputs."""
-    # Python floats would promote to double; every step is rounded to float32 like the Fortran.
-    flat1, flon1, flat2, flon2 = F32(flat1), F32(flon1), F32(flat2), F32(flon2)
-    pi = F32(3.1415926535898)
-    dlat = flat2 - flat1
-    dlon = flon2 - flon1
-    lat1 = pi / F32(2) - flat1
-    lat2 = pi / F32(2) - flat2
-    s1 = _sinf(dlat / F32(2))
-    s2 = _sinf(dlon / F32(2))
-    a = s1 * s1 + s2 * s2 * _cosf(lat1) * _cosf(lat2)
-    c = F32(2) * _atan2f(np.sqrt(a), np.sqrt(F32(1) - a))
-    return F32(6371.0) * c
-
-
-def _single(name, nargs):
-    """The C library's single-precision function, which gfortran calls for REAL sin/cos/atan2."""
-    path = ctypes.util.find_library("m")
-    function = getattr(ctypes.CDLL(path), name, None) if path else None
-    if function is None:  # double precision rounded to REAL; may differ in the last bit
-        double = getattr(math, name[:-1])
-        return lambda *x: F32(double(*map(float, x)))
-    function.restype = ctypes.c_float
-    function.argtypes = [ctypes.c_float] * nargs
-    return lambda *x: F32(function(*map(float, x)))
-
-
-_sinf, _cosf, _atan2f = _single("sinf", 1), _single("cosf", 1), _single("atan2f", 2)
+    """delsph.f90: haversine, R = 6371 km, colatitude inputs (lant: in double precision, module text)."""
+    dlat, dlon = flat2 - flat1, flon2 - flon1
+    lat1, lat2 = 0.5 * math.pi - flat1, 0.5 * math.pi - flat2
+    a = math.sin(dlat / 2) ** 2 + math.sin(dlon / 2) ** 2 * math.cos(lat1) * math.cos(lat2)
+    return 6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
 @dataclass
 class Measurements:
     """main.f90 arrays (0-based here) plus the order in which CalSurfG visits rows."""
 
-    scx: np.ndarray  # (kmax, nsrc) float32 source colatitude, rad
-    scz: np.ndarray  # (kmax, nsrc) float32 source longitude, rad
+    scx: np.ndarray  # (kmax, nsrc) float64 source colatitude, rad
+    scz: np.ndarray  # (kmax, nsrc) float64 source longitude, rad
     period: np.ndarray  # (kmax, nsrc) period index of each source line (1-based)
     nrc1: np.ndarray  # (kmax, nsrc) receivers per source
     nsrc1: np.ndarray  # (kmax,) sources per period block
-    # (knum - 1, source, receiver) -> (colatitude, longitude in rad float32, index of the surfdata.dat row that set
+    # (knum - 1, source, receiver) -> (colatitude, longitude in rad float64, index of the surfdata.dat row that set
     # it): main.f90's rcx, rcz arrays (kmax, nsrc, nrc), whose size grows with the square of the stations, by entry
     receivers: dict
     observed: np.ndarray  # (rows in file,) float32 delsph distance / velocity, file order
-    distance: np.ndarray  # (rows in file,) float32 km
+    distance: np.ndarray  # (rows in file,) float32 km (computed in double)
 
     def receiver_arrays(self, kk, ss, rr):
         """-> (colatitude, longitude, file row) of the entries (kk, ss, rr) (0-based knum)."""
         a = np.array([self.receivers[key] for key in zip(kk.tolist(), ss.tolist(), rr.tolist())]).reshape(-1, 3)
-        return a[:, 0].astype(F32), a[:, 1].astype(F32), a[:, 2].astype(np.int64)
+        return a[:, 0], a[:, 1], a[:, 2].astype(np.int64)
 
     def calsurfg_rows(self):
         """(knum, source, receiver) of every predicted row, in CalSurfG order (1-based knum)."""
@@ -214,7 +192,7 @@ def read_measurements(path, control):
     """Parse surfdata.dat with the grouping and overwrite rules of main.f90."""
     kmax, ns = control.kmax, control.nsrc
     nrc = ns
-    scx, scz = np.zeros((kmax, ns), F32), np.zeros((kmax, ns), F32)
+    scx, scz = np.zeros((kmax, ns)), np.zeros((kmax, ns))
     period = np.zeros((kmax, ns), np.int64)
     nrc1 = np.zeros((kmax, ns), np.int64)
     nsrc1 = np.zeros(kmax, np.int64)
@@ -226,7 +204,7 @@ def read_measurements(path, control):
     for number, line in enumerate(Path(path).read_text().splitlines(), 1):
         if line.startswith("#"):
             fields = line.split()
-            lat, lon, p, wave, kind = F32(fields[1]), F32(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
+            lat, lon, p, wave, kind = float(fields[1]), float(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
             if (wave, kind) not in ((2, 0), (2, 1)):
                 raise NotImplementedError("line %d: only Rayleigh phase (2 0) and group (2 1) velocities" % number)
             n_of = krc if kind == 0 else krg
@@ -248,7 +226,7 @@ def read_measurements(path, control):
             if source is None:
                 raise ValueError("line %d: receiver before any source line" % number)
             fields = line.split()
-            lat, lon, velocity = F32(fields[0]), F32(fields[1]), F32(fields[2])
+            lat, lon, velocity = float(fields[0]), float(fields[1]), F32(fields[2])
             istep1 += 1
             if istep1 > nrc:
                 raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
