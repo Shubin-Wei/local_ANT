@@ -223,3 +223,25 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert os.path.exists(data / "vs_model.csv")
     with pytest.raises(config.ConfigError, match="not below"):  # vs_max from the starting model, below the vs_min given
         inv.run(_chain_config(tmp, vs_min_kms=6.0))
+
+
+def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path):
+    """The progress counted the pairs without data (no_data at once) with those measured: 36 / 36 for 31 measured."""
+    import shutil
+
+    from lant import dispersion as D
+    from lant.reference import group_velocity
+
+    stack = tmp_path / "stack.h5"
+    shutil.copy(correlations / "out" / "2_cc" / "data" / "stack.h5", stack)
+    with h5py.File(str(stack), "r+") as h:
+        h["count"][:5] = 0
+        npair = h["count"].size
+    days = sorted(str(p) for p in (correlations / "out" / "2_cc" / "data" / "days").iterdir())
+    f = grid_freqs(1.0, 4.0)
+    said = []
+    p = disp_run.settings(_chain_config(correlations))
+    m = D.measure_all(str(stack), days, f, C_TRUE(f), group_velocity(f, C_TRUE(f)), p, [3.5, 1.5], 2, said.append)
+    assert said[-1] == "  pairs measured: %d / %d" % (npair - 5, npair - 5)
+    assert (m["reason"][:5] == D.REASONS["no_data"]).all() and (m["reason_u"][:5] == D.REASONS["no_data"]).all()
+    assert np.isfinite(m["c"][5:]).any()

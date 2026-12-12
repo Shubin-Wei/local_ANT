@@ -388,10 +388,7 @@ def _chunk(idx):
         subs = apply_notches(subs, fs, G["notches"])
     total = x * cnt[:, None]
     res = []
-    for q in range(len(idx)):
-        if cnt[q] == 0:
-            res.append(empty_result(len(G["freqs"]), REASONS["no_data"]))
-            continue
+    for q in range(len(idx)):  # pairs with data only (measure_all)
         pos, neg = branches(x[q : q + 1], fs, maxlag)
         side = side_of(pos[0], neg[0], dist[q], fs, G["vel"], G["freqs"][0], G["p"]["branch"])
         sym = one_sided(pos[0], neg[0], side)
@@ -447,6 +444,7 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
     with h5py.File(stack_path, "r") as h:
         npair, nlag = h["ccf"].shape
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
+        have = np.flatnonzero(h["count"][:] > 0)  # the pairs with data; the others: no_data
     shared = dict(
         stack=stack_path,
         day_files=day_files,
@@ -464,12 +462,13 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
         with h5py.File(f, "r") as h:
             nsub += h["count"].shape[0]
     # pairs per task: enough tasks for the cores, and the sub-stacks of a task within about 200 MB
-    size = max(1, min(50, npair // (4 * n_cores) or 1, int(2e8 // (8 * max(1, nsub) * nlag))))
-    chunks = [np.arange(i, min(npair, i + size)) for i in range(0, npair, size)]
+    size = max(1, min(50, have.size // (4 * n_cores) or 1, int(2e8 // (8 * max(1, nsub) * nlag))))
+    chunks = [have[i : i + size] for i in range(0, have.size, size)]
     nf = len(freqs)
     out = {k: np.full((npair, nf), np.nan) for k in ("c", "sigma", "u", "u_sigma", "snr")}
-    out["reason"] = np.zeros((npair, nf), np.int32)
-    out["reason_u"] = np.zeros((npair, nf), np.int32)
+    out["reason"] = np.full((npair, nf), REASONS["no_data"], np.int32)
+    out["reason"][have] = 0
+    out["reason_u"] = out["reason"].copy()
     out["side"] = np.zeros(npair, np.int8)
     done = 0
     with processes(max(1, min(n_cores, len(chunks))), initializer=_init, initargs=(shared,)) as ex:
@@ -479,6 +478,6 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
                 for k in out:
                     out[k][q] = r[k]
             done += len(idx)
-            if done == npair or done % max(size, npair // 10) < len(idx):
-                log("  pairs measured: %d / %d" % (done, npair))
+            if done == have.size or done % max(size, have.size // 10) < len(idx):
+                log("  pairs measured: %d / %d" % (done, have.size))
     return out
