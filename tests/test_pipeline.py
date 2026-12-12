@@ -191,3 +191,5 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
         if "start_model_file" in settings:
             assert np.isnan(fit["v_start_model_kms"]).all()
     assert os.path.exists(data / "vs_model.csv")
+    with pytest.raises(config.ConfigError, match="not below"):  # vs_max from the starting model, below the vs_min given
+        inv.run(_chain_config(tmp, vs_min_kms=6.0))

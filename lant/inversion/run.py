@@ -190,6 +190,10 @@ def run(cfg):
                 "1.4 x the fastest Vs of the starting model, rounded up",
             )
         )
+        if not inv["vs_min"] < inv["vs_max"]:  # one bound given, the other from the starting model
+            raise C.ConfigError(
+                "inv.vs_min_kms %g is not below inv.vs_max_kms %g" % (float(inv["vs_min"]), float(inv["vs_max"]))
+            )
         pdir = step.path(PROJECT)
         if os.path.isdir(pdir):
             shutil.rmtree(pdir)
