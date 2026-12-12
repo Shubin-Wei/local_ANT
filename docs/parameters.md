@@ -41,7 +41,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `segment_s` | init | segment length. Must exceed 2 × maxlag (circular correlation). Suggested: max(2.5 maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the robust standard deviation of its station-day, 1.4826 MAD (Rousseeuw & Croux 1993; Leys et al. 2013), is not used (NoisePy, Jiang & Denolle 2020); 0: off. The log gives the share of segments not used per station |
-| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests the longest that gives 3 to every pair whose stations recorded together for at least 3 h, and lists the pairs lost and the size of `2_cc/data/days` for each length: shorter keeps short overlaps, longer saves disk and time |
+| `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests 24 h when the median pair recorded together for at least 3 days, otherwise the longest that gives the median pair 3, and lists the pairs lost and the size of `2_cc/data/days` for each length: shorter keeps short overlaps, longer saves disk and time |
 | `max_distance_km` | `null` | correlate only pairs up to this distance (saves memory and disk for very large arrays) |
 | `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase: `[[f_Hz, half_width_Hz], ...]`; `null`: none (lant cc lists the lines it finds in the log) |
 
