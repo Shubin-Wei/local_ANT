@@ -83,7 +83,9 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, fmax_hz=2.5)))
     assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and figures
     need(cfg, "2_cc", "stack.h5")  # still the finished step
-    narrow = _config(tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=cc)
+    narrow = _config(  # with a notch: the sub-stacks of the figures get it as well
+        tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=dict(cc, notch_hz=[[1.0, 0.05]])
+    )
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
     table = tmp_path / "stations.csv"
@@ -94,7 +96,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     table.write_text(text)
 
     cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
-    with pytest.raises(StepError, match="cc.max_distance_km changed since `lant cc` ran"):
+    with pytest.raises(StepError, match="cc.max_distance_km.* changed since `lant cc` ran"):
         export.run(cfg, str(tmp_path / "sac2"))
     correlate.run(cfg)  # the day for the remaining pair: computed again, not reused
     assert "reused" not in (tmp_path / "out" / "2_cc" / "log.txt").read_text().split("=" * 116)[-1]

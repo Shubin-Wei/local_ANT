@@ -35,6 +35,7 @@ Redraw them from an existing 2_cc:  python -m lant.plotting.cc_figures -c config
 """
 
 import argparse
+import json
 import math
 import os
 
@@ -359,6 +360,10 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
     n = len(X)
     if n < 2:
         return
+    from ..correlate import apply_notches
+
+    with h5py.File(step.path("stack.h5"), "r") as h:  # the notches of the stack (cc.notch_hz) on its sub-stacks
+        X = apply_notches(X, fs, json.loads(h.attrs["notches_hz"]))
     v_fast, v_slow = vel
     lag = (np.arange(X.shape[1]) - X.shape[1] // 2) / fs
     sos = _sos(fs, band)
