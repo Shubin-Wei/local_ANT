@@ -7,6 +7,7 @@ can be filled in step by step.
 """
 
 import copy
+import datetime
 import difflib
 import math
 import os
@@ -64,21 +65,46 @@ def _is_number(v):
 
 
 def _check_numbers(cfg):
-    """The numeric settings are finite numbers (not text, not .nan or .inf), the lists of NUMBER_LISTS of them."""
+    """The numeric settings are finite numbers (not text, not .nan or .inf), whole numbers where the template has one
+    (a sub-stack length of 2.9 h would be taken as 2), and the lists of NUMBER_LISTS lists of them."""
     tpl = defaults()
     keys = set(NUMBERS)
     for sec, values in tpl.items():
         if isinstance(values, dict):
             keys |= {"%s.%s" % (sec, k) for k, v in values.items() if _is_number(v)}
     keys |= {k for k, v in tpl.items() if _is_number(v)}
-    bad = [k for k in sorted(keys) if get(cfg, k) is not None and not _is_number(get(cfg, k))]
+    # null only where the template has null (lant derives the value); a number of the template has to stay one
+    bad = [k for k in sorted(keys) if not _is_number(get(cfg, k)) and (get(cfg, k) is not None or k not in NUMBERS)]
 
     def flat(v):
         return [x for e in v for x in flat(e)] if isinstance(v, (list, tuple)) else [v]
 
-    bad += [k for k in NUMBER_LISTS if get(cfg, k) is not None and not all(_is_number(x) for x in flat(get(cfg, k)))]
+    lists = [k for k in NUMBER_LISTS if get(cfg, k) is not None]
+    bad += [k for k in lists if not isinstance(get(cfg, k), (list, tuple))]
+    bad += [k for k in lists if not all(_is_number(x) for x in flat(get(cfg, k)))]
     if bad:
-        raise ConfigError("%s must be finite numbers" % ", ".join(bad))
+        raise ConfigError("%s must be finite numbers (a list where the template has one)" % ", ".join(bad))
+    whole = [k for k in sorted(keys) if type(get(tpl, k)) is int and not float(get(cfg, k)).is_integer()]
+    if whole:
+        raise ConfigError("%s must be whole numbers" % ", ".join(whole))
+
+
+def _check_dates(cfg):
+    """data.start_date, end_date: YYYY-MM-DD (YAML reads it as a date; text in quotes is converted), the first not
+    after the last.  lant cc compares the dates with the names of the cleaned days."""
+    d = cfg["data"]
+    for k in ("start_date", "end_date"):
+        v = d[k]
+        if isinstance(v, str) and len(v) == 10:
+            try:
+                v = datetime.date.fromisoformat(v)
+            except ValueError:
+                pass
+        if v is not None and not (isinstance(v, datetime.date) and not isinstance(v, datetime.datetime)):
+            raise ConfigError("data.%s must be a day YYYY-MM-DD (or null): %r" % (k, d[k]))
+        d[k] = v
+    if None not in (d["start_date"], d["end_date"]) and d["start_date"] > d["end_date"]:
+        raise ConfigError("data.start_date is after data.end_date")
 
 
 def template_text():
@@ -126,6 +152,8 @@ def load(path):
             raise ConfigError("%s is not valid YAML: %s" % (path, exc)) from exc
     cfg = _merge(defaults(), user)
     base = os.path.dirname(os.path.abspath(path))
+    if cfg["plots"]["relief"] is not None and not isinstance(cfg["plots"]["relief"], str):
+        raise ConfigError("plots.relief must be auto, a grid file or null")
     paths = PATH_KEYS + ([("plots", "relief")] if cfg["plots"]["relief"] != "auto" else [])  # auto: GMT's own
     for key in paths:
         d = cfg
@@ -136,6 +164,7 @@ def load(path):
         if d[key[-1]] is not None:
             d[key[-1]] = os.path.normpath(os.path.join(base, os.path.expanduser(str(d[key[-1]]))))
     _check_numbers(cfg)
+    _check_dates(cfg)
     ex = cfg["data"]["exclude_stations"]
     if not isinstance(ex, list) or not all(isinstance(n, str) for n in ex):
         raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1

@@ -943,3 +943,23 @@ def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
     finally:
         signal.signal(signal.SIGTERM, before[0])
         signal.signal(signal.SIGHUP, before[1])
+
+
+def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
+    import datetime
+
+    p = tmp_path / "c.yaml"
+    for text, why in (
+        ("cc:\n  substack_hours: 2.9\n", "cc.substack_hours must be whole"),  # was taken as 2
+        ("inv:\n  iterations: null\n", "inv.iterations must be finite numbers"),
+        ("inv:\n  depths_km: 1.0\n", "inv.depths_km must be finite numbers"),
+        ("data:\n  start_date: '2024-1-1'\n", "data.start_date must be a day"),  # lant cc compared it as text
+        ("data:\n  start_date: 2024-01-05\n  end_date: 2024-01-01\n", "after"),
+        ("plots:\n  relief: false\n", "plots.relief"),  # was read as a file named False
+    ):
+        p.write_text("output_dir: out\n" + text)
+        with pytest.raises(config.ConfigError, match=why):
+            config.load(str(p))
+    p.write_text("output_dir: out\ndata:\n  start_date: '2024-01-01'\n  end_date: 2024-01-03\n")
+    d = config.load(str(p))["data"]
+    assert d["start_date"] == datetime.date(2024, 1, 1) and d["end_date"] == datetime.date(2024, 1, 3)
