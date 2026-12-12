@@ -690,6 +690,11 @@ def test_moved_instruments_are_one_station_per_place_and_time(tmp_path):
     p.write_text("net,sta,lon,lat,start,end\nXX,A,100,30,2026-09-15,2026-09-18\nXX,A,100.1,30,2026-09-17,\n")
     with pytest.raises(stations.StationError, match="overlap"):
         stations.read_table(str(p))
+    p.write_text("net,sta,lon,lat,start,end\nXX,A,100,30,2026-09-18,2026-09-15\n")  # the dates swapped
+    with pytest.raises(stations.StationError, match="line 2: start is not before end"):
+        stations.read_table(str(p))
+    p.write_text("net,sta,lon,lat,start,end\nXX,A,100,30,1970-01-01,1970-01-02\nXX,A,100,30,,1970-01-01\n")
+    assert sorted(stations.read_table(str(p))) == ["XX.A@1", "XX.A@2"]  # 1970-01-01 (time 0) was taken for no time
 
     day = 86400.0
     rows = [_row("XX", "A", start=0.0, end=10 * day), _row("XX", "B", start=0.0, end=10 * day)]

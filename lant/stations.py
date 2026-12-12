@@ -88,7 +88,12 @@ def read_table(path):
         name = "%s.%s" % (net, sta) if net else sta
         s = dict(network=net, station=sta, lon=lon, lat=lat, elev=elev, line="line %d" % n)
         if "start" in col or "end" in col:
-            s.update(start=t["start"] or -math.inf, end=t["end"] or math.inf)
+            s.update(
+                start=-math.inf if t["start"] is None else t["start"],  # (a time of 0, 1970-01-01, is a time)
+                end=math.inf if t["end"] is None else t["end"],
+            )
+            if s["start"] >= s["end"]:
+                raise StationError("%s line %d: start is not before end" % (path, n))
         epochs.setdefault(name, []).append(s)
     return _named(epochs, path)
 
