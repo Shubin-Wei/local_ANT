@@ -97,8 +97,8 @@ def test_group_velocity_of_exact_correlations():
 
 
 def test_a_group_velocity_whose_own_arrival_failed_stays_rejected():
-    """The instantaneous frequency of the arrival at 2.2 Hz is 2.45 Hz, so the run of good arrivals covers 2.4 Hz,
-    whose own arrival had too low an SNR: its group time is interpolated, but U there stays rejected."""
+    """The instantaneous frequency of the arrival at 2.2 Hz is 2.45 Hz, beyond 2.4 Hz, whose own arrival had too low
+    an SNR: U there stays rejected (and the run's group times stay within its own frequencies)."""
     freqs = np.array([2.0, 2.2, 2.4, 2.6, 2.8])
     out = D.empty_result(5)
     out["reason"][2] = D.REASONS["snr"]
@@ -108,7 +108,7 @@ def test_a_group_velocity_whose_own_arrival_failed_stays_rejected():
     tgu = D._group(
         out, np.zeros(100), [], 6.0, FS, freqs, np.full(5, 2.0), np.full(5, 1.8), p, tg, f_inst, out["reason"] == 0
     )
-    assert np.isfinite(tgu[2]) and out["reason_u"][2] & D.REASONS["snr"]
+    assert np.isnan(tgu[2]) and np.isnan(out["u"][2]) and out["reason_u"][2] & D.REASONS["snr"]
 
 
 def test_instantaneous_frequency_up_to_nyquist():
@@ -141,6 +141,10 @@ def test_group_times_follow_the_instantaneous_frequency():
     assert np.isnan(out[0]) and np.isnan(out[3]) and np.isnan(out[4])  # below the first run, in the gap
     assert np.allclose(out[1:3], np.interp(np.log(freqs[1:3]), np.log(f_inst[:3]), tg[:3]))
     assert np.isclose(out[5], np.interp(np.log(1.5), np.log(f_inst[4:]), tg[4:]))
+    f_inst[4] = 1.18  # the second run's instantaneous frequencies reach back over the gap into the first
+    out = D.group_times(freqs, f_inst, tg)
+    assert np.isnan(out[3]) and np.isfinite(out[4])  # it stays within its own frequencies: 1.2 Hz keeps the first's
+    assert np.allclose(out[1:3], np.interp(np.log(freqs[1:3]), np.log(f_inst[:3]), tg[:3]))
 
 
 def test_phase_velocity_of_exact_correlations():
