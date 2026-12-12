@@ -91,8 +91,8 @@ def test_synthetic_branch_writes_true_and_inverted_models(tmp_path):
     names = {p.name for p in folder.iterdir()}
     assert {"Vs_model.real", "DSurfTomo.inSyn.dat", "velmap2dRc.dat"} <= names
     assert "DSurfTomo.inMeasure.dat" not in names
-    # velmap2dRc.dat: one '(5f8.4)' line per interior node and period.
-    assert len((folder / "velmap2dRc.dat").read_text().splitlines()) == 2 * 5 * 6
+    # velmap2dRc.dat: one line per interior node and period, columns apart (lant; CalSurfG's 5f8.4 ran into each other)
+    assert np.loadtxt(folder / "velmap2dRc.dat").shape == (2 * 5 * 6, 4)
 
 
 def test_sparsity_line_is_read_but_not_used(tmp_path):
@@ -167,3 +167,13 @@ def test_the_corner_of_an_l_curve():
     misfit = np.array([1.0, 1.02, 1.08, 1.5, 4.0, 10.0])  # the weights increasing: misfit up, roughness down
     rough = np.array([10.0, 4.0, 1.6, 1.15, 1.04, 1.0])
     assert corner(misfit, rough) == 2
+
+
+def test_velmap_of_a_western_and_southern_grid(tmp_path):
+    """-120.1234 did not fit CalSurfG's f8.4 (********) and -30.1234 ran into the longitude before it."""
+    from types import SimpleNamespace
+
+    c = SimpleNamespace(periods_rc=[1.0], gozd=-120.1234, dvzd=0.01, goxd=-30.1234, dvxd=0.01)
+    dsurf_main._velmap(tmp_path / "v.dat", c, np.full((1, 3, 3), 2.5, np.float32))
+    a = np.loadtxt(tmp_path / "v.dat", ndmin=2)
+    assert np.allclose(a[0], [-120.1234, -30.1234, 1.0, 2.5], atol=1e-4)

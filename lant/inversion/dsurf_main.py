@@ -206,7 +206,8 @@ def _velmap(path, c, phase):
                 lat = F(c.goxd) - F(i - 1) * F(c.dvxd)
                 # lant: the node of the label, (j+1, i+1) 1-based (longitude, latitude); the Fortran's
                 # pvRc((j+1)*nx+i+1, k) takes the longitude one node further, (j+2, i+1)
-                lines.append(fmt.fixed_record((lon, lat, c.periods_rc[k], phase[k, j, i]), 8, 4))
+                # lant: columns apart (CalSurfG's 5f8.4 runs -100.1234 into ******** and joins lon to a lat < 0)
+                lines.append(" ".join(fmt.fixed(v, 9, 4) for v in (lon, lat, c.periods_rc[k], phase[k, j, i])))
     _write_lines(path, lines)
 
 
