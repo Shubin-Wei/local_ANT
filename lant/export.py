@@ -18,6 +18,9 @@ def run(cfg, out_dir, min_count=1):
     from obspy.io.sac import SACTrace
 
     stack = need(cfg, "2_cc", "stack.h5")
+    if os.path.isdir(out_dir) and any(f.endswith(".sac") for f in os.listdir(out_dir)):
+        # the pairs of an earlier export that this one leaves out would stay beside its files
+        raise FileExistsError("%s holds SAC files already: give a new folder" % out_dir)
     os.makedirs(out_dir, exist_ok=True)
     n = 0
     with h5py.File(stack, "r") as h:

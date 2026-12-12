@@ -60,7 +60,7 @@ Check:
 - **`figures/ccf_time_*.png`**: three pairs: the stack with its signal window (grey) and noise window (blue), the sub-stacks in time order, and the signal-to-noise ratio of the stack of the first n sub-stacks with the growth as √n of random noise. The arrival should be stable and the ratio should grow with n, at most as fast as √n. A sub-stack that differs points at a station problem on that day (clock, instrument) or a strong local source. Leave such a station out with `data.exclude_stations`, or such days with `data.start_date` / `end_date`, and run the step again.
 - **`figures/noise_direction.png`**: where the noise travels, one rose diagram per sub-band (north up, clockwise): each 10° sector shows the median signal-to-noise ratio of the branches whose energy travels to that geographic azimuth. The noise comes from the opposite side. A round rose means noise from all directions; a lobe means most of it comes from one side, and the measured velocities can be biased (methods, sections 1 and 5). A band without pairs long enough to keep their window clear of zero lag has no panel; the log names it.
 
-Results (in `data/`): `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant export-sac -c my.yaml -o DIR` writes the stack as SAC files for other programs.
+Results (in `data/`): `stack.h5` (the stack), `days/*.h5` (sub-stacks of each day). `lant export-sac -c my.yaml -o DIR` writes the stack as SAC files for other programs, into a new folder (or one without SAC files).
 
 ## 3. Phase and group velocities: `lant disp -c my.yaml`
 

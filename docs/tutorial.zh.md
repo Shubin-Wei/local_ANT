@@ -60,7 +60,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 - **`figures/ccf_time_*.png`**：三个台对：叠加波形及其信号窗（灰）和噪声窗（蓝），按时间排列的子叠加，以及前 n 个子叠加的叠加信噪比和随机噪声的 √n 增长线。到时应稳定，信噪比应随 n 增大，增长不超过 √n。某个子叠加明显不同，说明当天某台有问题（钟差、仪器）或有强的局部源。可用 `data.exclude_stations` 去掉该台，或用 `data.start_date` / `end_date` 去掉这些天，再重跑这一步。
 - **`figures/noise_direction.png`**：噪声往哪个方向传播，每个子频段一幅玫瑰图（北向上，顺时针）：每个 10° 扇区为能量往该地理方位角传播的各支信噪比的中位数。噪声来自相反方向。玫瑰图接近圆形说明噪声来自各个方向；有凸瓣说明噪声主要来自一侧，实测速度可能有偏差（方法第 1、5 节）。没有足够长的台对使窗口避开零时延的频段不画，日志中写明。
 
-结果（在 `data/` 里）：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用。
+结果（在 `data/` 里）：`stack.h5`（叠加）、`days/*.h5`（每天的子叠加）。`lant export-sac -c my.yaml -o 目录` 把叠加写成 SAC 文件，供其他软件使用；目录要是新的（或其中没有 SAC 文件）。
 
 ## 3. 相速度和群速度：`lant disp -c my.yaml`
 
