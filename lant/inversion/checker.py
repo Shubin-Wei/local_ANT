@@ -55,6 +55,8 @@ def run(cfg, size, flip=None):
     C.check_checker(cfg, size, flip)
     src = data_dir(cfg, INV_DIR, PROJECT)
     need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
+    # before the step, which would remove the figures of its last run
+    check_size(size, dsurf_input.read_control(os.path.join(src, "DSurfTomo.in")).dvxd)
     with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
@@ -145,16 +147,20 @@ def run(cfg, size, flip=None):
         shutil.rmtree(pdir)
 
 
-def true_pattern(g, z, size, amp, line=None, flip=None):
-    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z: zero at the nodes the
-    inversion keeps fixed, the outer boundary and the half-space (their perturbation cannot be recovered)."""
+def check_size(size, dvxd):
     from ..config import ConfigError
 
-    spacing = g["dvxd"] * P.KM_PER_DEG  # dvxd: the spacing in degrees to 3 digits (project.grid)
+    spacing = float(dvxd) * P.KM_PER_DEG  # dvxd: the spacing in degrees to 3 digits (project.grid)
     if size < 0.99 * 2 * spacing:  # at the nodes x = n h, sin(pi x / s) is 0 for s = h, aliased for s < 2h
         raise ConfigError(
             "lant checker --size %g km: at least twice the grid spacing of lant inv (%.3g km)" % (size, spacing)
         )
+
+
+def true_pattern(g, z, size, amp, line=None, flip=None):
+    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z: zero at the nodes the
+    inversion keeps fixed, the outer boundary and the half-space (their perturbation cannot be recovered)."""
+    check_size(size, g["dvxd"])
     pattern = P.checker_pattern(g, size, amp, line)
     pattern[[0, -1], :] = pattern[:, [0, -1]] = 0.0
     sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
