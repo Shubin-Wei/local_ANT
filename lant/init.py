@@ -212,6 +212,10 @@ def _yaml(v):
 def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, array="areal"):
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
+    if not 0 < vrange[0] < vrange[1]:
+        raise ValueError("--velocity SLOW FAST: 0 < SLOW < FAST (km/s)")
+    if os.path.exists(path):  # an edited configuration, or an input given as -o by mistake
+        raise ValueError("%s exists: lant init writes a new file; give another name or remove it" % path)
 
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))

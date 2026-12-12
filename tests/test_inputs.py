@@ -328,6 +328,19 @@ def test_init_suggestions_and_written_file(tmp_path):
     assert "lant init:" in path.read_text() and set(cfg) - {"_file"} == set(config.defaults())
 
 
+def test_init_refuses_an_existing_file_and_a_wrong_velocity_range_before_reading(tmp_path):
+    table = tmp_path / "stations.txt"
+    table.write_text("XX.A 100 30\nXX.B 100.1 30\n")
+    before = table.read_text()
+    with pytest.raises(ValueError, match="exists"):  # -o the station table by mistake
+        init.run(str(table), str(tmp_path), str(table), str(tmp_path / "out"), (1.0, 3.0))
+    assert table.read_text() == before
+    for v in ((3.0, 1.0), (0.0, 3.0)):
+        with pytest.raises(ValueError, match="SLOW < FAST"):
+            init.run(str(tmp_path / "c.yaml"), str(tmp_path), str(table), str(tmp_path / "out"), v)
+    assert not (tmp_path / "out").exists()  # nothing read or written
+
+
 def test_example_configuration_is_complete_and_valid():
     import os
 
