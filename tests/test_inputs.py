@@ -267,9 +267,10 @@ def test_configuration_rules(tmp_path):
     with pytest.raises(config.ConfigError, match="fill in data.velocity_range_kms"):  # the figures of lant cc
         config.check_cc(cfg)
     cfg["data"]["velocity_range_kms"] = [1.0, 4.0]
-    cfg["cc"]["segment_s"] = 30
-    with pytest.raises(config.ConfigError, match="circular"):
-        config.check_cc(cfg)
+    for seg in (30, 40):  # 40 = 2 x maxlag: -maxlag and +maxlag the same sample of the circular correlation
+        cfg["cc"]["segment_s"] = seg
+        with pytest.raises(config.ConfigError, match="circular"):
+            config.check_cc(cfg)
     cfg["cc"].update(segment_s=60, max_distance_km=0)
     with pytest.raises(config.ConfigError, match="cc.max_distance_km"):
         config.check_cc(cfg)

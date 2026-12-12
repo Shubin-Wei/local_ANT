@@ -213,10 +213,10 @@ def check_cc(cfg):
     lag, seg = float(c["maxlag_s"]), float(c["segment_s"])
     if lag <= 0:
         raise ConfigError("cc.maxlag_s must be positive")
-    if seg < 2 * lag:
+    if seg <= 2 * lag:
         raise ConfigError(
-            "cc.segment_s %g s is shorter than 2 x cc.maxlag_s: the correlation of a segment computed with the FFT "
-            "is circular and its lags would wrap around" % seg
+            "cc.segment_s %g s is not longer than 2 x cc.maxlag_s: the correlation of a segment computed with the FFT "
+            "is circular and its lags would wrap around (at 2 x, the lags -maxlag and +maxlag are one sample)" % seg
         )
     if seg * f0 < 2:
         raise ConfigError("cc.segment_s %g s holds fewer than 2 periods of cc.fmin_hz" % seg)
