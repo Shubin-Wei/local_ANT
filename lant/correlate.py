@@ -375,26 +375,28 @@ def _cleaned(cfg):
 
 def run(cfg):
     C.check_cc(cfg)
+    # the checks of the settings against lant clean's results before the step starts: a mistake leaves the results
+    # and figures of the last lant cc as they are
+    sources, names, coords, fs = _cleaned(cfg)
+    C.check_fs(fs, float(cfg["cc"]["fmax_hz"]), "the sampling rate of the cleaned days")
+    C.check_samples(cfg, fs)
+    if cfg["data"]["response"]:
+        with h5py.File(sources[0], "r") as h:
+            pre = list(h.attrs["prefilter_hz"])
+        if not pre or pre[0] > cfg["cc"]["fmin_hz"] + 1e-9 or pre[1] < cfg["cc"]["fmax_hz"] - 1e-9:
+            raise R.DataError(
+                "the responses were removed with a pre-filter flat over %s Hz, not the whole "
+                "correlation band: run `lant clean` again" % pre
+            )
+    if len(names) < 2:
+        raise R.DataError("fewer than two cleaned stations (after data.exclude_stations)")
+    iu, ju, dist, az = pairs_of(names, coords, cfg["cc"]["max_distance_km"])
+    if not iu.size:
+        raise C.ConfigError("cc.max_distance_km %g km leaves no pair" % float(cfg["cc"]["max_distance_km"]))
     with Step(cfg, "2_cc", ["data", "cc", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
-        sources, names, coords, fs = _cleaned(cfg)
         step.derive("fs_hz", fs, "sampling rate of the cleaned days (1_clean/data/days)")
-        C.check_fs(fs, float(cfg["cc"]["fmax_hz"]), "the sampling rate of the cleaned days")
-        C.check_samples(cfg, fs)
-        if cfg["data"]["response"]:
-            with h5py.File(sources[0], "r") as h:
-                pre = list(h.attrs["prefilter_hz"])
-            if not pre or pre[0] > cfg["cc"]["fmin_hz"] + 1e-9 or pre[1] < cfg["cc"]["fmax_hz"] - 1e-9:
-                raise R.DataError(
-                    "the responses were removed with a pre-filter flat over %s Hz, not the whole "
-                    "correlation band: run `lant clean` again" % pre
-                )
-        if len(names) < 2:
-            raise R.DataError("fewer than two cleaned stations (after data.exclude_stations)")
-        iu, ju, dist, az = pairs_of(names, coords, cfg["cc"]["max_distance_km"])
-        if not iu.size:
-            raise C.ConfigError("cc.max_distance_km %g km leaves no pair" % float(cfg["cc"]["max_distance_km"]))
         step.say(
             "%d stations, %d pairs, %d cleaned days (%s to %s) at %g Hz"
             % (

@@ -102,15 +102,15 @@ def run(cfg):
     stack = need(cfg, "2_cc", "stack.h5")
     with h5py.File(stack, "r") as h:  # the days of this stack
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
+    nsub = sum(_n_substacks(f) for f in day_files)
+    if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:  # before the step: its last results stay
+        raise C.ConfigError(
+            "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
+            "lant cc again) or set disp.max_jackknife_rel to null" % nsub
+        )
     with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
-        nsub = sum(_n_substacks(f) for f in day_files)
-        if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
-            raise C.ConfigError(
-                "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
-                "lant cc again) or set disp.max_jackknife_rel to null" % nsub
-            )
         freqs = measurement_band(cfg, step)
         step.say("measurement frequencies: %d, %g-%g Hz on the 1-2-5 grid" % (len(freqs), freqs[0], freqs[-1]))
         with h5py.File(stack, "r") as h:

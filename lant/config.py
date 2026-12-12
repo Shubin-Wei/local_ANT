@@ -252,6 +252,8 @@ def check_disp(cfg):
         raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] != "fj" and not d["reference_file"]:
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
+    if d["reference"] != "fj" and not os.path.isfile(d["reference_file"]):
+        raise ConfigError("disp.reference_file not found: %s" % d["reference_file"])
     p = d["fj_points"]
     if p is not None and not (
         isinstance(p, (list, tuple)) and p and all(isinstance(q, (list, tuple)) and len(q) == 2 for q in p)

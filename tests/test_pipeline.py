@@ -76,6 +76,11 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     assert "instrument responses: removed" in log[0] and "reused" in log[1]
     correlate.run(cfg)
     assert export.run(cfg, str(tmp_path / "sac")) == 3  # A-B, A-C, B-C
+    figures = sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures"))
+    with pytest.raises(config.ConfigError, match="fmax"):  # a mistake found before the step starts
+        correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, fmax_hz=2.5)))
+    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and figures
+    need(cfg, "2_cc", "stack.h5")  # still the finished step
     narrow = _config(tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=cc)
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
