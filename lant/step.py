@@ -158,7 +158,7 @@ class Step:
             print("summary\n" + summary_text(self.numbers), end="", flush=True)
             self.say("done in %.0f s; figures in %s" % (dt, self.figures))
         else:
-            self.say("STOPPED after %.0f s: %s" % (dt, value))
+            self.say("STOPPED after %.0f s: %s" % (dt, value or "interrupted"))
             self._log.write("".join(traceback.format_exception(kind, value, tb)))
             value.lant_log = os.path.join(self.dir, "log.txt")  # where the command line points for the details
         sys.stdout, sys.stderr = self._out, self._err

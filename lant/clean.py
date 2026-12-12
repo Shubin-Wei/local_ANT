@@ -19,8 +19,8 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
 import hashlib
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool, TimeoutError, Value
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from multiprocessing import Value
 
 import h5py
 import numpy as np
@@ -235,16 +235,16 @@ def run(cfg):
             1 for t in days for rows in recs.values() if any(r["end"] > t and r["start"] < t + R.DAY for r in rows)
         )
         done = Value("i", 0)
-        with Pool(nproc, initializer=_init, initargs=(shared, threads, done)) as pool:
-            it = pool.imap_unordered(_one_day, days)
-            while len(hours) < len(days):
-                try:
-                    day, msg, h = it.next(timeout=PROGRESS_S)
-                except TimeoutError:  # a day takes long (many stations, high rate): the station-days read so far
+        with resources.processes(nproc, initializer=_init, initargs=(shared, threads, done)) as ex:
+            pending = {ex.submit(_one_day, t) for t in days}
+            while pending:
+                finished, pending = wait(pending, timeout=PROGRESS_S, return_when=FIRST_COMPLETED)
+                if not finished:  # a day takes long (many stations, high rate): the station-days read so far
                     step.say("  station-days read: %d / %d" % (done.value, total_sd))
-                    continue
-                hours[day] = h
-                step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
+                for f in finished:
+                    day, msg, h = f.result()
+                    hours[day] = h
+                    step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
         keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))

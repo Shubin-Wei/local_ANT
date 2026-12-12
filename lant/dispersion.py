@@ -438,9 +438,11 @@ def _substacks(idx):
 def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log=print):
     """Every pair of the stack -> dict of arrays [npair, nf], and side [npair] (the branch measured, side_of); vel:
     (fastest, slowest) velocity, the signal window of disp.branch = stronger."""
-    from multiprocessing import Pool
+    from concurrent.futures import as_completed
 
     import h5py
+
+    from .resources import processes
 
     with h5py.File(stack_path, "r") as h:
         npair, nlag = h["ccf"].shape
@@ -470,8 +472,9 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
     out["reason_u"] = np.zeros((npair, nf), np.int32)
     out["side"] = np.zeros(npair, np.int8)
     done = 0
-    with Pool(max(1, min(n_cores, len(chunks))), initializer=_init, initargs=(shared,)) as pool:
-        for idx, res in pool.imap_unordered(_chunk, chunks):
+    with processes(max(1, min(n_cores, len(chunks))), initializer=_init, initargs=(shared,)) as ex:
+        for f in as_completed([ex.submit(_chunk, c) for c in chunks]):
+            idx, res = f.result()
             for q, r in zip(idx, res):
                 for k in out:
                     out[k][q] = r[k]

@@ -4,6 +4,7 @@ Run the steps one at a time and look at each step's log and figures before the n
 """
 
 import argparse
+import signal
 import sys
 
 from . import __version__
@@ -17,6 +18,15 @@ STEPS = """steps (run them in this order, checking each one's figures before the
   lant lcurve -c CONFIG              L-curve of the smoothing weight       -> OUT/5_lcurve
   lant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
 """
+
+
+class Terminated(KeyboardInterrupt):
+    """SIGTERM (kill, a batch system cancelling the job) or SIGHUP, stopped like Ctrl-C: the step is recorded as stopped
+    and its worker processes are stopped with it (without a handler Python exits at once and leaves both behind)."""
+
+
+def _terminate(signum, frame):
+    raise Terminated(signal.Signals(signum).name)
 
 
 def main(argv=None):
@@ -75,8 +85,14 @@ def main(argv=None):
     if a.cmd is None:
         p.print_help()
         return 0
+    signal.signal(signal.SIGTERM, _terminate)
+    if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:  # under nohup it stays ignored
+        signal.signal(signal.SIGHUP, _terminate)
     try:
         return _run(a)
+    except Terminated as exc:
+        print("terminated (%s)" % exc, file=sys.stderr)
+        return 128 + signal.Signals[str(exc)].value
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130

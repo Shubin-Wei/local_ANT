@@ -5,8 +5,10 @@ that a shared machine keeps room for others; a number in the configuration is us
 parallel is also limited so that its estimated memory stays within half of the available memory.
 """
 
+import contextlib
 import math
 import os
+import signal
 
 CORE_FRACTION = 0.8
 MEMORY_FRACTION = 0.5
@@ -66,3 +68,37 @@ def limit_threads(n=1):
     from threadpoolctl import threadpool_limits
 
     threadpool_limits(n)
+
+
+def _worker_start(initializer, initargs):
+    """A worker leaves interrupts to the main process, which stops the workers (processes)."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    if initializer is not None:
+        initializer(*initargs)
+
+
+@contextlib.contextmanager
+def processes(n, initializer=None, initargs=()):
+    """n worker processes (concurrent.futures).  A worker that dies (killed, out of memory) raises BrokenProcessPool
+    in the main process, where multiprocessing.Pool waits for its task for ever; when the step stops (an error, an
+    interrupt) the workers are stopped at once instead of finishing their tasks."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+
+    ex = ProcessPoolExecutor(
+        n, mp_context=multiprocessing.get_context("fork"), initializer=_worker_start, initargs=(initializer, initargs)
+    )
+    try:
+        yield ex
+    except BaseException as exc:
+        for proc in list(ex._processes.values()):  # Python < 3.14 has no terminate_workers()
+            proc.terminate()
+        ex.shutdown(wait=False, cancel_futures=True)
+        if isinstance(exc, BrokenProcessPool):
+            raise RuntimeError(
+                "a worker process died (killed by the system, often for lack of memory: run with fewer cores)"
+            ) from exc
+        raise
+    ex.shutdown()

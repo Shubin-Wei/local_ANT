@@ -154,12 +154,12 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
             todo.append(f)
     log("  %d files: %d indexed before, %d to read" % (len(files), len(files) - len(todo), len(todo)))
     if todo:
-        from multiprocessing import Pool
+        from .resources import processes
 
         tasks = [(f, want, channel) for f in todo]
         every = max(1, len(todo) // 10)  # a line per tenth of the files
-        with Pool(max(1, min(n_cores, len(todo)))) as pool:
-            for k, (path, got, err) in enumerate(pool.imap(_scan_task, tasks, chunksize=8), 1):
+        with processes(max(1, min(n_cores, len(todo)))) as ex:
+            for k, (path, got, err) in enumerate(ex.map(_scan_task, tasks, chunksize=8), 1):
                 if got is None:
                     unreadable.append((path, err))
                     st = os.stat(path)

@@ -880,3 +880,60 @@ def test_slice_depths_include_deepest_inverted_node():
 
     dep = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0])
     assert inv_figures.slice_depths(defaults(), dep) == list(dep)
+
+
+def _kill_self():
+    import os
+    import signal
+
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+def _sleep(t):
+    import time
+
+    time.sleep(t)
+    return t
+
+
+def test_worker_processes_lost_or_stopped():
+    """A worker killed (out of memory) left multiprocessing.Pool waiting for its task for ever; an error in the main
+    process now stops the workers at once."""
+    import multiprocessing
+    import time
+    from concurrent.futures.process import BrokenProcessPool
+
+    from lant import resources
+
+    with pytest.raises(RuntimeError, match="worker process died") as err:
+        with resources.processes(2) as ex:
+            ex.submit(_kill_self).result(timeout=60)
+    assert isinstance(err.value.__cause__, BrokenProcessPool)
+    t = time.time()
+    with pytest.raises(RuntimeError, match="stop"):
+        with resources.processes(2) as ex:
+            futures = [ex.submit(_sleep, 30) for _ in range(4)]
+            time.sleep(0.5)
+            raise RuntimeError("stop")
+    assert time.time() - t < 10 and len(futures) == 4  # not the 30 s of the tasks
+    time.sleep(0.5)
+    assert not multiprocessing.active_children()
+
+
+def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
+    import os
+    import signal
+
+    from lant import cli
+
+    def run(a):
+        os.kill(os.getpid(), signal.SIGTERM)
+        raise AssertionError("not stopped")
+
+    before = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGHUP)
+    monkeypatch.setattr(cli, "_run", run)
+    try:
+        assert cli.main(["check"]) == 128 + signal.SIGTERM
+    finally:
+        signal.signal(signal.SIGTERM, before[0])
+        signal.signal(signal.SIGHUP, before[1])

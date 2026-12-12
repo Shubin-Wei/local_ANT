@@ -26,8 +26,7 @@ import hashlib
 import json
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import h5py
 import numpy as np
@@ -436,8 +435,9 @@ def run(cfg):
             station_pos={n: k for k, n in enumerate(names)},
             pair_codes=iu.astype(np.int64) * len(names) + ju,  # increasing: pairs in np.triu_indices order
         )
-        with Pool(nproc, initializer=_init, initargs=(shared, threads)) as pool:
-            for k, (day, msg, _) in enumerate(pool.imap_unordered(_one_day, sources)):
+        with resources.processes(nproc, initializer=_init, initargs=(shared, threads)) as ex:
+            for k, f in enumerate(as_completed([ex.submit(_one_day, s) for s in sources])):
+                day, msg, _ = f.result()
                 step.say("  day %s: %s   [%d/%d]" % (day, msg, k + 1, len(sources)))
         files = [os.path.join(out_dir, os.path.basename(f)) for f in sources]
         files = [f for f in files if os.path.exists(f)]

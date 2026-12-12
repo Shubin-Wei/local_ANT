@@ -113,8 +113,6 @@ def _column_phase(args):
 def pair_curves(path, coords, freqs, n_cores=1, log=print):
     """Each pair's reference from a 3-D model (lant inv's vs_model.csv): phase velocity maps of the columns
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
-    from multiprocessing import Pool
-
     log(
         "NOTE: a 3-D model as the reference: use it for one more lant disp at most; repeating lant inv and lant disp "
         "with each new model pulls the measurements towards the model (methods, section 4)"
@@ -127,11 +125,11 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
     jobs = [(dep, col, freqs) for col in cols]
     log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
     if n_cores > 1:
-        from .resources import limit_threads
+        from .resources import limit_threads, processes
 
         # one BLAS / OpenMP thread per worker (the workers share the cores), no more workers than columns
-        with Pool(min(n_cores, len(jobs)), initializer=limit_threads, initargs=(1,)) as pool:
-            c = np.array(pool.map(_column_phase, jobs, chunksize=16))
+        with processes(min(n_cores, len(jobs)), initializer=limit_threads, initargs=(1,)) as ex:
+            c = np.array(list(ex.map(_column_phase, jobs, chunksize=16)))
     else:
         c = np.array([_column_phase(j) for j in jobs])
     S = (1.0 / c)[np.asarray(inv).ravel()].reshape(len(lon), len(lat), len(freqs))

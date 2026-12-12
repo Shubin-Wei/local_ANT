@@ -2,7 +2,7 @@
 
 [中文](tutorial.zh.md) | English
 
-Run the steps one after the other and look at each step's figures and log before the next one. A step that is run again overwrites its own folder only; the steps after it then have to be run again as well. A step does not start on the results of an earlier one that stopped, ran after the steps that use it, or whose settings have changed since; it says which step to run again.
+Run the steps one after the other and look at each step's figures and log before the next one. A step that is run again overwrites its own folder only; the steps after it then have to be run again as well. A step does not start on the results of an earlier one that stopped, ran after the steps that use it, or whose settings have changed since; it says which step to run again. Ctrl-C, `kill` or a batch system cancelling the job stops a step with its worker processes and records it as stopped; run it again to finish it (`lant clean` and `lant cc` reuse the days done). A worker process the system kills (often for lack of memory) stops the step with a message instead of leaving it waiting: run it with fewer `--cores`.
 
 Every step writes into its own folder of the output directory:
 
