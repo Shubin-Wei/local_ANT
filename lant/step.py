@@ -12,6 +12,7 @@ data/         its results, the input of the next steps (listed in each step's mo
 """
 
 import datetime
+import hashlib
 import os
 import sys
 import time
@@ -67,6 +68,29 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
 
 class StepError(RuntimeError):
     pass
+
+
+def files_sha1(files):
+    h = hashlib.sha1()
+    for f in files:
+        h.update(f.encode())
+        with open(f, "rb") as fh:
+            h.update(hashlib.sha1(fh.read()).digest())
+    return h.hexdigest()
+
+
+def input_files(cfg):
+    """SHA-1 of the station table and of the response files: edited in place under the same name, they make the
+    results of lant clean (and its station coordinates, which the later steps use) out of date."""
+    from .records import response_files
+
+    d = cfg["data"]
+    out = {}
+    if d["station_file"]:  # (the later steps do not need the settings of lant clean)
+        out["data.station_file"] = files_sha1([d["station_file"]])
+    if d["response"]:
+        out["data.response"] = files_sha1(response_files(d["response"]))
+    return out
 
 
 def _widened(cleaned, now):
@@ -129,6 +153,7 @@ class Step:
         self.environment = _environment()
         before = list(STEPS)[: list(STEPS).index(folder)] if folder in STEPS else list(STEPS)  # 5_checker: all
         self.upstream = {f: _finished(cfg, f) for f in before}
+        self.files = input_files(cfg) if folder == "1_clean" else None
 
     def __enter__(self):
         os.makedirs(self.figures, exist_ok=True)
@@ -196,6 +221,8 @@ class Step:
         out["derived"] = self.derived
         if self.constants:
             out["constants"] = self.constants
+        if self.files:
+            out["input_files_sha1"] = self.files
         out["lant_version"] = __version__
         out["status"], out["started"], out["finished"] = self.status, self.started, self.finished
         out["upstream"] = self.upstream  # when each earlier step finished: which of its results this run used
@@ -262,6 +289,8 @@ def need(cfg, folder, *parts):
         ]
         if f == "1_clean":
             changed += _widened(rec.get("data", {}), _plain(cfg["data"]))
+            was = rec.get("input_files_sha1", {})  # (not recorded before lant 3.4.2)
+            changed += ["%s (its contents)" % k for k, v in input_files(cfg).items() if k in was and was[k] != v]
         if changed:
             raise StepError("%s changed since `lant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
         if started is not None and rec["finished"] > started:

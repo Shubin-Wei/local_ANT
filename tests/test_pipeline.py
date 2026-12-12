@@ -84,6 +84,12 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     narrow = _config(tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=cc)
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
+    table = tmp_path / "stations.csv"
+    text = table.read_text()
+    table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
+    with pytest.raises(StepError, match=r"data.station_file \(its contents\) changed since `lant clean`"):
+        export.run(narrow, str(tmp_path / "sac_ab2"))
+    table.write_text(text)
 
     cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
     with pytest.raises(StepError, match="cc.max_distance_km changed since `lant cc` ran"):

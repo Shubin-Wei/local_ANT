@@ -28,7 +28,7 @@ import numpy as np
 from . import config as C
 from . import records as R
 from . import resources, stations
-from .step import Step
+from .step import Step, files_sha1
 
 READ_THREADS = 4
 DAY_FORMAT = 3  # the cleaned days of an older lant are cleaned again (3: the guard covers the response taper)
@@ -78,15 +78,6 @@ def _sources(recs, names, t0, fs, band=None):
             if r["end"] > t0 - extra and r["start"] < t0 + R.DAY + extra
         )
     return hashlib.sha1(repr(rows).encode()).hexdigest()
-
-
-def _files_sha1(files):
-    h = hashlib.sha1()
-    for f in files:
-        h.update(f.encode())
-        with open(f, "rb") as fh:
-            h.update(hashlib.sha1(fh.read()).digest())
-    return h.hexdigest()
 
 
 def _reusable(path, opt, src):
@@ -168,7 +159,7 @@ def settings(cfg):
     c = cfg["clean"]
     resp = cfg["data"]["response"]
     pre = [float(cfg["cc"]["fmin_hz"]), float(cfg["cc"]["fmax_hz"])] if resp else []
-    digest = _files_sha1(R.response_files(resp)) if resp else ""  # an edited response file cleans every day again
+    digest = files_sha1(R.response_files(resp)) if resp else ""  # an edited response file cleans every day again
     return dict(
         fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre, response_sha1=digest, format=DAY_FORMAT
     )
