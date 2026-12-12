@@ -177,14 +177,15 @@ def _check_array(cfg):
 
 def check_samples(cfg, fs):
     """The correlation settings at the sampling rate fs of the cleaned days: a lag of at least one sample, and at
-    least two frequencies of a segment's spectrum inside the band."""
+    least three frequencies of a segment's spectrum inside the band (the cosine edges of the band are zero at its first
+    and last frequency: with two, every correlation would be zero)."""
     c = cfg["cc"]
     n = int(round(float(c["segment_s"]) * fs))
     f = np.arange(n // 2 + 1) * fs / n
     nband = int(np.count_nonzero((f >= float(c["fmin_hz"])) & (f <= float(c["fmax_hz"]))))
     if int(round(float(c["maxlag_s"]) * fs)) < 1:
         raise ConfigError("cc.maxlag_s %g s is shorter than one sample at %g Hz" % (float(c["maxlag_s"]), fs))
-    if nband < 2:
+    if nband < 3:
         raise ConfigError(
             "cc.fmin_hz-cc.fmax_hz holds %d frequencies of a %g s segment (steps of %.3g Hz): widen the band or "
             "lengthen cc.segment_s" % (nband, float(c["segment_s"]), fs / n)

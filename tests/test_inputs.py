@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from lant import clean, config, init, records, stations
+from lant import clean, config, correlate, init, records, stations
 
 
 def test_stations_after_lant_cc_leave_out_the_excluded(tmp_path):
@@ -268,6 +268,11 @@ def test_values_types_duplicates_paths_and_samples_are_checked(tmp_path):
         config.check_samples(cfg, 10.0)
     with pytest.raises(config.ConfigError, match="shorter than one sample"):
         config.check_samples(dict(cfg, cc=dict(cfg["cc"], maxlag_s=0.01, fmax_hz=4)), 10.0)
+    with pytest.raises(config.ConfigError, match="holds 2 frequencies"):  # both on the zero ends of the band taper
+        config.check_samples(dict(cfg, cc=dict(cfg["cc"], fmax_hz=1.05)), 10.0)
+    f = np.arange(11) * 0.05
+    assert correlate.band_taper(f, 2, 4).tolist() == [0.0, 0.0]  # 0.1 and 0.15 Hz: a zero correlation
+    assert correlate.band_taper(f, 2, 5)[1] > 0
 
 
 def test_cleaned_day_file(tmp_path):
