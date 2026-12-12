@@ -58,7 +58,9 @@ def main(argv=None):
         default="areal",
         help="array layout: areal (default) or line",
     )
-    i.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
+    i.add_argument(
+        "--cores", type=int, default=None, help="cores for reading the record headers (default: 80 %% of the idle CPUs)"
+    )
     for name, text in (
         ("clean", "step 1: clean the records"),
         ("cc", "step 2: cross-correlation"),
@@ -66,19 +68,19 @@ def main(argv=None):
         ("inv", "step 4: 3-D inversion"),
     ):
         s = sub.add_parser(name, help=text)
-        s.add_argument("-c", "--config", required=True)
+        s.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
         s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")
-    k.add_argument("-c", "--config", required=True)
+    k.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
     k.add_argument("--size", type=float, required=True, help="cell size (km)")
     k.add_argument("--flip-depth", type=float, default=None, help="the pattern changes sign below this depth (km)")
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
-    w.add_argument("-c", "--config", required=True)
+    w.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
     w.add_argument("--weights", type=float, nargs="+", default=None, help="weights to try (default 0.05 ... 5)")
     w.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
-    e.add_argument("-c", "--config", required=True)
+    e.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
     e.add_argument("-o", "--out", required=True, help="folder for the SAC files")
     sub.add_parser("check", help="check that the programs lant needs are installed")
     a = p.parse_args(argv)
@@ -96,7 +98,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130
-    except (ValueError, FileNotFoundError, RuntimeError) as exc:  # a message for the user; other errors as they are
+    except (ValueError, OSError, RuntimeError) as exc:  # a message for the user (OSError: files, permissions, disk)
         where = getattr(exc, "lant_log", None)
         print("lant %s: %s%s" % (a.cmd, exc, "\n  (full traceback in %s)" % where if where else ""), file=sys.stderr)
         return 1
