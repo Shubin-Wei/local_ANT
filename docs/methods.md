@@ -171,8 +171,8 @@ model with a low-velocity layer, made in the same way as part 1. Only accepted v
 
 Inversion of part 2 (the model with structures), at the nodes with data: the correlation of the recovered with the
 true Vs perturbation is 0.43–0.58 at 0.1–0.5 km on the areal array and below 0.4 at 0.06 km and shallower; on the line it is
-0.63 at 0.1 km, below 0.2 at 0.05 km and shallower and below 0.1 below 0.15 km. The 1 km checkerboard is recovered with a
-correlation of 0.78–0.98 (areal) and 0.74–0.87 (line), its amplitude by 27–96 % and 17–71 %.
+0.69 at 0.1 km, 0.26 at 0.05 km, negative at the surface and 0.03–0.11 below 0.15 km. The 1 km checkerboard is recovered
+with a correlation of 0.77–0.98 (areal) and 0.74–0.88 (line), its amplitude by 27–96 % and 17–71 %.
 
 ## References
 
