@@ -76,6 +76,9 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     assert "instrument responses: removed" in log[0] and "reused" in log[1]
     correlate.run(cfg)
     assert export.run(cfg, str(tmp_path / "sac")) == 3  # A-B, A-C, B-C
+    narrow = _config(tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=cc)
+    correlate.run(narrow)  # a station left out without cleaning again (tutorial)
+    assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
 
     cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
     with pytest.raises(StepError, match="cc.max_distance_km changed since `lant cc` ran"):
@@ -97,6 +100,16 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         correlate.run(cfg)
     with pytest.raises(StepError, match="the last `lant cc` did not finish"):  # the old stack is not exported
         export.run(cfg, str(tmp_path / "sac3"))
+
+
+def test_a_narrower_selection_needs_no_new_cleaning():
+    from lant.step import _widened
+
+    cleaned = dict(start_date="2026-03-15", end_date=None, exclude_stations=["XX.A"])
+    now = dict(cleaned, start_date="2026-03-20", exclude_stations=["XX.A", "XX.B"])
+    assert _widened(cleaned, now) == []
+    now = dict(start_date=None, end_date="2026-04-01", exclude_stations=[])
+    assert _widened(cleaned, now) == ["data.start_date", "data.exclude_stations"]
 
 
 def test_sac_files_start_at_the_lag_of_their_first_sample(tmp_path):

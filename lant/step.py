@@ -51,7 +51,12 @@ def data_dir(cfg, folder, *parts):
 STEPS = {"1_clean": "clean", "2_cc": "cc", "3_disp": "disp", "4_inv": "inv"}  # folder: command, in order
 INPUTS = {  # the settings each step's results depend on: a change makes them out of date
     "1_clean": {
-        "data": ["raw_dir", "station_file", "channel", "response", "start_date", "end_date", "exclude_stations"],
+        "data": [
+            "raw_dir",
+            "station_file",
+            "channel",
+            "response",
+        ],  # the day and station selection may narrow: _widened
         "clean": None,  # None: the whole section
     },
     "2_cc": {"data": ["response", "start_date", "end_date", "exclude_stations"], "cc": None},
@@ -62,6 +67,21 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
 
 class StepError(RuntimeError):
     pass
+
+
+def _widened(cleaned, now):
+    """The data.* selection keys by which the present one (now) takes days or stations that lant clean (cleaned) left
+    out; a narrower selection needs no new cleaning."""
+    out = []
+    if cleaned.get("start_date") is not None and (
+        now["start_date"] is None or now["start_date"] < cleaned["start_date"]
+    ):
+        out.append("data.start_date")
+    if cleaned.get("end_date") is not None and (now["end_date"] is None or now["end_date"] > cleaned["end_date"]):
+        out.append("data.end_date")
+    if not set(cleaned.get("exclude_stations") or []) <= set(now["exclude_stations"]):
+        out.append("data.exclude_stations")
+    return out
 
 
 def _now():
@@ -240,6 +260,8 @@ def need(cfg, folder, *parts):
             for k in (keys or cfg[sec])
             if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
         ]
+        if f == "1_clean":
+            changed += _widened(rec.get("data", {}), _plain(cfg["data"]))
         if changed:
             raise StepError("%s changed since `lant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
         if started is not None and rec["finished"] > started:
