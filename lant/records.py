@@ -426,7 +426,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
     raw data within the guard of read_margin were all present (the low-pass needs them).  Only the records within the
     station's time at its place are read (lant.stations: moved), before anything else is done with them.  A record of
     a sensor pointing down is multiplied by -1, file by file (points_down); with inv, each epoch of the response file
-    with its own orientation and response (response_epochs)."""
+    uses its own orientation and response (response_epochs). Non-finite values are gaps before overlaps are merged."""
     import obspy
     from scipy.signal import butter
 
@@ -451,18 +451,18 @@ def read_day(rows, t0, fs, inv=None, band=None):
                 for p in [tr] if inv is None else response_epochs(tr, inv):
                     if points_down(p, cmpinc[path], inv):
                         p.data = -p.data  # the same type as the other records (merge)
-                    st.append(p)
+                    if np.issubdtype(p.data.dtype, np.floating) and not np.isfinite(p.data).all():
+                        # Let finite samples from another file fill holes before testing for conflicting overlaps.
+                        p.data = np.ma.masked_invalid(p.data)
+                        st.extend(p.split())
+                    else:
+                        st.append(p)
     if len(st) > 1:
         st.merge(method=-1)  # identical overlaps joined; differing overlaps become gaps below
         st.merge(method=0, fill_value=None)
     pieces = []
     for tr in st.split():
-        if np.issubdtype(tr.data.dtype, np.floating) and not np.isfinite(tr.data).all():
-            tr.data = np.ma.masked_invalid(tr.data)
-            parts = tr.split()
-        else:
-            parts = [tr]
-        for p in [q for part in parts for q in ([part] if inv is None else response_epochs(part, inv))]:
+        for p in [tr] if inv is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
                 continue
             grid = (p.stats.starttime.timestamp - t0) * raw_fs

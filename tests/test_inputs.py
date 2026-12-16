@@ -98,6 +98,21 @@ def test_index_and_station_day(tmp_path):
         records.read_day(rows, t0, 3.0)
 
 
+def test_nonfinite_overlap_can_be_recovered_but_conflicting_samples_remain_a_gap(tmp_path):
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    x = np.random.default_rng(4).normal(size=6000).astype(np.float32)
+    missing = x.copy()
+    missing[2000:2200] = np.nan
+    missing[2200:2400] = np.inf
+    _mseed(tmp_path / "a.mseed", "A", missing, fs, t0)
+    _mseed(tmp_path / "b.mseed", "A", x[1800:2600], fs, t0 + 1800 / fs)
+    _mseed(tmp_path / "c.mseed", "A", x[4000:4400] + 1, fs, t0 + 4000 / fs)
+    rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    y, ok = records.read_day(rows, t0, 5.0)
+    assert ok[450:650].all() and np.isfinite(y[450:650]).all()
+    assert not ok[1000:1100].any()
+
+
 def test_the_index_is_read_again_for_another_table_or_channel(tmp_path):
     import obspy
 
