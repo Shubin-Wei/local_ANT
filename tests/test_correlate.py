@@ -35,6 +35,15 @@ def test_worker_blas_threads_are_limited():
         assert all(i["num_threads"] == 1 for i in threadpool_info())
 
 
+def test_linear_detrend_matches_least_squares():
+    from scipy.signal import detrend
+
+    rng = np.random.default_rng(19)
+    for n in (255, 256, 6001):
+        x = (rng.normal(size=(4, n)) + np.linspace(-30, 10, n) + 120).astype(np.float32)
+        np.testing.assert_allclose(K.detrend_linear(x), detrend(x.astype(np.float64), axis=1), atol=5e-12)
+
+
 def test_detect_spectral_lines_and_zero_phase_notch():
     from lant.correlate import apply_notches, detect_spectral_lines
 
@@ -265,6 +274,23 @@ def test_cc_cache_tracks_the_cleaned_revision(tmp_path, monkeypatch):
     x[0] = x[1]
     clean.save_day(src, ["A", "B"], x, ok, dict(fs=1))  # rewritten within the same second
     assert not correlate._one_day(src)[1].startswith("reused")
+
+
+def test_pair_sums_matrix_products_and_pair_loop_match_the_direct_sum():
+    rng = np.random.default_rng(11)
+    nk, ns, nf = 6, 20, 40
+    spec = (rng.normal(size=(nk, ns, nf)) + 1j * rng.normal(size=(nk, ns, nf))).astype(np.complex64)
+    good = rng.random((nk, ns)) > 0.25
+    iu_all, ju_all = np.triu_indices(ns, 1)
+    for iu, ju in ((iu_all, ju_all), (iu_all[:10], ju_all[:10])):  # all pairs: matrix products; 10 of 190: loop
+        both = (good[:, iu] & good[:, ju])[..., None]
+        want = np.sum(np.where(both, np.conj(spec[:, iu]) * spec[:, ju], 0), axis=0)
+        for threads in (1, 3):
+            acc = np.zeros((iu.size, nf), np.complex128)
+            count = np.zeros(iu.size, np.int32)
+            K.pair_sums(spec, good, nk, iu, ju, acc, threads, count)
+            assert np.array_equal(count, both[..., 0].sum(axis=0))
+            np.testing.assert_allclose(acc, want, rtol=1e-6, atol=1e-6)
 
 
 def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path, monkeypatch):

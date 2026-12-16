@@ -83,8 +83,9 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     win[:tl], win[-tl:] = w, w[::-1]
     ns, npair = X.shape[0], iu.size
     starts = segment_starts(X.shape[1], n, opt["overlap"])
+    pool = ThreadPoolExecutor(threads)
     if opt["max_over_std"] > 0:
-        day_std = np.array([robust_std(X[i, OK[i]]) if OK[i].any() else np.nan for i in range(ns)])
+        day_std = np.array(list(pool.map(lambda i: robust_std(X[i, OK[i]]) if OK[i].any() else np.nan, range(ns))))
         peak_limit = opt["max_over_std"] * day_std
     sub_len = X.shape[1] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
@@ -93,7 +94,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     used = np.zeros(ns, np.int64)
     gapfree = np.zeros(ns, np.int64)
 
-    def good_of(s0):
+    def spectra(s0):
         seg = X[:, s0 : s0 + n]
         gap_free = OK[:, s0 : s0 + n].all(axis=1)
         lo, hi = seg.min(axis=1), seg.max(axis=1)
@@ -101,44 +102,43 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
         good = gap_free & (hi > lo)
         if opt["max_over_std"] > 0:
             good &= np.maximum(-lo, hi) <= peak_limit
-        return gap_free, good
+        if good.sum() < 2:
+            return gap_free, good, None
+        F = np.fft.rfft(K.detrend_linear(seg[good]) * win, axis=1)[:, b0:b1]
+        return gap_free, good, (F / (np.abs(F) + 1e-30) * taper).astype(np.complex64)
 
-    def spectra(item):
-        s0, good = item
-        seg = K.detrend_linear(X[good, s0 : s0 + n].astype(np.float64))
-        F = np.fft.rfft(seg * win, axis=1)[:, b0:b1]
-        return (F / (np.abs(F) + 1e-30) * taper).astype(np.complex64)
-
-    with ThreadPoolExecutor(threads) as pool:
+    with pool:
         for s in range(nsub):
             ks = starts[sub_of == s]
             if not ks.size:
                 continue
-            keep = []
-            for s0 in ks:
-                gf, g = good_of(s0)
-                gapfree += gf
-                used += g
-                if g.sum() >= 2:
-                    keep.append((s0, g))
-            if not keep:
-                continue
-            acc = np.zeros((npair, b1 - b0), np.complex128)
+            acc = None
             cnt = np.zeros(npair, np.int32)
-            for k0 in range(0, len(keep), SEGMENT_BLOCK):  # a block of segments at a time: bounded memory
-                block = keep[k0 : k0 + SEGMENT_BLOCK]
-                good = np.stack([g for _, g in block])
-                spec = np.empty((len(block), ns, b1 - b0), np.complex64)
-                for k, F in enumerate(pool.map(spectra, block)):
-                    spec[k, good[k]] = F  # pair_sums reads only valid station windows
-                K.pair_sums(spec, good, len(block), iu, ju, acc, threads, cnt)
+            for k0 in range(0, ks.size, SEGMENT_BLOCK):  # a block of segments at a time: bounded memory
+                block = ks[k0 : k0 + SEGMENT_BLOCK]
+                good = np.zeros((block.size, ns), bool)
+                spec = np.empty((block.size, ns, b1 - b0), np.complex64)
+                for k, (gf, g, F) in enumerate(pool.map(spectra, block)):
+                    gapfree += gf
+                    used += g
+                    if F is not None:
+                        good[k] = g
+                        spec[k, g] = F  # pair_sums reads only valid station windows
+                if good.any():
+                    if acc is None:
+                        acc = np.zeros((npair, b1 - b0), np.complex128)
+                    K.pair_sums(spec, good, block.size, iu, ju, acc, threads, cnt)
+            if not cnt.any():
+                continue
             for c0 in range(0, npair, PAIR_CHUNK):
-                c1 = min(npair, c0 + PAIR_CHUNK)
-                full = np.zeros((c1 - c0, n // 2 + 1), np.complex128)
-                full[:, b0:b1] = acc[c0:c1] / np.maximum(cnt[c0:c1], 1)[:, None]
+                active = c0 + np.flatnonzero(cnt[c0 : c0 + PAIR_CHUNK])
+                if not active.size:
+                    continue
+                full = np.zeros((active.size, n // 2 + 1), np.complex128)
+                full[:, b0:b1] = acc[active] / cnt[active, None]
                 x = np.fft.irfft(full, n=n, axis=1)
-                ccf[s, c0:c1, :L] = x[:, -L:]
-                ccf[s, c0:c1, L:] = x[:, : L + 1]
+                ccf[s, active, :L] = x[:, -L:]
+                ccf[s, active, L:] = x[:, : L + 1]
             count[s] = cnt
     return ccf, count, used, gapfree
 
