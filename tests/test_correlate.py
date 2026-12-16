@@ -10,7 +10,7 @@ from lant import cc_kernel as K
 
 def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
     rng = np.random.default_rng(0)
-    nk, ns, nf = 8, 5, 6
+    nk, ns, nf = 8, 5, 2 * K.FREQ_BLOCK + 1
     spec = (rng.normal(size=(nk, ns, nf)) + 1j * rng.normal(size=(nk, ns, nf))).astype(np.complex64)
     good = rng.random((nk, ns)) > 0.3
     iu, ju = np.triu_indices(ns, 1)
@@ -18,8 +18,10 @@ def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
     want = 2 * np.sum(np.where(both, np.conj(spec[:, iu]) * spec[:, ju], 0), axis=0)
     for threads in (1, 3):
         acc = np.zeros((iu.size, nf), np.complex128)
+        count = np.zeros(iu.size, np.int32)
         for _ in range(2):  # two blocks of segments: added to acc
-            K.pair_sums(spec, good, nk, iu, ju, acc, threads)
+            K.pair_sums(spec, good, nk, iu, ju, acc, threads, count)
+        assert np.array_equal(count, 2 * both[..., 0].sum(axis=0))
         assert np.allclose(acc, want, rtol=1e-6)
 
 
@@ -108,10 +110,10 @@ def _cc_workers_for(names, pairs, out_dir, opt):
     from lant import correlate
 
     pos = {n: k for k, n in enumerate(names)}
-    codes = sorted(pos[a] * len(names) + pos[b] for a, b in pairs)
+    indices = sorted((pos[a], pos[b]) for a, b in pairs)
     correlate.G.clear()
     correlate.G.update(opt=opt, out_dir=str(out_dir), names=set(names), station_pos=pos, threads=1)
-    correlate.G["pair_codes"] = np.array(codes, np.int64)
+    correlate.G["pair_i"], correlate.G["pair_j"] = np.array(indices, np.int64).T
 
 
 def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no_file(tmp_path):
@@ -244,3 +246,76 @@ def test_joint_windows_reject_flat_and_gapped_traces_and_preserve_lag_sign(monke
     reverse, back, _, _ = correlate.day_ccf(x, ok, ju, iu, opt, 1)
     np.testing.assert_array_equal(back, count)
     np.testing.assert_allclose(reverse, ccf[..., ::-1], atol=1e-7)
+
+
+def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path, monkeypatch):
+    import h5py
+
+    from lant import clean, correlate
+
+    src = str(tmp_path / "d.h5")
+    out = tmp_path / "days"
+    out.mkdir()
+    x = np.random.default_rng(42).normal(size=(3, 1200)).astype(np.float32)
+    clean.save_day(src, ["D", "B", "C"], x, np.ones_like(x, bool), dict(fs=1.0))
+    opt = dict(fs=1.0, fmin=0.05, fmax=0.4, maxlag=20.0, segment=600.0, overlap=0, max_over_std=0, substack_hours=24)
+    loads = []
+    load = clean.load_day
+
+    def record_load(src, names):
+        loads.append(names)
+        return load(src, names)
+
+    monkeypatch.setattr(clean, "load_day", record_load)
+    _cc_workers_for("ABCD", ["AB", "BD"], out, opt)
+    correlate._one_day(src)
+    assert loads == [["B", "D"]]
+    with h5py.File(out / "d.h5") as h:
+        assert h["pair"][:].tolist() == [1]
+        assert h["count"][:].tolist() == [[2]]
+    _cc_workers_for("ABCD", ["BD"], out, opt)
+    assert correlate._one_day(src)[1].startswith("reused")
+    with h5py.File(out / "d.h5") as h:
+        assert h["pair"][:].tolist() == [0]
+    _cc_workers_for("ABCD", ["AB", "AC"], out, opt)
+    assert correlate._one_day(src)[1].endswith("skipped")
+    assert not (out / "d.h5").exists()
+    assert loads == [["B", "D"]]
+
+
+def test_chunked_stack_weights_by_joint_windows_and_maps_missing_pairs(tmp_path, monkeypatch):
+    import h5py
+
+    from lant import correlate
+
+    monkeypatch.setattr(correlate, "PAIR_CHUNK", 2)
+    days = []
+    rng = np.random.default_rng(14)
+    total = np.zeros((6, 13))
+    count = np.zeros(6, np.int64)
+    for k, pairs in enumerate(([0, 2, 3], [1, 2, 3, 5])):
+        days.append(tmp_path / f"{k}.h5")
+        traces = rng.normal(size=(3, len(pairs), 13)).astype(np.float32)
+        windows = rng.integers(0, 100, size=traces.shape[:2], dtype=np.int32)
+        windows[0, 0] = 0
+        with h5py.File(days[-1], "w") as h:
+            h["pair"], h["ccf"], h["count"] = pairs, traces, windows
+        for s in range(3):
+            total[pairs] += windows[s, :, None].astype(float) * traces[s]
+            count[pairs] += windows[s]
+    ccf, actual = correlate.stack_days(days, 6, 13)
+    np.testing.assert_array_equal(actual, count)
+    np.testing.assert_array_equal(ccf, (total / np.maximum(count, 1)[:, None]).astype(np.float32))
+
+
+def test_sparse_day_matches_filtered_global_table_without_building_all_pairs(tmp_path, monkeypatch):
+    from lant import correlate
+
+    names = [f"S{i:05d}" for i in range(4000)]
+    pairs = list(zip(names, names[1:]))
+    _cc_workers_for(names, pairs, tmp_path, {})
+    monkeypatch.setattr(np, "triu_indices", lambda *args: pytest.fail("enumerated all station pairs"))
+    for stations in (names, names[1::2], names[20:100] + names[1500:]):
+        pos = {name: i for i, name in enumerate(stations)}
+        expected = [(pos[a], pos[b], k) for k, (a, b) in enumerate(pairs) if a in pos and b in pos]
+        assert list(zip(*correlate._day_pairs(stations))) == expected

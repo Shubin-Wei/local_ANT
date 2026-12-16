@@ -42,7 +42,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 10 | a segment whose peak exceeds this × the robust standard deviation of its station-day, 1.4826 MAD (Rousseeuw & Croux 1993; Leys et al. 2013), is not used (NoisePy, Jiang & Denolle 2020); 0 disables the amplitude threshold. Gaps and flat segments are always excluded. The log gives the share of segments not used per station |
 | `substack_hours` | 24 | length of the sub-stacks, the groups of the jackknife error (at least 3 needed: a pair with fewer is not measured). `lant init` suggests 24 h when the median pair recorded together for at least 3 days, otherwise the longest that gives the median pair 3, and lists the pairs lost and the size of `2_cc/data/days` for each length: shorter keeps short overlaps, longer saves disk and time |
-| `max_distance_km` | `null` | correlate only pairs up to this distance (saves memory and disk for very large arrays) |
+| `max_distance_km` | `null` | correlate only pairs up to this distance. Each day reads only stations of selected pairs and skips days without a selected pair |
 | `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase: `[[f_Hz, half_width_Hz], ...]`; `null`: none (lant cc lists the lines it finds in the log) |
 
 ## disp (step 3)

@@ -17,7 +17,7 @@ FREQ_BLOCK = 16  # frequencies per block: the spectra of a block, segments x sta
 
 
 @njit(cache=True, nogil=True)
-def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc):
+def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc, count):
     nb = spec.shape[2]
     for f0 in range(0, nb, FREQ_BLOCK):
         f1 = min(nb, f0 + FREQ_BLOCK)
@@ -25,23 +25,30 @@ def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc):
             i = iu[p]
             j = ju[p]
             for k in range(nk):
-                if good[k, i] and good[k, j]:  # a product with a zeroed spectrum adds nothing
+                if good[k, i] and good[k, j]:
+                    if f0 == 0:  # count each joint window once, independent of the frequency blocking
+                        count[p] += 1
                     for f in range(f0, f1):
                         acc[p, f] += np.complex128(np.conj(spec[k, i, f]) * spec[k, j, f])
 
 
-def pair_sums(spec, good, nk, iu, ju, acc, threads=1):
+def pair_sums(spec, good, nk, iu, ju, acc, threads=1, count=None):
     """acc[p] += sum_k<nk conj(spec[k, iu[p]]) * spec[k, ju[p]] where good[k] holds both stations.
-    spec complex64 [K, nsta, nfreq], good bool [K, nsta], acc complex128 [npair, nfreq] (added to)."""
+    spec complex64 [K, nsta, nfreq], good bool [K, nsta], acc complex128 [npair, nfreq] (added to).
+    If supplied, count [npair] accumulates the number of joint windows without a K x npair mask."""
+    if count is None:
+        count = np.zeros(iu.size, np.int32)
     npair = iu.size
     iu = np.ascontiguousarray(iu, np.int64)
     ju = np.ascontiguousarray(ju, np.int64)
     if threads <= 1 or npair < 2:
-        _pair_sums(spec, good, nk, iu, ju, 0, npair, acc)
+        _pair_sums(spec, good, nk, iu, ju, 0, npair, acc, count)
         return acc
     edges = np.linspace(0, npair, 4 * threads + 1).astype(np.int64)  # more pieces than threads: even load
     with ThreadPoolExecutor(threads) as ex:
-        for f in [ex.submit(_pair_sums, spec, good, nk, iu, ju, a, b, acc) for a, b in zip(edges[:-1], edges[1:])]:
+        for f in [
+            ex.submit(_pair_sums, spec, good, nk, iu, ju, a, b, acc, count) for a, b in zip(edges[:-1], edges[1:])
+        ]:
             f.result()
     return acc
 

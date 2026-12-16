@@ -103,8 +103,9 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
             good &= np.maximum(-lo, hi) <= peak_limit
         return gap_free, good
 
-    def spectra(s0):
-        seg = K.detrend_linear(X[:, s0 : s0 + n].astype(np.float64))
+    def spectra(item):
+        s0, good = item
+        seg = K.detrend_linear(X[good, s0 : s0 + n].astype(np.float64))
         F = np.fft.rfft(seg * win, axis=1)[:, b0:b1]
         return (F / (np.abs(F) + 1e-30) * taper).astype(np.complex64)
 
@@ -113,31 +114,31 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
             ks = starts[sub_of == s]
             if not ks.size:
                 continue
-            goods = [good_of(s0) for s0 in ks]
-            keep = [(s0, g) for s0, (gf, g) in zip(ks, goods) if g.sum() >= 2]
-            for gf, g in goods:
+            keep = []
+            for s0 in ks:
+                gf, g = good_of(s0)
                 gapfree += gf
                 used += g
+                if g.sum() >= 2:
+                    keep.append((s0, g))
             if not keep:
                 continue
             acc = np.zeros((npair, b1 - b0), np.complex128)
             cnt = np.zeros(npair, np.int32)
             for k0 in range(0, len(keep), SEGMENT_BLOCK):  # a block of segments at a time: bounded memory
                 block = keep[k0 : k0 + SEGMENT_BLOCK]
-                spec = np.zeros((len(block), ns, b1 - b0), np.complex64)
-                good = np.zeros((len(block), ns), bool)
-                for k, F in enumerate(pool.map(spectra, [s0 for s0, _ in block])):
-                    g = block[k][1]
-                    F[~g] = 0
-                    spec[k], good[k] = F, g
-                K.pair_sums(spec, good, len(block), iu, ju, acc, threads)
-                cnt += (good[:, iu] & good[:, ju]).sum(axis=0).astype(np.int32)
+                good = np.stack([g for _, g in block])
+                spec = np.empty((len(block), ns, b1 - b0), np.complex64)
+                for k, F in enumerate(pool.map(spectra, block)):
+                    spec[k, good[k]] = F  # pair_sums reads only valid station windows
+                K.pair_sums(spec, good, len(block), iu, ju, acc, threads, cnt)
             for c0 in range(0, npair, PAIR_CHUNK):
                 c1 = min(npair, c0 + PAIR_CHUNK)
                 full = np.zeros((c1 - c0, n // 2 + 1), np.complex128)
                 full[:, b0:b1] = acc[c0:c1] / np.maximum(cnt[c0:c1], 1)[:, None]
                 x = np.fft.irfft(full, n=n, axis=1)
-                ccf[s, c0:c1] = np.concatenate([x[:, -L:], x[:, : L + 1]], axis=1)
+                ccf[s, c0:c1, :L] = x[:, -L:]
+                ccf[s, c0:c1, L:] = x[:, : L + 1]
             count[s] = cnt
     return ccf, count, used, gapfree
 
@@ -175,22 +176,24 @@ G = {}  # per worker process: what every day needs (set by _init)
 
 
 def _day_pairs(names):
-    """Pairs of the present pair table among the sorted stations names -> (iu, ju) into names, index into stack.h5."""
-    nsta = len(G["station_pos"])
-    idx = np.array([G["station_pos"][s] for s in names], np.int64)
-    iu, ju = np.triu_indices(len(names), 1)
-    code = idx[iu] * nsta + idx[ju]
-    pos = np.searchsorted(G["pair_codes"], code)
-    hit = pos < G["pair_codes"].size
-    hit[hit] = G["pair_codes"][pos[hit]] == code[hit]
-    return iu[hit], ju[hit], pos[hit]
+    """Map the selected global pairs to today's sorted stations without enumerating all possible pairs."""
+    pos = G["station_pos"]
+    iu, ju = G["pair_i"], G["pair_j"]
+    if len(names) == len(pos):
+        return iu, ju, np.arange(iu.size)
+    local = np.full(len(pos), -1, np.int64)
+    local[[pos[name] for name in names]] = np.arange(len(names))
+    present = local >= 0
+    gp = np.flatnonzero(present[iu] & present[ju])
+    return local[iu[gp]], local[ju[gp]], gp
 
 
-def _pairs_key(names):
-    """Fingerprint of the pairs of the present pair table among names (cc.max_distance_km, station coordinates)."""
-    iu, ju, _ = _day_pairs(names)
-    text = "\n".join("%s %s" % (names[a], names[b]) for a, b in zip(iu, ju))
-    return hashlib.sha1(text.encode()).hexdigest()
+def _pairs_key(iu, ju):
+    """Local indices are stable when global pair numbers change. The cache checks requested names separately."""
+    digest = hashlib.sha1()
+    for indices in (iu, ju):
+        digest.update(np.ascontiguousarray(indices, dtype="<i8"))
+    return digest.hexdigest()
 
 
 def _skipped(path, name, why):
@@ -217,18 +220,26 @@ def _one_day(src):
         made = h.attrs["made"]
     if len(want) < 2:
         return _skipped(path, name, "fewer than two stations")
-    pairs = _pairs_key(want)
+    iu, ju, gp = _day_pairs(want)
+    if not gp.size:
+        return _skipped(path, name, "no selected pair")
+    pairs = _pairs_key(iu, ju)
     if _reusable(path, opt, want, made, pairs):
         with h5py.File(path, "r+") as h:  # the same pairs; their indices into stack.h5 may have moved
-            h["pair"][...] = _day_pairs(list(h["stations"][:].astype(str)))[2]
+            have = list(h["stations"][:].astype(str))
+            h["pair"][...] = gp if have == want else _day_pairs(have)[2]
         return name, "reused (same settings, cleaned day and pairs)", 0
     start = time.time()
-    have, X, OK, _ = clean.load_day(src, want)
+    active = np.zeros(len(want), bool)
+    active[iu] = active[ju] = True
+    have, X, OK, _ = clean.load_day(src, [s for s, k in zip(want, active) if k])
     keep = OK.any(axis=1)
-    have, X, OK = [s for s, k in zip(have, keep) if k], X[keep], OK[keep]
-    if len(have) < 2:
-        return _skipped(path, name, "fewer than two stations with data")
-    iu, ju, gp = _day_pairs(have)
+    if not keep.all():
+        have, X, OK = [s for s, k in zip(have, keep) if k], X[keep], OK[keep]
+    if have != want:
+        iu, ju, gp = _day_pairs(have)
+        if not gp.size:
+            return _skipped(path, name, "no selected pair with data")
     nsub = 24 // opt["substack_hours"]
     ccf, count, used, gapfree = day_ccf(X, OK, iu, ju, opt, nsub, G["threads"])
     with h5py.File(path + ".tmp", "w") as h:
@@ -266,12 +277,16 @@ def stack_days(day_files, npair, nlag):
     for f in day_files:
         with h5py.File(f, "r") as h:
             gp = h["pair"][:]
-            c = h["count"][:].astype(np.float64)
-            for s in range(c.shape[0]):
-                tot[gp] += c[s][:, None] * h["ccf"][s].astype(np.float64)
-                cnt[gp] += c[s].astype(np.int64)
-    with np.errstate(invalid="ignore"):
-        return (tot / np.maximum(cnt, 1)[:, None]).astype(np.float32), cnt
+            counts, traces = h["count"], h["ccf"]
+            for s in range(counts.shape[0]):
+                for start in range(0, gp.size, PAIR_CHUNK):
+                    block = slice(start, start + PAIR_CHUNK)
+                    idx = gp[block]
+                    c = counts[s, block]
+                    tot[idx] += c.astype(np.float64)[:, None] * traces[s, block]
+                    cnt[idx] += c
+    tot /= np.maximum(cnt, 1)[:, None]
+    return tot.astype(np.float32), cnt
 
 
 def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
@@ -437,7 +452,8 @@ def run(cfg):
             out_dir=out_dir,
             names=set(names),
             station_pos={n: k for k, n in enumerate(names)},
-            pair_codes=iu.astype(np.int64) * len(names) + ju,  # increasing: pairs in np.triu_indices order
+            pair_i=iu,
+            pair_j=ju,
         )
         with resources.processes(nproc, initializer=_init, initargs=(shared, threads)) as ex:
             for k, f in enumerate(as_completed([ex.submit(_one_day, s) for s in sources])):
@@ -450,7 +466,7 @@ def run(cfg):
             os.remove(os.path.join(out_dir, f))
             step.say("  removed %s (not a day of this run)" % f)
         if not files:
-            raise R.DataError("no day has two stations with data")
+            raise R.DataError("no day has data for both stations of a selected pair")
         rej = rejected_by_station(files)
         if rej:
             worst = max(rej, key=rej.get)
@@ -465,8 +481,8 @@ def run(cfg):
         valid = cnt > 0
         if not valid.any():
             raise R.DataError(
-                "no pair has a segment of cc.segment_s that both its stations recorded without a gap (see the "
-                "availability in 1_clean)"
+                "no selected pair has a common usable segment. Check cc.segment_s, gaps in 1_clean, flat "
+                "records and the cc.max_over_std rejection rates"
             )
         lines = detect_spectral_lines(ccf[valid], fs, opt["fmin"], opt["fmax"]) if valid.any() else []
         notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
