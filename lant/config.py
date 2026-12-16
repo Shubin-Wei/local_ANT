@@ -262,6 +262,8 @@ def check_cc(cfg):
         raise ConfigError("cc.substack_hours must divide 24 (1, 2, 3, 4, 6, 8, 12 or 24)")
     if float(c["max_over_std"]) < 0:
         raise ConfigError("cc.max_over_std must be >= 0 (0: no segment left out for its amplitude)")
+    if c["stack_method"] not in ("robust", "linear"):
+        raise ConfigError("cc.stack_method must be robust or linear")
     if c["max_distance_km"] is not None and float(c["max_distance_km"]) <= 0:
         raise ConfigError("cc.max_distance_km must be positive (or null: all pairs)")
     nh = c["notch_hz"]

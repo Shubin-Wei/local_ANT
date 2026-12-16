@@ -589,6 +589,7 @@ def _init(shared):
     # the stack stays open in the worker; the day files are opened when a task needs them (a worker holding every
     # day of a long survey open would run out of file handles), their pair indices read once
     G["stack_file"] = h5py.File(G["stack"], "r")
+    G["has_weights"] = "weights" in G["stack_file"]
     G["notches"] = json.loads(G["stack_file"].attrs.get("notches_hz", "[]"))
     G["day_pairs"], G["day_subs"] = [], []
     for f in G["day_files"]:
@@ -603,17 +604,19 @@ def _chunk(idx):
     h = G["stack_file"]
     x = h["ccf"][idx].astype(np.float64)
     dist = h["dist_km"][idx]
-    cnt = h["count"][idx]
     subs, wts = _substacks(idx)
     if G["notches"] and subs.size:  # the sub-stacks get the notches of the stack (lant cc, cc.notch_hz)
         subs = apply_notches(subs, fs, G["notches"])
-    total = x * cnt[:, None]
+    if G["has_weights"]:  # robust stack (lant cc): the jackknife removes each sub-stack with its stack weight
+        wts = h["weights"][:, idx].astype(np.float64)
+    w_tot = wts.sum(axis=0)  # linear: the segment count of the stack
+    total = x * w_tot[:, None]
     res = []
     for q in range(len(idx)):  # pairs with data only (measure_all)
         pos, neg = branches(x[q : q + 1], fs, maxlag)
         side = side_of(pos[0], neg[0], dist[q], fs, G["vel"], G["freqs"][0], G["p"]["branch"])
         sym = one_sided(pos[0], neg[0], side)
-        sets = delete_one_stacks(total[q], cnt[q], subs[:, q], wts[:, q], fs, maxlag, sym.size, side)
+        sets = delete_one_stacks(total[q], w_tot[q], subs[:, q], wts[:, q], fs, maxlag, sym.size, side)
         cr, ur = (r[idx[q]] if r.ndim == 2 else r for r in (G["c_ref"], G["u_ref"]))  # one per pair: 3-D model
         res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"]))
         res[-1]["side"] = side

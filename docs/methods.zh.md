@@ -42,7 +42,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
    即两台频谱都做谱白化（Bensen et al. 2007），只保留相位差。保留 `cc.fmin_hz`–`cc.fmax_hz`，两端各四分之一倍频程余弦过渡。
 3. **子叠加**：每 `cc.substack_hours` 小时的段在频域平均，变回时延 −`maxlag`…+`maxlag`。正时延表示能量从台对的第 1 台传到第 2 台（台名排序）。FFT 算的互相关是循环相关，所以换算成采样点并取整后，段长 N 必须满足 N ≥ 2L + 1，L 为最大时延的采样点数。否则正负时延会共用采样点。
-4. **叠加**：每个台对只统计两台同时通过筛选的段。各子叠加按共同有效段数加权，等价于对这些段直接求平均（线性叠加，Bensen et al. 2007）。共同有效段数为零的台对保留零值，`count` 为 0。
+4. **叠加**（`cc.stack_method`）：每个台对只统计两台同时通过筛选的段。`linear`：各子叠加按共同有效段数加权，等价于对这些段直接求平均（线性叠加，Bensen et al. 2007）。`robust`（默认）：同样的加权平均，但每个子叠加的段数再乘一个 Huber 权重（Huber 1981），从逐时延中位数出发迭代 5 次；对子叠加做稳健叠加参照 Pavlis & Vernon（2010），Yang et al.（2023）对噪声互相关比较过这类叠加。子叠加的偏离量为 √段数 × 它与叠加结果的 L2 距离；偏离量超过该台对全部偏离量的中位数 + 2 × max(1.4826 MAD, 0.25 × 中位数) 时，权重为 (阈值 / 偏离量)²。每个子叠加只乘一个数，波形不变；平稳噪声下与线性叠加相同，被路过的强源主导的那一天或那一小时则权重降低。权重（段数 × Huber 权重）存在 `stack.h5`，`lant disp` 的刀切按这个权重去掉每个子叠加。共同有效段数为零的台对保留零值，`count` 为 0。
 
 **噪声方向**（`2_cc/figures/noise_direction.png`；Stehly et al. 2006；Yang & Ritzwoller 2008）：每个子频段一幅图，把每个台对每一支的信噪比（最快与最慢速度到时之间的最大绝对振幅除以该窗之后的均方根，窗口同第 5 节）画在能量传播去的地理方位角上：正时延在第 1 台到第 2 台的方位角，负时延在该方位角 + 180°，与台站顺序无关；玫瑰图为每 10° 扇区的中位数。噪声来自相反方向。只用长度至少为最快速度下 `disp.min_wavelengths` 个波长（信号窗避开零时延）、且信号窗在时延窗以内的台对；没有这种台对的频段不画，日志中写明。
 
@@ -185,6 +185,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. doi:10.1137/1034115
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. doi:10.1137/0914086
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. doi:10.1785/0220110096
+- Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. doi:10.1785/0220190364
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.
@@ -194,6 +195,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. doi:10.1111/j.1365-246X.2008.03720.x
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. doi:10.1093/gji/ggv043
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. doi:10.1145/355984.355989
+- Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. doi:10.1016/j.cageo.2009.10.008
 - Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. doi:10.1071/EG05341
 - Rawlinson, N., & Spakman, W. (2016). On the use of sensitivity tests in seismic tomography. *GJI*, 205, 1221–1243. doi:10.1093/gji/ggw084
 - Rousseeuw, P. J., & Croux, C. (1993). Alternatives to the median absolute deviation. *JASA*, 88, 1273–1283. doi:10.1080/01621459.1993.10476408
@@ -212,5 +214,6 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. doi:10.1190/1.3457445
 - Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. doi:10.1093/gji/ggab008
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. doi:10.1093/gji/ggab260
+- Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. doi:10.1093/gji/ggac410
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. doi:10.1029/2007GC001814
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. doi:10.1111/j.1365-246X.2006.03028.x

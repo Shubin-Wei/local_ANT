@@ -1,5 +1,5 @@
-"""Compiled inner loops of the cc step: the linear detrend of a segment (detrend_linear) and the pair products of
-the segment spectra of one time bin (pair_sums).
+"""Compiled inner loops of the cc step: the linear detrend of a segment (detrend_linear), the pair products of the
+segment spectra of one time bin (pair_sums) and the robust stack of a pair's sub-stacks (huber_stack_chunk).
 
 For every pair p = (iu[p], ju[p]) and frequency f:  acc[p, f] += sum over the segments k of
 conj(F[k, i, f]) * F[k, j, f], added in double precision.  When the pairs are most of all the pairs of the stations
@@ -90,3 +90,108 @@ def detrend_linear(X):
         for k in range(n):
             out[i, k] = (np.float64(X[i, k]) - first) - (mean + slope * (k - middle))
     return out
+
+
+@njit(cache=True, nogil=True)
+def _huber_stack_chunk(sub_ccf, sub_cnt, out_ccf, out_wts, p0, p1, k, n_iter):
+    nsub, _, nlag = sub_ccf.shape
+    B = np.empty(nlag, np.float64)
+    col = np.empty(nsub, np.float64)
+    r = np.empty(nsub, np.float64)
+    dev = np.empty(nsub, np.float64)
+    c = np.empty(nsub, np.float64)
+    w = np.empty(nsub, np.float64)
+    act = np.empty(nsub, np.int64)
+    n_down = 0
+    n_active = 0
+    for q in range(p0, p1):
+        nv = 0
+        for s in range(nsub):
+            if sub_cnt[s, q] > 0:
+                act[nv] = s
+                c[nv] = np.float64(sub_cnt[s, q])
+                nv += 1
+        if nv == 0:
+            for j in range(nlag):
+                out_ccf[q, j] = 0.0
+            continue
+        n_active += nv
+        if nv < 3:
+            ws = 0.0
+            for a in range(nv):
+                ws += c[a]
+                out_wts[act[a], q] = np.float32(c[a])
+            inv_w = 1.0 / max(1.0, ws)
+            for j in range(nlag):
+                acc = 0.0
+                for a in range(nv):
+                    acc += c[a] * np.float64(sub_ccf[act[a], q, j])
+                out_ccf[q, j] = acc * inv_w
+            continue
+        for j in range(nlag):
+            for a in range(nv):
+                col[a] = np.float64(sub_ccf[act[a], q, j])
+            B[j] = np.median(col[:nv])
+        for a in range(nv):
+            w[a] = c[a]
+        for _ in range(n_iter):
+            for a in range(nv):
+                s_idx = act[a]
+                ss = 0.0
+                for j in range(nlag):
+                    d = np.float64(sub_ccf[s_idx, q, j]) - B[j]
+                    ss += d * d
+                r[a] = np.sqrt(ss * c[a])
+            med_r = np.median(r[:nv])
+            for a in range(nv):
+                dev[a] = abs(r[a] - med_r)
+            mad_r = 1.4826 * np.median(dev[:nv])
+            thr = med_r + k * max(mad_r, 0.25 * med_r)
+            ws = 0.0
+            for a in range(nv):
+                if r[a] > thr:
+                    sc = thr / max(r[a], 1e-30)
+                    w[a] = c[a] * sc * sc
+                else:
+                    w[a] = c[a]
+                ws += w[a]
+            if ws <= 0.0:
+                for a in range(nv):
+                    w[a] = c[a]
+                break
+            inv_w = 1.0 / ws
+            for j in range(nlag):
+                acc = 0.0
+                for a in range(nv):
+                    acc += w[a] * np.float64(sub_ccf[act[a], q, j])
+                B[j] = acc * inv_w
+        for j in range(nlag):
+            out_ccf[q, j] = B[j]
+        for a in range(nv):
+            out_wts[act[a], q] = np.float32(w[a])
+            if w[a] < 0.999 * c[a]:
+                n_down += 1
+    return n_down, n_active
+
+
+def huber_stack_chunk(sub_ccf, sub_cnt, out_ccf, out_wts, threads=1, k=2.0, n_iter=5):
+    """Count-weighted Huber IRLS stack for a chunk of pairs -> (n_downweighted, n_active)."""
+    m = sub_cnt.shape[1]
+    if m == 0:
+        return 0, 0
+    if threads <= 1 or m < 64:
+        return _huber_stack_chunk(sub_ccf, sub_cnt, out_ccf, out_wts, 0, m, float(k), int(n_iter))
+    edges = np.linspace(0, m, min(m, 2 * threads) + 1).astype(np.int64)
+    n_down = 0
+    n_active = 0
+    with ThreadPoolExecutor(threads) as ex:
+        futs = [
+            ex.submit(_huber_stack_chunk, sub_ccf, sub_cnt, out_ccf, out_wts, int(a), int(b), float(k), int(n_iter))
+            for a, b in zip(edges[:-1], edges[1:])
+            if b > a
+        ]
+        for fut in futs:
+            d, a = fut.result()
+            n_down += int(d)
+            n_active += int(a)
+    return n_down, n_active

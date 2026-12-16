@@ -336,6 +336,7 @@ def test_values_types_duplicates_paths_and_samples_are_checked(tmp_path):
     for old, new, why in (
         ("maxlag_s: 5", "maxlag_s: 0", "maxlag_s must be positive"),
         ("segment_s: 20", "segment_s: 20\n  substack_hours: 0", "divide 24"),  # was a division by zero
+        ("segment_s: 20", "segment_s: 20\n  stack_method: pws", "stack_method must be robust or linear"),
     ):
         p.write_text(base + cc.replace(old, new))
         with pytest.raises(config.ConfigError, match=why):

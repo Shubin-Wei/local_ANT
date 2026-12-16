@@ -293,6 +293,39 @@ def test_pair_sums_matrix_products_and_pair_loop_match_the_direct_sum():
             np.testing.assert_allclose(acc, want, rtol=1e-6, atol=1e-6)
 
 
+def test_robust_stack_downweights_a_disturbed_substack_and_the_jackknife_uses_its_weights(tmp_path):
+    import h5py
+
+    from lant import correlate, dispersion
+
+    rng = np.random.default_rng(31)
+    nlag, nsub = 41, 6
+    t = np.arange(nlag) - nlag // 2
+    wave = np.exp(-0.5 * (t / 3.0) ** 2).astype(np.float32)
+    traces = np.tile(wave, (nsub, 2, 1)) + 0.02 * rng.normal(size=(nsub, 2, nlag)).astype(np.float32)
+    traces[2, 0] = 8.0 * rng.normal(size=nlag).astype(np.float32)  # pair 0: one disturbed sub-stack
+    counts = np.full((nsub, 2), 50, dtype=np.int32)
+    counts[4:, 1] = 0
+    f = tmp_path / "0.h5"
+    with h5py.File(f, "w") as h:
+        h["pair"] = [0, 1]
+        h["ccf"] = traces
+        h["count"] = counts
+    lin, cnt_lin, none, _, _ = correlate.stack_days([str(f)], 2, nlag)
+    rob, cnt, wts, down, active = correlate.stack_days([str(f)], 2, nlag, "robust", 2)
+    assert none is None and cnt.tolist() == cnt_lin.tolist() == [300, 200] and active == 10 and down >= 1
+    assert wts[2, 0] < 0.1 * counts[2, 0]
+    np.testing.assert_allclose(wts[:, 1], counts[:, 1])  # stationary pair: the linear stack
+    np.testing.assert_allclose(rob[1], lin[1], atol=1e-6)
+    assert np.linalg.norm(rob[0] - wave) < 0.25 * np.linalg.norm(lin[0] - wave)
+    fs, maxlag = 10.0, 2.0
+    w = wts[:, 0].astype(float)
+    sets_rob = dispersion.delete_one_stacks(rob[0] * w.sum(), w.sum(), traces[:, 0], w, fs, maxlag, 21)
+    c = counts[:, 0].astype(float)
+    sets_lin = dispersion.delete_one_stacks(lin[0] * c.sum(), c.sum(), traces[:, 0], c, fs, maxlag, 21)
+    assert sets_rob.std(axis=0).max() < 0.3 * sets_lin.std(axis=0).max()
+
+
 def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path, monkeypatch):
     import h5py
 
@@ -348,7 +381,7 @@ def test_chunked_stack_weights_by_joint_windows_and_maps_missing_pairs(tmp_path,
         for s in range(3):
             total[pairs] += windows[s, :, None].astype(float) * traces[s]
             count[pairs] += windows[s]
-    ccf, actual = correlate.stack_days(days, 6, 13)
+    ccf, actual = correlate.stack_days(days, 6, 13)[:2]
     np.testing.assert_array_equal(actual, count)
     np.testing.assert_array_equal(ccf, (total / np.maximum(count, 1)[:, None]).astype(np.float32))
 

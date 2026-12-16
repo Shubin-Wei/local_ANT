@@ -11,14 +11,17 @@ outside data.start_date / end_date.  For every day:
      arrays; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
   3. the segments of each sub-stack (cc.substack_hours) averaged in the frequency domain and transformed back to lags
      -maxlag..+maxlag.  Positive lag: energy travelling from station 1 to station 2 of the pair (names sorted).
-The stack is the average of all segments (linear stack, Bensen et al. 2007).
+The stack over the sub-stacks: cc.stack_method robust (default; a Huber weight per sub-stack, which leaves out
+a disturbed day or hour without changing the waveform, stack_days) or linear (the average of all segments, Bensen et
+al. 2007).
 
 Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
   days/YYYY-MM-DD.h5   sub-stacks of one day: ccf [sub-stack, pair, lag], count [sub-stack, pair] (segments),
                        pair (index into stack.h5), stations, requested (the stations asked for); a day computed
                        with the same settings, from the same cleaned day and for the same pairs is reused (its
                        pair indices rewritten for this stack.h5)
-  stack.h5             ccf [pair, lag], count [pair], sta1, sta2, lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
+  stack.h5             ccf [pair, lag], count [pair], weights [sub-stack, pair] (robust stack), sta1, sta2,
+                       lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
 """
 
 import glob
@@ -270,23 +273,57 @@ def rejected_by_station(day_files):
     return {s: 1.0 - used[s] / gapfree[s] for s in gapfree if gapfree[s]}
 
 
-def stack_days(day_files, npair, nlag):
-    """Linear stack: the average of all segments, sum_k count_k ccf_k / sum_k count_k."""
-    tot = np.zeros((npair, nlag))
-    cnt = np.zeros(npair, np.int64)
+def stack_days(day_files, npair, nlag, method="linear", threads=1):
+    """Stack of the sub-stacks of the days -> (ccf [pair, lag] float32, count [pair], weights [sub-stack, pair] or
+    None, sub-stacks down-weighted, sub-stacks with data).
+
+    linear: the average of all segments, sum_k count_k ccf_k / sum_k count_k (Bensen et al. 2007).
+    robust: the same weighted mean with each sub-stack's count multiplied by a Huber weight (Huber 1981; iteratively
+    reweighted, starting from the median trace): a sub-stack whose misfit to the stack, sqrt(count) x its L2 distance,
+    exceeds median + 2 x max(1.4826 MAD, 0.25 median) of the pair's misfits gets the weight (threshold / misfit)^2
+    (robust stacking of sub-stacks: Pavlis & Vernon 2010; compared for noise correlations by Yang et al. 2023).
+    One scalar per sub-stack: no change of the waveform; on stationary noise it is the linear stack.  The weights
+    (counts times the Huber weights) go into stack.h5, for the jackknife of lant disp."""
+    if method == "linear":
+        tot = np.zeros((npair, nlag))
+        cnt = np.zeros(npair, np.int64)
+        for f in day_files:
+            with h5py.File(f, "r") as h:
+                gp = h["pair"][:]
+                counts, traces = h["count"], h["ccf"]
+                for s in range(counts.shape[0]):
+                    for start in range(0, gp.size, PAIR_CHUNK):
+                        block = slice(start, start + PAIR_CHUNK)
+                        idx = gp[block]
+                        c = counts[s, block]
+                        tot[idx] += c.astype(np.float64)[:, None] * traces[s, block]
+                        cnt[idx] += c
+        tot /= np.maximum(cnt, 1)[:, None]
+        return tot.astype(np.float32), cnt, None, 0, 0
+    meta, nsub = [], 0
     for f in day_files:
         with h5py.File(f, "r") as h:
-            gp = h["pair"][:]
-            counts, traces = h["count"], h["ccf"]
-            for s in range(counts.shape[0]):
-                for start in range(0, gp.size, PAIR_CHUNK):
-                    block = slice(start, start + PAIR_CHUNK)
-                    idx = gp[block]
-                    c = counts[s, block]
-                    tot[idx] += c.astype(np.float64)[:, None] * traces[s, block]
-                    cnt[idx] += c
-    tot /= np.maximum(cnt, 1)[:, None]
-    return tot.astype(np.float32), cnt
+            meta.append((f, h["pair"][:], nsub, h["count"].shape[0]))
+            nsub += h["count"].shape[0]
+    tot = np.zeros((npair, nlag), np.float64)
+    cnt = np.zeros(npair, np.int64)
+    weights = np.zeros((nsub, npair), np.float32)
+    chunk = max(1, min(PAIR_CHUNK, int(64e6 // max(1, nsub * nlag * 4))))  # sub-stacks of a chunk: <= 64 MB
+    down = active = 0
+    for c0 in range(0, npair, chunk):
+        c1 = min(npair, c0 + chunk)
+        sub = np.zeros((nsub, c1 - c0, nlag), np.float32)
+        sub_cnt = np.zeros((nsub, c1 - c0), np.int32)
+        for f, gp, s0, ns in meta:
+            cols = np.flatnonzero((gp >= c0) & (gp < c1))
+            if cols.size:
+                with h5py.File(f, "r") as h:
+                    sub[s0 : s0 + ns, gp[cols] - c0] = h["ccf"][:, cols, :]
+                    sub_cnt[s0 : s0 + ns, gp[cols] - c0] = h["count"][:, cols]
+        cnt[c0:c1] = sub_cnt.sum(axis=0)
+        d, a = K.huber_stack_chunk(sub, sub_cnt, tot[c0:c1], weights[:, c0:c1], threads=threads)
+        down, active = down + d, active + a
+    return tot.astype(np.float32), cnt, weights, down, active
 
 
 def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
@@ -476,8 +513,14 @@ def run(cfg):
                 "station: median %.1f %%, largest %.1f %% (%s); stations above 50 %%: %s"
                 % (100 * np.median(list(rej.values())), 100 * rej[worst], worst, ", ".join(many) or "none")
             )
-        step.say("stacking %d days" % len(files))
-        ccf, cnt = stack_days(files, iu.size, nlag)
+        method = cfg["cc"]["stack_method"]
+        step.say("stacking %d days (%s)" % (len(files), method))
+        ccf, cnt, weights, down, active = stack_days(files, iu.size, nlag, method, n_cores)
+        if method == "robust" and active:
+            step.say(
+                "robust stack: %d of %d sub-stacks with data down-weighted (%.1f %%)"
+                % (down, active, 100 * down / active)
+            )
         valid = cnt > 0
         if not valid.any():
             raise R.DataError(
@@ -503,6 +546,8 @@ def run(cfg):
         with h5py.File(step.path("stack.h5.tmp"), "w") as h:
             h["ccf"] = ccf
             h["count"] = cnt
+            if weights is not None:
+                h["weights"] = weights  # [sub-stack of the days in order, pair]: count x Huber weight
             h["sta1"] = np.array([names[i] for i in iu], "S")
             h["sta2"] = np.array([names[j] for j in ju], "S")
             for key, idx in (("1", iu), ("2", ju)):
@@ -512,6 +557,7 @@ def run(cfg):
             h["az_deg"] = az
             h["days"] = np.array([os.path.basename(f) for f in files], "S")
             h.attrs.update(opt)
+            h.attrs["stack_method"] = method
             h.attrs["notches_hz"] = json.dumps(notches)
         os.replace(step.path("stack.h5.tmp"), step.path("stack.h5"))
         with_data = int((cnt > 0).sum())
