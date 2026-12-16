@@ -34,7 +34,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
 ## 3. 互相关与叠加（`lant cc`）
 
-1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均；Seats et al. 2012）。含缺数的段、最大绝对振幅超过该台站日稳健标准差 1.4826 × median(|x − median(x)|) 的 `cc.max_over_std` 倍的段不用（地震和突跳；NoisePy 的 max_over_std，Jiang & Denolle 2020；1.4826 MAD：Rousseeuw & Croux 1993；Leys et al. 2013）。有爆破的一天，普通标准差被爆破抬高，会放过比噪声大许多倍的段；高斯噪声的 MAD 乘 1.4826 等于其标准差，不受一天中一小部分数据的影响。日志按台站给出无缺数的段中没用上的比例（中位数、最大值、超过 50 % 的台站）。它代替 Bensen et al.（2007）的时域归一化（one-bit 或滑动平均）：受干扰的段直接不用，而不是被压平。每段去线性趋势、加 5 % 余弦窗。
+1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均；Seats et al. 2012）。含缺数的段、所有采样值相同的段、最大绝对振幅超过该台站日稳健标准差 1.4826 × median(|x − median(x)|) 的 `cc.max_over_std` 倍的段不用（地震和突跳；NoisePy 的 max_over_std，Jiang & Denolle 2020；1.4826 MAD：Rousseeuw & Croux 1993；Leys et al. 2013）。有爆破的一天，普通标准差被爆破抬高，会放过比噪声大许多倍的段；高斯噪声的 MAD 乘 1.4826 等于其标准差，不受一天中一小部分数据的影响。日志按台站给出无缺数的段中没用上的比例（中位数、最大值、超过 50 % 的台站）。它代替 Bensen et al.（2007）的时域归一化（one-bit 或滑动平均）：受干扰的段直接不用，而不是被压平。每段去线性趋势、加 5 % 余弦窗。
 2. **互相干**（Xu et al. 2021 比较了高频密集台阵的各种归一化后推荐）：
 
    C_ij(f) = F_i*(f) F_j(f) / (|F_i(f)| |F_j(f)|)，

@@ -201,6 +201,9 @@ def test_a_day_of_thousands_of_stations_can_be_written(tmp_path):
         h["requested"] = np.array(names, "S")
         h.attrs.update(opt)
         h.attrs.update(cleaned="t", pairs="p")
+    assert not correlate._reusable(path, opt, names, "t", "p")  # old flat-window test
+    with h5py.File(path, "r+") as h:
+        h.attrs["format"] = correlate.DAY_FORMAT
     assert correlate._reusable(path, opt, names, "t", "p") and not correlate._reusable(path, opt, names[1:], "t", "p")
 
 
@@ -216,3 +219,28 @@ def test_lags_must_remain_distinct_after_rounding():
         config.check_samples(cfg, 10.0)
     cfg["cc"]["segment_s"] = 20.1
     config.check_samples(cfg, 10.0)  # odd segment, exactly 2L + 1
+
+
+def test_joint_windows_reject_flat_and_gapped_traces_and_preserve_lag_sign(monkeypatch):
+    from lant import correlate
+
+    n = 1875
+    opt = dict(fs=25.0, segment=75.0, maxlag=2.0, fmin=0.3, fmax=10.0, overlap=0, max_over_std=0)
+    x = np.zeros((3, 3 * n), np.float32)
+    for s in range(3):
+        for i, lag in enumerate([0, 11, -6]):
+            start = s * n + 500 + lag
+            x[i, start : start + 3] = [1, -2, 1]  # zero mean and first moment, outside the taper
+    x[0, :n] = 0.1  # a constant can still have a positive float32 std
+    ok = np.ones_like(x, bool)
+    ok[1, n + 2] = False
+    iu, ju = np.triu_indices(3, 1)
+    monkeypatch.setattr(correlate, "SEGMENT_BLOCK", 1)
+    ccf, count, used, gapfree = correlate.day_ccf(x, ok, iu, ju, opt, 1, threads=2)
+    assert used.tolist() == [2, 2, 3]
+    assert gapfree.tolist() == [3, 2, 3]
+    assert count.tolist() == [[1, 2, 2]]
+    assert (ccf[0].argmax(axis=1) - 50).tolist() == [11, -6, -17]
+    reverse, back, _, _ = correlate.day_ccf(x, ok, ju, iu, opt, 1)
+    np.testing.assert_array_equal(back, count)
+    np.testing.assert_allclose(reverse, ccf[..., ::-1], atol=1e-7)

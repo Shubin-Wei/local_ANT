@@ -3,7 +3,7 @@
 Input: the cleaned days of lant clean (1_clean/data/days), without the stations of data.exclude_stations and the days
 outside data.start_date / end_date.  For every day:
   1. segments of cc.segment_s, overlapping by cc.overlap (Welch averaging, Seats et al. 2012); a segment is not used
-     when it has a gap or when its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
+     when it is flat, has a gap or its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
      (1.4826 MAD, Rousseeuw & Croux 1993; Leys et al. 2013) of the station-day (earthquakes, glitches; NoisePy's
      max_over_std, Jiang & Denolle 2020); each segment: linear trend removed, 5 % cosine taper;
   2. cross-coherence of the two spectra, C_ij(f) = F_i*(f) F_j(f) / (|F_i(f)| |F_j(f)|): spectral whitening of both
@@ -37,6 +37,7 @@ from . import config as C
 from . import records as R
 from .step import Step, data_dir, need
 
+DAY_FORMAT = 2  # recompute earlier days: a constant float32 segment could pass the old std > 0 test
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
 
@@ -82,7 +83,9 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     win[:tl], win[-tl:] = w, w[::-1]
     ns, npair = X.shape[0], iu.size
     starts = segment_starts(X.shape[1], n, opt["overlap"])
-    day_std = np.array([robust_std(X[i, OK[i]]) if OK[i].any() else np.nan for i in range(ns)])
+    if opt["max_over_std"] > 0:
+        day_std = np.array([robust_std(X[i, OK[i]]) if OK[i].any() else np.nan for i in range(ns)])
+        peak_limit = opt["max_over_std"] * day_std
     sub_len = X.shape[1] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
     ccf = np.zeros((nsub, npair, 2 * L + 1), np.float32)
@@ -92,13 +95,13 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
 
     def good_of(s0):
         seg = X[:, s0 : s0 + n]
-        g = OK[:, s0 : s0 + n].all(axis=1)
-        gf = g.copy()
+        gap_free = OK[:, s0 : s0 + n].all(axis=1)
+        lo, hi = seg.min(axis=1), seg.max(axis=1)
+        # A constant float32 series can have a nonzero std from rounding of its mean.
+        good = gap_free & (hi > lo)
         if opt["max_over_std"] > 0:
-            with np.errstate(invalid="ignore"):
-                g &= np.abs(seg).max(axis=1) <= opt["max_over_std"] * day_std
-        g &= seg.std(axis=1) > 0
-        return gf, g
+            good &= np.maximum(-lo, hi) <= peak_limit
+        return gap_free, good
 
     def spectra(s0):
         seg = K.detrend_linear(X[:, s0 : s0 + n].astype(np.float64))
@@ -160,7 +163,7 @@ def _reusable(path, opt, names, made, pairs):
         return False
     try:
         with h5py.File(path, "r") as h:
-            same = all(h.attrs.get(k) == opt[k] for k in SETTINGS)
+            same = h.attrs.get("format") == DAY_FORMAT and all(h.attrs.get(k) == opt[k] for k in SETTINGS)
             requested = list(h["requested"][:].astype(str)) if "requested" in h else None
             same = same and requested == names and h.attrs.get("cleaned") == made
             return same and h.attrs.get("pairs") == pairs
@@ -237,6 +240,7 @@ def _one_day(src):
         h["segments_gapfree"] = gapfree
         h.attrs.update(opt)
         h["requested"] = np.array(want, "S")  # a dataset: an attribute holds at most 64 KiB (about 4000 names)
+        h.attrs["format"] = DAY_FORMAT
         h.attrs["cleaned"] = made
         h.attrs["pairs"] = pairs
     os.replace(path + ".tmp", path)
