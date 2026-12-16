@@ -281,6 +281,17 @@ def test_configuration_rules(tmp_path):
     cfg["disp"]["branch"] = "positive"
     with pytest.raises(config.ConfigError, match="disp.branch"):
         config.check_disp(cfg)
+    cfg["disp"]["branch"] = "symmetric"
+    for key, bad, msg in (
+        ("fj_method", "invalid", "disp.fj_method"),
+        ("alpha_mode", "invalid", "disp.alpha_mode"),
+        ("phase_match_isolate", "yes", "disp.phase_match_isolate"),
+    ):
+        prev = cfg["disp"][key]
+        cfg["disp"][key] = bad
+        with pytest.raises(config.ConfigError, match=msg):
+            config.check_disp(cfg)
+        cfg["disp"][key] = prev
     p.write_text("clean:\n  fs_hzz: 50\n")
     with pytest.raises(config.ConfigError, match="did you mean 'fs_hz'"):
         config.load(str(p))

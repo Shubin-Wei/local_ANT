@@ -284,6 +284,12 @@ def check_disp(cfg):
     d = cfg["disp"]
     if d["reference"] not in ("fj", "model", "file"):
         raise ConfigError("disp.reference must be fj, model or file")
+    if d["fj_method"] not in ("mfj", "fj"):
+        raise ConfigError("disp.fj_method must be mfj or fj")
+    if d["alpha_mode"] not in ("wavelength", "distance"):
+        raise ConfigError("disp.alpha_mode must be wavelength or distance")
+    if not isinstance(d["phase_match_isolate"], bool):
+        raise ConfigError("disp.phase_match_isolate must be true or false")
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] != "fj" and not d["reference_file"]:

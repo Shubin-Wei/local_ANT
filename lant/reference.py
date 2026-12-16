@@ -186,9 +186,10 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
                 % (near.sum(), "" if near.sum() == 1 else "s", n, "" if n == 1 else "s", d["fj_max_distance_km"],
                    dist.min())
             )  # fmt: skip
+        fj_label = "Modified F-J spectrum" if np.iscomplexobj(X) else "F-J spectrum"
         log(
-            "F-J spectrum: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
-            % (near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
+            "%s: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
+            % (fj_label, near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
         )
         img = fj.image(X[near], dist[near], freqs, c_scan, log)
     band = d["fj_band_hz"]

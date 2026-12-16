@@ -51,10 +51,12 @@ def analytic_bank(x, fs, freqs, alpha, taper_s=1.0):
     """Narrow-band analytic signals with a Gaussian filter of constant relative width.
 
     x      [npair, nt] one-sided branch (t = 0 .. maxlag)
-    alpha  scalar or [npair]:  H = exp(-alpha ((f - fc) / fc)^2)
-    return complex [npair, nfreq, nt]
+    alpha  scalar, [npair], [nfreq] (when npair == 1 or len(alpha) != npair), or [npair, nfreq]:
+           H = exp(-alpha ((f - fc) / fc)^2)
+    return complex128 [npair, nfreq, nt]
     """
     npair, nt = x.shape
+    nf = len(freqs)
     w = np.ones(nt)
     ntap = taper_samples(nt, fs, taper_s)
     w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
@@ -62,11 +64,26 @@ def analytic_bank(x, fs, freqs, alpha, taper_s=1.0):
     X = np.fft.fft(x * w, n=nfft, axis=1)
     f = np.fft.fftfreq(nfft, 1 / fs)
     pos = f > 0
-    alpha = np.broadcast_to(np.asarray(alpha, float), (npair,))[:, None]
-    out = np.empty((npair, len(freqs), nt), np.complex64)
+    alpha_arr = np.asarray(alpha, float)
+    if alpha_arr.ndim == 0:
+        alpha_2d = np.broadcast_to(alpha_arr, (npair, nf))
+    elif alpha_arr.ndim == 1:
+        if len(alpha_arr) == nf and npair == 1:
+            alpha_2d = alpha_arr.reshape(1, nf)
+        elif len(alpha_arr) == npair:
+            alpha_2d = np.broadcast_to(alpha_arr.reshape(npair, 1), (npair, nf))
+        elif len(alpha_arr) == nf:
+            alpha_2d = np.broadcast_to(alpha_arr.reshape(1, nf), (npair, nf))
+        else:
+            raise ValueError(f"alpha length {len(alpha_arr)} does not match npair={npair} or nfreq={nf}")
+    elif alpha_arr.ndim == 2:
+        alpha_2d = np.broadcast_to(alpha_arr, (npair, nf))
+    else:
+        raise ValueError(f"alpha must be scalar, 1-D, or 2-D, got {alpha_arr.ndim}-D")
+    out = np.empty((npair, nf, nt), np.complex128)
     for k, fc in enumerate(freqs):
         H = np.zeros((npair, nfft))
-        H[:, pos] = 2.0 * np.exp(-alpha * ((f[pos] - fc) / fc) ** 2)
+        H[:, pos] = 2.0 * np.exp(-alpha_2d[:, k : k + 1] * ((f[pos] - fc) / fc) ** 2)
         out[:, k] = np.fft.ifft(X * H, axis=1)[:, :nt]
     return out
 

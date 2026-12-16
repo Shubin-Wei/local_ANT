@@ -51,6 +51,12 @@ disp:                         # step 3: phase and group velocities (lant disp)
   fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
                               #   3_disp/figures/fj_reference.png; the ridge through them is picked
                               #   (EGFAnalysisTimeFreq) instead of the largest value at each frequency
+  fj_method: mfj              # mfj (Modified F-J with Hankel function, Xi et al. 2021; suppresses crossed
+                              #   artifacts) | fj (classic J0 F-J, Wang et al. 2019)
+  alpha_mode: wavelength      # wavelength (filter width alpha scales with sqrt(path / wavelength), reducing L2
+                              #   group-velocity bias on dense arrays) | distance (EGFAnalysisTimeFreq distance table)
+  phase_match_isolate: true   # two-pass AFTAN phase-matched time-domain isolation of the fundamental mode before
+                              #   measuring U and c (Levshin & Ritzwoller 2001)
   branch: symmetric           # lags measured: symmetric (average of the positive and the time-reversed negative lags,
                               #   Bensen et al. 2007) | stronger (per pair the side with the higher signal-to-noise
                               #   ratio, for noise mostly from one side, see 2_cc/figures/noise_direction.png; it

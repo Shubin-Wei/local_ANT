@@ -710,3 +710,156 @@ def test_lant_disp_with_the_stronger_branch(tmp_path):
         c, ok = h["c"][:], D.accepted(h["reason"][:], h["c"][:])
     assert ok.sum() >= 20 and np.abs(c[ok] / C_TRUE(grid_freqs(1.0, 4.0))[np.where(ok)[1]] - 1).max() < 0.02
     assert glob.glob(str(out / "figures" / "pair_*.png"))
+
+
+def test_mfj_spectrum_reduces_sidelobes_and_recovers_curve():
+    """Modified F-J (causal cosine+sine with J0 and Y0) suppresses off-ridge sidelobes and recovers c(f) accurately."""
+    rng = np.random.default_rng(31)
+    x, y = rng.uniform(-4, 4, 25), rng.uniform(-4, 4, 25)
+    iu, ju = np.triu_indices(25, 1)
+    dist = np.hypot(x[iu] - x[ju], y[iu] - y[ju])
+    freqs = grid_freqs(1.0, 8.0)
+    ccf = j0_correlations(dist)
+    c_grid = np.arange(1.0, 4.5, 0.01)
+
+    img_std = fj.image(_spectra(ccf, freqs), dist, freqs, c_grid)
+    X_mfj = fj.causal_spectra_at(ccf, FS, MAXLAG, freqs)
+    img_mfj = fj.image(X_mfj, dist, freqs, c_grid)
+    picks_mfj = fj.pick(img_mfj, c_grid, freqs)
+    ok = np.isfinite(picks_mfj)
+    assert ok.sum() >= 25
+    assert np.median(np.abs(picks_mfj[ok] / C_TRUE(freqs[ok]) - 1)) < 0.003
+
+    sl_std = [
+        img_std[i, np.abs(c_grid - C_TRUE(f)) > 0.3].max() / (img_std[i].max() + 1e-30) for i, f in enumerate(freqs)
+    ]
+    sl_mfj = [
+        img_mfj[i, np.abs(c_grid - C_TRUE(f)) > 0.3].max() / (img_mfj[i].max() + 1e-30) for i, f in enumerate(freqs)
+    ]
+    assert np.mean(sl_mfj) < np.mean(sl_std)
+
+
+def test_sub_sample_instantaneous_frequency():
+    """Sub-sample interpolation of instantaneous frequency on a linear chirp is accurate at fractional samples."""
+    fs = 50.0
+    t = np.arange(40) / fs
+    f0, k_chirp = 4.0, 8.0
+    an = np.exp(2j * np.pi * (f0 * t + 0.5 * k_chirp * t**2))
+    j, frac = 15, 0.35
+    f_exact = f0 + k_chirp * (j + frac) / fs
+    f_sub = D.instantaneous_frequency(an, j, fs, frac=frac)
+    f_int = D.instantaneous_frequency(an, j, fs, frac=0.0)
+    assert abs(f_sub - f_exact) < 1e-3
+    assert abs(f_sub - f_exact) < 0.2 * abs(f_int - f_exact)
+
+
+def test_wavelength_adaptive_alpha_reduces_steep_group_bias():
+    """On steep dispersion, wavelength-adaptive alpha cuts L2 group-velocity bias compared to distance-only alpha."""
+    steep = lambda f: 0.7 + 1.95 / (1 + (np.asarray(f) / 3.5) ** 3)
+    ff = np.exp(np.linspace(np.log(0.3), np.log(30.0), 20000))
+    c_ff = steep(ff)
+    u_true_fn = lambda f: np.interp(f, ff, c_ff / (1 - ff / c_ff * np.gradient(c_ff, ff)))
+
+    dist = np.linspace(2.0, 10.0, 20)
+    freqs = grid_freqs(1.0, 12.0)
+    ccf = j0_correlations(dist, c=steep)
+    c_ref = steep(freqs)
+    u_true = u_true_fn(freqs)
+
+    res_dist = measure(dist, ccf, freqs, c_ref, settings(alpha_mode="distance", phase_match_isolate=False))
+    res_wl = measure(dist, ccf, freqs, c_ref, settings(alpha_mode="wavelength", phase_match_isolate=False))
+
+    eu_dist = np.array([np.abs(r["u"] / u_true - 1) for r in res_dist])
+    ok_dist = np.array([D.accepted(r["reason_u"], r["u"]) for r in res_dist])
+    eu_wl = np.array([np.abs(r["u"] / u_true - 1) for r in res_wl])
+    ok_wl = np.array([D.accepted(r["reason_u"], r["u"]) for r in res_wl])
+    assert ok_wl.sum() >= ok_dist.sum()
+    assert np.median(eu_wl[ok_wl]) < 0.5 * np.median(eu_dist[ok_dist])
+
+
+def test_phase_match_isolate_preserves_bandwidth_and_suppresses_overtone():
+    """Two-pass AFTAN phase-matched isolation preserves bandwidth on 1-mode data and improves U on 2-mode data."""
+    steep = lambda f: 0.7 + 1.95 / (1 + (np.asarray(f) / 3.5) ** 3)
+    ff = np.exp(np.linspace(np.log(0.3), np.log(30.0), 20000))
+    c_ff = steep(ff)
+    u_true_fn = lambda f: np.interp(f, ff, c_ff / (1 - ff / c_ff * np.gradient(c_ff, ff)))
+
+    dist = np.linspace(2.0, 10.0, 20)
+    freqs = grid_freqs(1.0, 12.0)
+    c_ref = steep(freqs)
+    u_true = u_true_fn(freqs)
+
+    ccf1 = j0_correlations(dist, c=steep)
+    r_no = measure(dist, ccf1, freqs, c_ref, settings(phase_match_isolate=False))
+    r_iso = measure(dist, ccf1, freqs, c_ref, settings(phase_match_isolate=True))
+    n_no = sum(D.accepted(r["reason"], r["c"]).sum() for r in r_no)
+    n_iso = sum(D.accepted(r["reason"], r["c"]).sum() for r in r_iso)
+    assert n_iso >= 0.98 * n_no
+
+    L = int(MAXLAG * FS)
+    nfft = 2 * L
+    f_fft = np.fft.rfftfreq(nfft, 1 / FS)
+    m = (f_fft >= 0.4) & (f_fft <= 16.0)
+    tap = np.ones(m.sum())
+    tap[:20] = 0.5 - 0.5 * np.cos(np.pi * np.arange(20) / 20)
+    tap[-20:] = tap[:20][::-1]
+    ccf2 = np.zeros((len(dist), 2 * L + 1))
+    for q, d in enumerate(dist):
+        S = np.zeros(len(f_fft))
+        S[m] = (
+            j0(2 * np.pi * f_fft[m] * d / steep(f_fft[m]))
+            + 0.6 * j0(2 * np.pi * f_fft[m] * d / (1.35 * steep(f_fft[m])))
+        ) * tap
+        x = np.fft.irfft(S, nfft)
+        ccf2[q] = np.r_[x[-L:], x[: L + 1]]
+    ccf2 /= np.abs(ccf2).max(axis=1, keepdims=True)
+
+    r2_no = measure(dist, ccf2, freqs, c_ref, settings(phase_match_isolate=False))
+    r2_iso = measure(dist, ccf2, freqs, c_ref, settings(phase_match_isolate=True))
+    eu_no = np.array([np.abs(r["u"] / u_true - 1) for r in r2_no])
+    ok_no = np.array([D.accepted(r["reason_u"], r["u"]) for r in r2_no])
+    eu_iso = np.array([np.abs(r["u"] / u_true - 1) for r in r2_iso])
+    ok_iso = np.array([D.accepted(r["reason_u"], r["u"]) for r in r2_iso])
+    assert np.percentile(eu_iso[ok_iso], 95) <= np.percentile(eu_no[ok_no], 95)
+
+
+def test_hankel_correction_near_field():
+    """Exact Hankel phase correction matches hankel2(0, kr) and vanishes in the far field."""
+    from scipy.special import hankel2
+
+    dist = 2.0
+    freqs = np.array([1.0, 2.0, 5.0, 20.0])
+    c_true = np.full_like(freqs, 2.0)
+    kr_true = 2 * np.pi * freqs * dist / c_true
+    dphi = np.angle(hankel2(0, kr_true) * np.conj(np.sqrt(2 / (np.pi * kr_true)) * np.exp(-1j * (kr_true - np.pi / 4))))
+    c_far = 2 * np.pi * freqs * dist / (kr_true - dphi)
+    c_corr = D.hankel_correct(c_far, freqs, dist)
+    assert np.allclose(c_corr, c_true, rtol=1e-10)
+    assert abs(c_corr[-1] - c_far[-1]) < 1e-4
+
+
+def test_fj_cache_invalidates_on_fj_method_change(tmp_path):
+    """Changing disp.fj_method between fj and mfj invalidates the cached fj.h5."""
+    import os
+
+    import h5py
+
+    from lant import disp_run
+
+    stack = str(tmp_path / "stack.h5")
+    with h5py.File(stack, "w") as h:
+        h["x"] = np.zeros(2)
+    st = os.stat(stack)
+    freqs = np.array([1.0, 2.0, 4.0])
+    c_scan = np.array([1.0, 2.0, 3.0])
+    img = np.ones((3, 3))
+    fj_path = str(tmp_path / "fj.h5")
+    with h5py.File(fj_path, "w") as h:
+        h["freqs"], h["c"], h["image"] = freqs, c_scan, img
+        h.attrs["fj_format"] = disp_run.FJ_FORMAT
+        h.attrs["fj_method"] = "mfj"
+        h.attrs["stack_size"] = st.st_size
+        h.attrs["stack_mtime"] = st.st_mtime_ns
+        h.attrs["fj_max_distance_km"] = -1.0
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj") is not None
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "fj") is None

@@ -57,13 +57,13 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 | `model` | 一维 Vs 模型（`depth_km Vs_km/s`）的理论相速度；或 lant inv 的三维模型（`vs_model.csv`）沿每个台对直线路径按慢度平均，每个台对一条参考 | Bensen et al.（2007）、Lin et al.（2008）用模型预测值；Levshin & Ritzwoller（2001）用三维模型沿路径的预测 |
 | `file` | 一条曲线 `frequency_Hz c_km/s`，例如在 F-J 图上人工拾取 | EGFAnalysisTimeFreq 自动模式（Yao et al. 2006）要求的参考文件 |
 
-**F-J 谱**（Wang, Wu & Chen 2019）：
+**F-J 谱**（`disp.fj_method`：默认 `mfj`，传统 `fj`；Wang, Wu & Chen 2019；Xi et al. 2021）：
 
-  I(ω, c) = ∫ C(r, ω) J₀(ωr/c) r dr，
+  I(ω, c) = ∫ C(r, ω) J₀(ωr/c) r dr  （`fj`），  或  Re[∫ C₊(r, ω) H₀⁽¹⁾(ωr/c) r dr]  （`mfj`），
 
-c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣，与 Wang et al.（2019）和 CC-FJpy 显示谱的方式相同：J₀ 有负旁瓣，取 |I| 会把负旁瓣翻成真脊旁边的假脊。与开源的 CC-FJpy（Li et al. 2021）处理噪声数据的做法相同，C 取叠加互相关频谱的实部，积分用按台距排序的梯形公式（双精度），台距相同的台对先取平均（梯形公式要求台距互不相同，规则台阵有许多相同的台距）。所用台对为 `disp.fj_max_distance_km` 以内的台对（默认 `null`：全部）：CC-FJpy 对给它的台对积分，F-J 研究自己选台对的距离范围。面波能看到多远，从 `lant cc` 的互相关图上读。k ≤ π/Δr 时谱没有空间假频，Δr 为台对距离的采样间隔（Wang et al. 2019 式 14）。不规则面阵的台对距离密集地布满整个范围；台站间距为 Δx 的测线，台对距离都是 Δx 的整数倍，频谱在 f = c/(2Δx) 以上有空间假频，`lant disp` 会提示从哪个频率起（把 `disp.fj_band_hz` 限制在它以下）。
+c 等于某个模式的相速度时最大。默认采用改进 F-J 法（`mfj`，Xi et al. 2021；`CC-FJpy`），对因果对称互相关计算余弦 + i 正弦谱并用第一类零阶汉克尔函数 H₀⁽¹⁾ = J₀ + i Y₀ 积分，抑制反向波交错产生的假脊。两种模式均取 max(I, 0)，即正的主瓣，与 Wang et al.（2019）和 CC-FJpy 显示谱的方式相同：J₀ 有负旁瓣，取 |I| 会把负旁瓣翻成真脊旁边的假脊。积分用按台距排序的梯形公式（双精度），台距相同的台对先取平均（梯形公式要求台距互不相同，规则台阵有许多相同的台距）。所用台对为 `disp.fj_max_distance_km` 以内的台对（默认 `null`：全部）：CC-FJpy 对给它的台对积分，F-J 研究自己选台对的距离范围。面波能看到多远，从 `lant cc` 的互相关图上读。k ≤ π/Δr 时谱没有空间假频，Δr 为台对距离的采样间隔（Wang et al. 2019 式 14）。不规则面阵的台对距离密集地布满整个范围；台站间距为 Δx 的测线，台对距离都是 Δx 的整数倍，频谱在 f = c/(2Δx) 以上有空间假频，`lant disp` 会提示从哪个频率起（把 `disp.fj_band_hz` 限制在它以下）。
 
-**拾取**（`fj`）：在 `disp.fj_band_hz`（默认全部频率）内每个频率取 `data.velocity_range_kms` 范围内的最大值（频散图像常规的自动拾取，如 swprocess，Vantassel & Cox 2022），或在给了引导点 `disp.fj_points` 时取通过这些点的脊，做法同 EGFAnalysisTimeFreq 对点击点的拾取（Yao et al. 2006）：每个频率从上一个拾取值（或引导点）出发，向两侧以三个速度采样为步长爬坡，取走过范围内的最大值；这些拾取值对周期做稳健局部加权线性回归平滑（rlowess，窗宽 0.3，至少 7 个邻点，即 MATLAB 的 `smooth`，Cleveland 1979），与 GSpecDisp 求平均参考曲线的做法相同（Sadeghisorkhani et al. 2018；GSpecDisp 用局部二次，频段短时会向端点的坏点弯过去）；只在拾取覆盖的频段内有定义（不外推）。稳健平滑能去掉零星的错误拾取，去不掉高阶模式在一段频率内都是最强脊的情况。不管用哪种参考，F-J 谱都会算出来并与所用参考画在一起供核对：**参考曲线必须沿基阶**（每个频率最慢的那条脊）。拾到高阶时，所有整周数都会错，相速度全部系统偏高。这一点 lant 不替你判断，请看 `3_disp/figures/fj_reference.png`。参考曲线沿了高阶时，从图上读基阶脊上的一个或几个点，写成 `disp.fj_points`；F-J 研究中基阶也是由分析人员这样识别的（Wang et al. 2019）。
+**拾取**（`fj`）：在 `disp.fj_band_hz`（默认全部频率）内每个频率取 `data.velocity_range_kms` 范围内的最大值并做抛物线亚网格精化（频散图像常规的自动拾取，如 swprocess，Vantassel & Cox 2022），或在给了引导点 `disp.fj_points` 时取通过这些点的脊，做法同 EGFAnalysisTimeFreq 对点击点的拾取（Yao et al. 2006）：每个频率从上一个拾取值（或引导点）出发，向两侧以三个速度采样为步长爬坡，取走过范围内的最大值；这些拾取值对周期做稳健局部加权线性回归平滑（rlowess，窗宽 0.3，至少 7 个邻点，即 MATLAB 的 `smooth`，Cleveland 1979），与 GSpecDisp 求平均参考曲线的做法相同（Sadeghisorkhani et al. 2018；GSpecDisp 用局部二次，频段短时会向端点的坏点弯过去）；只在拾取覆盖的频段内有定义（不外推）。稳健平滑能去掉零星的错误拾取，去不掉高阶模式在一段频率内都是最强脊的情况。不管用哪种参考，F-J 谱都会算出来并与所用参考画在一起供核对：**参考曲线必须沿基阶**（每个频率最慢的那条脊）。拾到高阶时，所有整周数都会错，相速度全部系统偏高。这一点 lant 不替你判断，请看 `3_disp/figures/fj_reference.png`。参考曲线沿了高阶时，从图上读基阶脊上的一个或几个点，写成 `disp.fj_points`；F-J 研究中基阶也是由分析人员这样识别的（Wang et al. 2019）。
 
 参考群速度：U = c / (1 − d ln c / d ln f)（Bensen et al. 2007 式 7）。
 
@@ -74,15 +74,16 @@ c 等于某个模式的相速度时最大。lant 取 max(I, 0)，即正的主瓣
 对每个台对、每个测量频率 f（1-2-5 网格：在 1–2、2–5、5–10 × 10^k Hz 各段内以该段下端的十分之一为步长，即 1.0、1.1、… 1.9、2.0、2.2、… 4.8、5.0、5.5、… 9.5、10 Hz；相邻频率相差 4–10 %，接近 AFTAN 和 EGFAnalysisTimeFreq 对数等间隔网格的相对间距，取整齐的数）：
 
 1. **单边信号**（`disp.branch`）：默认为对称分量，即正时延与反转后的负时延的平均（Bensen et al. 2007）。取 `stronger` 时，每个台对用信噪比较高的一支（正时延或负时延），在叠加上选一次，刀切子叠加沿用同一支（第 7 步），用于噪声主要来自一侧的情况（Bensen et al. 2007；Yang & Ritzwoller 2008）；`measurements.h5` 记下每个台对用的一支（`side`：0、1、−1）。较强的一支提高信噪比和保留的台对数，但消除不了噪声与路径成 θ 角入射造成的偏差，即视速度偏快 1/cos θ。合成检验（合成数据示例的 100 台面阵、24 h，80 % 的噪声源集中在一个 45° 扇区，台名随机排序，`disp.snr_min` 取 5）中，即使这样对称分量也更好：c 绝对误差的中位数 / 95 分位 / 偏离半周及以上的比例，对称分量为 1.13 / 6.75 / 8.23 %、2981 个台对，`stronger` 为 1.38 / 8.46 / 10.14 %、2847 个台对；噪声来自各个方向时为 0.64 / 4.40 / 6.96 %（2999 个台对）对 0.70 / 5.08 / 7.20 %（2575 个台对）。
-2. **窄带滤波**：高斯滤波器 G(f′) = exp[−α ((f′ − f)/f)²]（相对带宽不变，FTAN；Levshin & Ritzwoller 2001），α 按台距取值，与 EGFAnalysisTimeFreq 相同（Yao et al. 2006）：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20，其间线性插值（密集台阵的路径约为 5）。
+2. **窄带滤波**：高斯滤波器 G(f′) = exp[−α ((f′ − f)/f)²]（相对带宽不变，FTAN；Levshin & Ritzwoller 2001）。取 `disp.alpha_mode: distance` 时，α 按台距取值，与 EGFAnalysisTimeFreq 相同（Yao et al. 2006）：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20，其间线性插值。默认取 `disp.alpha_mode: wavelength`，令 α = clip(max(α_dist, 5 √(max(N_λ, 3)/3)), 5, 50)，其中 N_λ = r f / c_ref，使短路径保持足够宽的滤波器以免零时延能量渗漏，同时多波长路径自动采用更窄滤波器以压制频散陡变处的 L2 群速度偏差。
 3. **群到时** t_g：包络在 r/((1+w)U_ref) 到 r/((1−w)U_ref) 之间的最大值，w = `disp.group_window`；最大值落在窗边上时不算到时。**信噪比**：t_g 处的包络除以窗后两个周期起到时延窗末尾（至少是时延窗最后 15 %）的滤波信号均方根，不含最后 1 s（滤波前在这里做了尖灭）。
-   **群速度** U = r / t_g。到时归属于滤波信号在 t_g 处的瞬时频率（该处相位的导数：t_g 两侧两个单样点相位差的平均，与 AFTAN 的算法相同，直到奈奎斯特频率都不会卷绕），而不是滤波器的中心频率（Levshin et al. 1972；Bensen et al. 2007）；在每一段连续有到时的频率内，把群到时从瞬时频率按 ln f 插值回这一段的测量频率，不跨越缺口；某频率自己的到时不合格（信噪比不够或没有到时）时拒掉。
-4. **相位匹配滤波**（Herrin & Goforth 1977；FTAN）：频谱乘以 exp(iΨ)，Ψ(ω) = ∫ t_g dω，消去到时的频散，再在 f 附近按高斯权求和得到相位 Φ(f)。直接在 t_g 读窄带信号的相位，在滤波带内群延迟随频率变化时会有偏差。这里和第 6 步的 t_g 是第 3 步的群到时曲线（瞬时频率处的），与 AFTAN 用实测群速度曲线构造滤波器相同：频散陡变处，滤波器中心频率上的包络极大最多偏一个周期，用它构造的 Ψ 会使相位偏转最多半周，足以让整周数滑到相邻一周。
+   **群速度** U = r / t_g。到时归属于滤波信号在 t_g 处的瞬时频率（t_g 两侧两个单样点相位差的亚采样线性插值，与 AFTAN 的 `fmax` 算法相同，直到奈奎斯特频率都不会卷绕，并限制在滤波器通带范围内），而不是滤波器的中心频率（Levshin et al. 1972；Bensen et al. 2007）；在每一段连续有到时的频率内，把群到时从瞬时频率按 ln f 插值回这一段的测量频率，不跨越缺口；某频率自己的到时不合格（信噪比不够或没有到时）时拒掉。
+   当 `disp.phase_match_isolate: true`（默认；两遍法 AFTAN，Levshin & Ritzwoller 2001）时，对每段可用频率用第一遍群到时曲线做相位匹配均衡（平顶频域窗完整覆盖该频段及滤波器半宽），在压扁的脉冲主峰附近用尺度无关的 `tgauss` 时域窗隔离基阶面波、压制高阶与尾波干扰，再在隔离后的波形上重测 U 与 c。
+4. **相位匹配滤波**（Herrin & Goforth 1977；FTAN）：频谱（启用 `phase_match_isolate` 时为隔离后的波形）乘以 exp(iΨ)，Ψ(ω) = ∫ t_g dω，消去到时的频散，再在 f 附近按高斯权求和得到相位 Φ(f)。直接在 t_g 读窄带信号的相位，在滤波带内群延迟随频率变化时会有偏差。这里和第 6 步的 t_g 是第 3 步的群到时曲线（瞬时频率处的），与 AFTAN 用实测群速度曲线构造滤波器相同：频散陡变处，滤波器中心频率上的包络极大最多偏一个周期，用它构造的 Ψ 会使相位偏转最多半周，足以让整周数滑到相邻一周。
 5. **相位走时**：
 
    t_p = −(Φ − π/4) / (2πf) + N / f，  c = r / t_p，
 
-   π/4 是 J₀ 的远场相位（Lin et al. 2008），N 为整周数，r 为 WGS84 椭球上的距离（Vincenty 1975）。
+   π/4 是 J₀ 的远场相位（Lin et al. 2008），N 为整周数，随后用精确汉克尔函数 H₀⁽²⁾(kr) 做有限距离相位改正（消除 2 个波长处约 0.08 % 的远场近似偏差，随 (kr)⁻² 衰减）。r 为 WGS84 椭球上的距离（Vincenty 1975）。
 6. **整周数**：在每一段可用频率的最低频率处，取使 c 最接近参考的 N。相邻 N 的相对速度差为 λ/r，参考误差 e 小于其一半时选择唯一，即**路径不超过 1/(2e) 个波长**（`disp.reference_error`，默认 0.1，即 5 个波长）。这是对 e 的一阶近似：路径上有 n 个参考波长、真实速度比参考慢 e 时，周数偏 n e / (1 − e)，在 (1 − e)/(2e) 个波长（4.5 个）处已到半周。lant 仍取 1/(2e)：合成检验中，起点落在两个界限之间的段测得与其余的一样准，去掉它们会丢掉约束最浅层的大量高频数据。起点处路径更长的段不测（原因 `cycle_ambiguous`）。然后用实测群延迟把 N 递推到更高频率（AFTAN）：
 
    ω_k t_k = ω_(k−1) t_(k−1) + ½ (t_g,k + t_g,k−1)(ω_k − ω_(k−1))，
@@ -206,6 +207,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Wang, J., Wu, G., & Chen, X. (2019). Frequency-Bessel transform method for effective imaging of higher-mode Rayleigh dispersion curves from ambient seismic noise data. *JGR Solid Earth*, 124, 3708–3723. doi:10.1029/2018JB016595
 - Wapenaar, K. (2004). Retrieving the elastodynamic Green's function of an arbitrary inhomogeneous medium by cross correlation. *Phys. Rev. Lett.*, 93, 254301. doi:10.1103/PhysRevLett.93.254301
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. doi:10.1190/1.3457445
+- Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. doi:10.1093/gji/ggab008
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. doi:10.1093/gji/ggab260
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. doi:10.1029/2007GC001814
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. doi:10.1111/j.1365-246X.2006.03028.x

@@ -178,7 +178,14 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     a = sample_at_times(narrow, fs, np.ascontiguousarray(t))
     cimg = np.real(a * np.exp(-1j * D.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
     # group image: the envelope of the filters of the measurement
-    env = np.abs(sample_at_times(analytic_bank(sym, fs, fine, D.alpha_of(dist))[0], fs, np.ascontiguousarray(t)))
+    c_ref_pair = ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0]
+    ok_ref = np.isfinite(c_ref_pair)
+    if ok_ref.any():
+        c_ref_fine = np.interp(np.log(fine), np.log(freqs[ok_ref]), c_ref_pair[ok_ref])
+        alphas_fine = D.alpha_for_freqs(dist, fine, c_ref_fine, cfg["disp"]["alpha_mode"])
+    else:
+        alphas_fine = D.alpha_of(dist)
+    env = np.abs(sample_at_times(analytic_bank(sym, fs, fine, alphas_fine)[0], fs, np.ascontiguousarray(t)))
     gimg = (env / (env.max(axis=1, keepdims=True) + 1e-30)) ** 2
 
     band = (freqs[0], min(freqs[-1], 0.45 * fs))

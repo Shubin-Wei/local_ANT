@@ -60,7 +60,7 @@ def measurement_band(cfg, step):
 FJ_FORMAT = 2  # fj.h5 holding max(I, 0); the files of lant <= 3.2 (no fj_format) hold |I| and are not reused
 
 
-def _reusable_fj(path, stack_path, freqs, c_scan, max_dist):
+def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
     if not os.path.exists(path):
         return None
     st = os.stat(stack_path)
@@ -69,6 +69,7 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist):
         with h5py.File(path, "r") as h:
             same = (
                 h.attrs.get("fj_format") == FJ_FORMAT
+                and h.attrs.get("fj_method", "fj") == fj_method
                 and h.attrs.get("stack_size") == st.st_size
                 and h.attrs.get("stack_mtime") == st.st_mtime_ns
                 and float(h.attrs.get("fj_max_distance_km", -2.0)) == want_dist
@@ -94,6 +95,8 @@ def settings(cfg):
         slip_cycles=float(d["slip_cycles"]),
         min_points=int(d["min_points"]),
         branch=d["branch"],
+        alpha_mode=d["alpha_mode"],
+        phase_match_isolate=bool(d["phase_match_isolate"]),
     )
 
 
@@ -126,9 +129,10 @@ def run(cfg):
             src = cfg["disp"]["reference_file"]
             shutil.copyfile(src, step.path("reference_input_" + os.path.basename(src)))
         fj_path = step.path("fj.h5")
+        fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
-        cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"])
-        X = fj.stack_spectra(stack, use, freqs) if cached_fj is None else None
+        cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method)
+        X = fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj")) if cached_fj is None else None
         ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj)
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
@@ -136,6 +140,7 @@ def run(cfg):
         with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
             h.attrs["fj_format"] = FJ_FORMAT
+            h.attrs["fj_method"] = fj_method
             h.attrs["stack_size"] = st.st_size
             h.attrs["stack_mtime"] = st.st_mtime_ns
             h.attrs["fj_max_distance_km"] = -1.0 if md is None else float(md)
