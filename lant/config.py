@@ -296,6 +296,16 @@ def check_disp(cfg):
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
     if d["reference"] != "fj" and not os.path.isfile(d["reference_file"]):
         raise ConfigError("disp.reference_file not found: %s" % d["reference_file"])
+    if d["fj_smoothness"] < 0:
+        raise ConfigError("disp.fj_smoothness must be non-negative")
+    band = d["fj_band_hz"]
+    if band is not None and not (
+        isinstance(band, (list, tuple))
+        and len(band) == 2
+        and all(_is_number(f) for f in band)
+        and 0 < band[0] < band[1]
+    ):
+        raise ConfigError("disp.fj_band_hz must be [lowest, highest] frequency in Hz (or null)")
     p = d["fj_points"]
     if p is not None and not (
         isinstance(p, (list, tuple)) and p and all(isinstance(q, (list, tuple)) and len(q) == 2 for q in p)

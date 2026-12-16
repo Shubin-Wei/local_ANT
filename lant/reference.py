@@ -6,7 +6,7 @@ values, but a wrong group velocity of the reference puts the search window off t
 sources, the common ones in the literature:
   fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019), of the pairs up to disp.fj_max_distance_km
          (null: all; CC-FJpy integrates over the pairs it is given, F-J studies choose their distance range): the
-         largest value at each frequency of disp.fj_band_hz or, with guide points disp.fj_points read from the
+         continuous ridge (independent maxima at zero smoothness) or, with guide points disp.fj_points from the
          figure, the ridge through them as EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rlowess as
          GSpecDisp does (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
@@ -154,15 +154,16 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
     return cp, np.array([group_velocity(freqs, row) for row in cp])
 
 
-def fj_picks(img, c_scan, freqs, points, band, vrange):
-    """The ridge through the guide points, or without them the largest value at each frequency within the range
-    expected in the area (data.velocity_range_kms; a larger value outside it would hide a peak inside), in the band;
-    a pick outside that range is not a pick."""
+def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0):
+    """Guide points take precedence. Automatic picking searches only the expected speed range."""
     if points:
         picks = fj.trace(img, c_scan, freqs, points, band)
     else:
         inside = (c_scan >= float(vrange[0])) & (c_scan <= float(vrange[1]))
-        picks = fj.pick(img[:, inside], c_scan[inside], freqs, band)
+        if smoothness:
+            picks = fj.ridge(img[:, inside], c_scan[inside], freqs, band, smoothness)
+        else:
+            picks = fj.pick(img[:, inside], c_scan[inside], freqs, band)
     picks[(picks < float(vrange[0])) | (picks > float(vrange[1]))] = np.nan
     return picks
 
@@ -194,11 +195,14 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
         img = fj.image(X[near], dist[near], freqs, c_scan, log)
     band = d["fj_band_hz"]
     points = d["fj_points"]
-    picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"])
+    smoothness = d["fj_smoothness"]
+    picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"], smoothness)
     if d["reference"] == "fj":
         c = fj.smooth_curve(freqs, picks)
         if points:
             how = "F-J ridge through %d guide %s" % (len(points), "point" if len(points) == 1 else "points")
+        elif smoothness:
+            how = "F-J continuous ridge (smoothness %g)" % smoothness
         else:
             how = "F-J maxima"
         source = how + (" in %g-%g Hz" % tuple(band) if band else "")
@@ -222,6 +226,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
         fj_image=img,
         fj_c=c_scan,
         fj_picks=picks,
+        fj_ridge=bool(points or smoothness),
         fj_points=points if d["reference"] == "fj" else None,
         source=source,
     )

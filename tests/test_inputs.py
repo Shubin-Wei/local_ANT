@@ -284,6 +284,9 @@ def test_configuration_rules(tmp_path):
     cfg["disp"]["branch"] = "symmetric"
     for key, bad, msg in (
         ("fj_method", "invalid", "disp.fj_method"),
+        ("fj_smoothness", -1.0, "disp.fj_smoothness"),
+        ("fj_band_hz", [3.0, 2.0], "disp.fj_band_hz"),
+        ("fj_band_hz", [[1.0], [2.0]], "disp.fj_band_hz"),
         ("alpha_mode", "invalid", "disp.alpha_mode"),
         ("phase_match_isolate", "yes", "disp.phase_match_isolate"),
     ):

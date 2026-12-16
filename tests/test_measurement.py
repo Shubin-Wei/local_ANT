@@ -879,3 +879,52 @@ def test_group_jackknife_uses_same_filter_for_identical_stacks(isolate):
     ok = D.accepted(r["reason_u"], r["u"])
     assert ok.sum() >= 3
     assert np.max(r["u_sigma"][ok]) < 1e-12
+
+
+def test_automatic_fj_ridge_uses_both_sides_of_a_stronger_mode():
+    """A louder overtone in the middle should not pull the whole curve off the continuous ridge."""
+    from lant.config import defaults
+
+    cfg = defaults()
+    cfg["data"]["velocity_range_kms"] = [0.8, 3.0]
+    c = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
+    f = np.geomspace(1.0, 8.0, 37)
+    slow = 2.0 * f**-0.35
+    fast = 2.6 * f**-0.2
+    strength = np.where((f > 2.0) & (f < 4.0), 2.0, 0.5)
+    img = np.exp(-(((c - slow[:, None]) / 0.05) ** 2)) + strength[:, None] * np.exp(
+        -(((c - fast[:, None]) / 0.05) ** 2)
+    )
+    img *= np.geomspace(0.001, 1000, len(f))[:, None]
+
+    def picks():
+        return reference.build(cfg, None, None, f, log=lambda _: None, fj_image=img)["fj_picks"]
+
+    assert np.max(abs(picks() / slow - 1)) < 0.001
+    cfg["disp"]["fj_smoothness"] = 0
+    assert np.max(abs(picks() / slow - 1)) > 0.2
+    cfg["disp"].update(fj_smoothness=10, fj_points=[[1.0, 2.6]])
+    assert np.max(abs(picks() / fast - 1)) < 0.001
+
+
+def test_fj_ridge_restarts_after_gap_and_obeys_limits():
+    c = np.arange(0.5, 4.1, 0.1)
+    f = np.arange(1.0, 8.0)
+    img = np.zeros((len(f), len(c)))
+    img[:, 30] = 100  # outside the requested velocity range
+    img[1:3, 10] = 1
+    img[3, 6] = 3  # edge of the allowed scan, no interior peak
+    img[4:, 10] = 0.9
+    img[4:, 20] = 1.0
+    picks = reference.fj_picks(img, c, f, None, [2, 6], [c[6], c[26]], smoothness=10)
+    np.testing.assert_allclose(picks, [np.nan, 1.5, 1.5, np.nan, 2.5, 2.5, np.nan])
+
+
+def test_isolated_filter_width_respects_short_paths_and_distance_mode():
+    f = np.array([1.0, 2.0, 4.0, 8.0, 25.0])
+    c = np.full_like(f, 2.0)
+    first = D.alpha_for_freqs(3.0, f, c)
+    second = D.alpha_for_freqs(3.0, f, c, isolated=True)
+    np.testing.assert_allclose(first[:2], second[:2])
+    np.testing.assert_allclose(second, [D.alpha_of(3.0), D.alpha_of(3.0), 10.0, 20.0, 50.0])
+    np.testing.assert_allclose(D.alpha_for_freqs(3.0, f, c, "distance", isolated=True), D.alpha_of(3.0))

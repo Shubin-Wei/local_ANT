@@ -7,7 +7,7 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      comes mostly from one side (Bensen et al. 2007; Yang & Ritzwoller 2008); it raises the signal-to-noise ratio,
      it does not remove the apparent speed-up 1 / cos(theta) of noise arriving at an angle theta to the path;
   2. narrow-band analytic signals, Gaussian filters exp(-alpha ((f' - f) / f)^2) (FTAN; Levshin & Ritzwoller 2001),
-     alpha from the pair distance as in EGFAnalysisTimeFreq (alpha_of);
+     alpha from the distance and optionally the path length in wavelengths (alpha_for_freqs);
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
      signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
@@ -65,13 +65,13 @@ def alpha_of(dist):
     return np.interp(dist, *ALPHA_TABLE)
 
 
-def alpha_for_freqs(dist, freqs, c_ref, mode="wavelength"):
+def alpha_for_freqs(dist, freqs, c_ref, mode="wavelength", *, isolated=False):
     """Filter width alpha at each frequency.
 
-    With mode = 'distance', returns alpha_of(dist) at every frequency (EGFAnalysisTimeFreq).
-    With mode = 'wavelength' (default), scales alpha as 5 * sqrt(max(N_lambda, 3) / 3) (capped at 50) and never
-    below alpha_of(dist), so short paths stay wide enough to avoid zero-lag leakage while long paths in wavelengths
-    use narrower filters to suppress L2 group-velocity bias on steep dispersion curves.
+    Distance mode uses the EGFAnalysisTimeFreq table in both passes. In wavelength mode,
+    s = max(1, N_lambda / 3) controls alpha. The first bank uses 5 sqrt(s) to locate the
+    arrival. On the isolated signal, 5 s gives better frequency resolution for long paths.
+    Both banks respect the distance floor and a maximum alpha of 50.
     """
     freqs = np.asarray(freqs, float)
     base = float(alpha_of(dist))
@@ -82,7 +82,8 @@ def alpha_for_freqs(dist, freqs, c_ref, mode="wavelength"):
     c_arr = np.asarray(c_ref, float)
     with np.errstate(divide="ignore", invalid="ignore"):
         n_wl = np.where(np.isfinite(c_arr) & (c_arr > 0), dist * freqs / c_arr, 3.0)
-    scaled = 5.0 * np.sqrt(np.maximum(n_wl, 3.0) / 3.0)
+    scale = np.maximum(n_wl, 3.0) / 3.0
+    scaled = 5.0 * (scale if isolated else np.sqrt(scale))
     return np.clip(np.maximum(base, scaled), 5.0, 50.0)
 
 
@@ -435,7 +436,9 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
     all_sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
     tg2, fi2 = tg.copy(), f_inst.copy()
     iso_runs = {}
+    final_alphas = alphas
     if p.get("phase_match_isolate", True):
+        final_alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"), isolated=True)
         tgu1 = group_times(freqs, np.where(usable, f_inst, np.nan), np.where(usable, tg, np.nan))
         for k0, k1 in runs_of(usable):
             if k1 - k0 < 2:
@@ -447,16 +450,15 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
                 continue
             iso = phase_match_isolate(all_sigs, fs, freqs[k0:k1][g], tg_r[g], alphas[k0], alphas[k1 - 1])
             iso_runs[(k0, k1)] = iso
-            an2 = analytic_bank(iso[0:1], fs, freqs[k0:k1], alphas[k0:k1])[0]
-            env2 = np.abs(an2)
-            for idx_k, k in enumerate(range(k0, k1)):
-                t2, j2 = group_arrival(env2[idx_k], fs, dist, u_ref[k], p["group_window"])
-                if j2 > 0:
-                    fi_2 = instantaneous_frequency(an2[idx_k], j2, fs, t2 * fs - j2)
-                    if _valid_inst_freq(fi_2, freqs[k], alphas[k]):
-                        tg2[k], fi2[k] = t2, fi_2
+            # A narrower second bank resolves variation with frequency after time isolation.
+            a2 = final_alphas[k0:k1]
+            an2 = analytic_bank(iso[0:1], fs, freqs[k0:k1], a2)[0]
+            t2, f2 = _arrivals(an2, fs, dist, u_ref[k0:k1], p["group_window"], range(k1 - k0), freqs[k0:k1], a2)
+            valid = np.isfinite(t2)
+            tg2[k0:k1][valid] = t2[valid]
+            fi2[k0:k1][valid] = f2[valid]
     tgu = _group(
-        out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg2, fi2, usable, alphas=alphas, iso_runs=iso_runs
+        out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg2, fi2, usable, alphas=final_alphas, iso_runs=iso_runs
     )
     for k0, k1 in runs_of(usable):
         if k1 - k0 < p["min_points"]:
@@ -471,7 +473,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         tg_run = tgu[k0:k1] if g.sum() >= 2 else tg2[k0:k1]
         g = np.isfinite(tg_run)
         tgf = np.interp(np.log(ffine), np.log(freqs[k0:k1][g]), tg_run[g])
-        afine = np.interp(np.log(ffine), np.log(freqs[k0:k1]), alphas[k0:k1])
+        afine = np.interp(np.log(ffine), np.log(freqs[k0:k1]), final_alphas[k0:k1])
         sig_set = iso_runs.get((k0, k1), all_sigs)
         tp0 = matched_phase(sig_set, fs, ffine, tgf, afine)
         tp = track(tp0[0], ffine, tgf, dist, c_ref[k0], p["slip_cycles"])

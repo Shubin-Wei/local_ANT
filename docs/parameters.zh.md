@@ -54,9 +54,10 @@
 | `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv`（三维：每个台对取模型沿其路径平均的相速度，Levshin & Ritzwoller 2001）；`file`：`frequency_Hz c_km/s` |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部频率） |
 | `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
-| `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取，不取最大值（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
+| `fj_smoothness` | 10 | 自动拾取时每个相邻速度差平方的惩罚系数（速度用 km/s）。0 恢复逐频率最大值。`fj_points` 优先 |
+| `fj_points` | `null` | 基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`，从 `fj_reference.png` 上读；给了就沿通过这些点的脊拾取（EGFAnalysisTimeFreq，Yao et al. 2006）。脊连续时一个点就够 |
 | `fj_method` | `mfj` | F-J 变换核函数：`mfj`（改进 F-J，采用第一类零阶汉克尔函数 H₀⁽¹⁾，Xi et al. 2021，抑制交错假脊）或 `fj`（经典 J₀ 变换，Wang et al. 2019） |
-| `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（随 √(台距 / 波长) 缩放，减小密集台阵的 L2 群速度偏差）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
+| `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（先按路径波长数的平方根缩放，隔离后按波长数线性缩放，范围 5–50）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
 | `phase_match_isolate` | `true` | 两遍法 AFTAN 相位匹配时域隔离：在测量 U 和 c 前先做一次相位均衡与时域加窗，隔离基阶面波（Levshin & Ritzwoller 2001） |
 | `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快。80 % 噪声源集中在一个 45° 扇区的合成检验（`disp.snr_min` 取 5）中默认值仍更好：c 误差绝对值的中位数 / 95 分位 / 偏离半周及以上的比例，`symmetric` 为 1.13 / 6.75 / 8.23 %（2981 个台对），`stronger` 为 1.38 / 8.46 / 10.14 %（2847 个台对）（方法第 5 节） |
 | `group_window` | 0.3 | 群到时在参考群速度 ±30 % 内搜索：窗随周期沿参考曲线走，与 EGFAnalysisTimeFreq 由参考曲线（refWinDisp.txt）给出窗的做法相同；30 % 这个宽度是约定 |

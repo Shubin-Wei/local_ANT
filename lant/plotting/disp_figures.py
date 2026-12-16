@@ -59,7 +59,16 @@ def fj_reference(ref, med, vrange, out, dpi):
     fig, ax = plt.subplots(figsize=(8.0, 5.2))
     pm = ax.pcolormesh(f, c, Y.T, cmap=style.ENERGY, vmin=0, vmax=1, shading="gouraud", rasterized=True)
     points = ref.get("fj_points")
-    ax.plot(f, ref["fj_picks"], "o", ms=5, mfc="none", mec="k", mew=1.0, label="F-J ridge" if points else "F-J maximum")
+    ax.plot(
+        f,
+        ref["fj_picks"],
+        "o",
+        ms=5,
+        mfc="none",
+        mec="k",
+        mew=1.0,
+        label="F-J ridge" if ref.get("fj_ridge", points) else "F-J maximum",
+    )
     if points:
         p = np.asarray(points, float)
         ax.plot(
@@ -177,7 +186,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     narrow = np.vstack([analytic_bank(sym, fs, [f], np.log(2) / (grid_step(f) / (2 * f)) ** 2)[0] for f in fine])
     a = sample_at_times(narrow, fs, np.ascontiguousarray(t))
     cimg = np.real(a * np.exp(-1j * D.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
-    # group image: the envelope of the filters of the measurement
+    # Group image shows the first-pass envelopes on the original branch, before time isolation.
     c_ref_pair = ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0]
     ok_ref = np.isfinite(c_ref_pair)
     if ok_ref.any():

@@ -62,9 +62,11 @@ disp:                         # step 3: phase and group velocities (lant disp)
   fj_band_hz: null            # fj: [lo, hi] band where the F-J fundamental-mode ridge is picked (null: whole band)
   fj_max_distance_km: null    # F-J spectrum of the pairs up to this distance (null: all pairs), read from the
                               #   correlation figures (2_cc/figures): as far as the surface waves are seen
+  fj_smoothness: 10.0          # automatic F-J picking: penalty per squared velocity step in (km/s)^2.
+                              #   0 picks independent maxima. Guide points override this setting.
   fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
                               #   3_disp/figures/fj_reference.png; the ridge through them is picked
-                              #   (EGFAnalysisTimeFreq) instead of the largest value at each frequency
+                              #   (EGFAnalysisTimeFreq) instead of automatic picking
   branch: symmetric           # lags measured: symmetric (average of the positive and the time-reversed negative lags,
                               #   Bensen et al. 2007) | stronger (per pair the side with the higher signal-to-noise
                               #   ratio, for noise mostly from one side, see 2_cc/figures/noise_direction.png; it

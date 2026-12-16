@@ -12,9 +12,10 @@ Every pair with data is used.
 """
 
 import numpy as np
+from scipy.signal import find_peaks
 from scipy.special import j0, y0
 
-from .signal import branches, refine_peak
+from .signal import branches, refine_peak, runs_of
 
 
 def spectrum_at(x, lag, f):
@@ -55,7 +56,7 @@ def fj_integral(X, r, k):
 
 
 def mfj_integral(X_cos, X_sin, r, k):
-    """Modified F-J integral (Xi et al. 2021): Re[integral X_+(r, w) H0^(1)(k r) r dr] =
+    """Modified F-J integral (Xi et al. 2021): Re[integral conj(X_+(r, w)) H0^(1)(k r) r dr] =
     integral (X_cos J0(k r) + X_sin Y0(k r)) r dr with trapezoidal weights after averaging equal distances.
     Pairs with r <= 0 are excluded because Y0(0) = -inf."""
     r = np.asarray(r, np.float64)
@@ -133,6 +134,45 @@ def pick(img, c, freqs, band=None):
         if 0 < j < len(c) - 1 and img[i, j] > 0:
             j_ref = refine_peak(img[i], j)
             out[i] = float(np.interp(j_ref, c_idx, c))
+    return out
+
+
+def ridge(img, c, freqs, band, weight):
+    """Maximise sum of normalised peak heights minus weight * sum of squared speed steps (km/s).
+
+    The amplitude and continuity objective follows pysismo.pscrosscorr.dispcurve_penaltyfunc.
+    Here dynamic programming searches all paths through positive interior F-J peaks. A missing
+    row breaks the path, so it supplies neither a pick nor a constraint across the gap.
+    """
+    candidates = []
+    for f, row in zip(freqs, img):
+        if band is not None and not (band[0] * (1 - 1e-9) <= f <= band[1] * (1 + 1e-9)):
+            candidates.append([])
+            continue
+        peaks = find_peaks(row)[0]
+        candidates.append(peaks[row[peaks] > 0])
+
+    out = np.full(len(freqs), np.nan)
+    grid = np.arange(len(c))
+    for start, end in runs_of([len(j) > 0 for j in candidates]):
+        back = []
+        previous = None
+        for i in range(start, end):
+            j = candidates[i]
+            amplitude = img[i, j]
+            score = amplitude / amplitude.max()
+            if previous is not None:
+                jumps = c[j, None] - c[candidates[i - 1]]
+                paths = previous - weight * jumps**2
+                back.append(np.argmax(paths, axis=1))
+                score += paths[np.arange(len(j)), back[-1]]
+            previous = score
+        best = int(np.argmax(previous))
+        for i in range(end - 1, start - 1, -1):
+            j = candidates[i][best]
+            out[i] = np.interp(refine_peak(img[i], j), grid, c)
+            if i > start:
+                best = back.pop()[best]
     return out
 
 
