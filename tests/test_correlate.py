@@ -248,6 +248,25 @@ def test_joint_windows_reject_flat_and_gapped_traces_and_preserve_lag_sign(monke
     np.testing.assert_allclose(reverse, ccf[..., ::-1], atol=1e-7)
 
 
+def test_cc_cache_tracks_the_cleaned_revision(tmp_path, monkeypatch):
+    from lant import clean, correlate
+
+    src = str(tmp_path / "d.h5")
+    out = tmp_path / "days"
+    out.mkdir()
+    monkeypatch.setattr(clean.time, "strftime", lambda fmt: "2000-01-01T00:00:00")
+    x = np.random.default_rng(23).normal(size=(2, 600)).astype(np.float32)
+    ok = np.ones_like(x, dtype=bool)
+    opt = dict(fs=1, segment=600, maxlag=20, fmin=0.05, fmax=0.4, overlap=0, max_over_std=0, substack_hours=24)
+    _cc_workers_for("AB", ["AB"], out, opt)
+    clean.save_day(src, ["A", "B"], x, ok, dict(fs=1))
+    assert not correlate._one_day(src)[1].startswith("reused")
+    assert correlate._one_day(src)[1].startswith("reused")
+    x[0] = x[1]
+    clean.save_day(src, ["A", "B"], x, ok, dict(fs=1))  # rewritten within the same second
+    assert not correlate._one_day(src)[1].startswith("reused")
+
+
 def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path, monkeypatch):
     import h5py
 

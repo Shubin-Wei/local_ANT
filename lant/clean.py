@@ -21,6 +21,7 @@ import os
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from multiprocessing import Value
+from uuid import uuid4
 
 import h5py
 import numpy as np
@@ -44,6 +45,7 @@ def save_day(path, names, data, ok, attrs):
         h["hours"] = ok.sum(axis=1) / float(attrs["fs"]) / 3600.0
         h.attrs.update(attrs)
         h.attrs["made"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        h.attrs["revision"] = uuid4().hex  # distinguish days rewritten within the same second in lant cc
     os.replace(path + ".tmp", path)
 
 
@@ -54,7 +56,8 @@ def load_day(path, names=None):
     sorted names; a file assembled by hand need not be sorted)."""
     with h5py.File(path, "r") as h:
         have = [s.decode() for s in h["stations"][:]]
-        rows = [k for k, s in enumerate(have) if names is None or s in set(names)]
+        wanted = None if names is None else set(names)
+        rows = [k for k, s in enumerate(have) if wanted is None or s in wanted]
         x = h["data"][rows] if rows else np.zeros((0, h["data"].shape[1]), np.float32)
         attrs = dict(h.attrs)
     order = np.argsort([have[k] for k in rows], kind="stable")

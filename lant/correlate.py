@@ -217,7 +217,7 @@ def _one_day(src):
     path = os.path.join(G["out_dir"], name + ".h5")
     with h5py.File(src, "r") as h:
         want = sorted(set(s.decode() for s in h["stations"][:]) & G["names"])
-        made = h.attrs["made"]
+        made = h.attrs.get("revision") or h.attrs["made"]
     if len(want) < 2:
         return _skipped(path, name, "fewer than two stations")
     iu, ju, gp = _day_pairs(want)
