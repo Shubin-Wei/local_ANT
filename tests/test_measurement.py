@@ -863,3 +863,19 @@ def test_fj_cache_invalidates_on_fj_method_change(tmp_path):
         h.attrs["fj_max_distance_km"] = -1.0
     assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj") is not None
     assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "fj") is None
+
+
+@pytest.mark.parametrize("isolate", [False, True])
+def test_group_jackknife_uses_same_filter_for_identical_stacks(isolate):
+    """When nsub == nf the filter widths still belong to the frequencies, not the sub-stacks."""
+    dist = np.array([4.0])
+    freqs = grid_freqs(2.2, 4.0)
+    ccf = j0_correlations(dist)
+    pos, neg = branches(ccf, FS, MAXLAG)
+    sym = 0.5 * (pos + neg)
+    subsets = np.repeat(sym, len(freqs), axis=0)
+    p = settings(min_points=2, phase_match_isolate=isolate, max_jackknife_rel=0.02)
+    r = measure(dist, ccf, freqs, C_TRUE(freqs), p, [subsets])[0]
+    ok = D.accepted(r["reason_u"], r["u"])
+    assert ok.sum() >= 3
+    assert np.max(r["u_sigma"][ok]) < 1e-12

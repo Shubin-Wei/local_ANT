@@ -538,7 +538,7 @@ def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usab
                 ks_run = np.where(usable[k0:k1])[0]
                 if not ks_run.size:
                     continue
-                an = analytic_bank(iso[1:], fs, freqs[k0:k1], alphas[k0:k1])
+                an = analytic_bank(iso[1:], fs, freqs[k0:k1], alphas[None, k0:k1])
                 for g in range(nsub):
                     tj_r, fj_r = _arrivals(
                         an[g], fs, dist, u_ref[k0:k1], p["group_window"], ks_run, freqs[k0:k1], alphas[k0:k1]
@@ -547,7 +547,7 @@ def _group(out, sym, subsets, dist, fs, freqs, c_ref, u_ref, p, tg, f_inst, usab
                     fj_all[g, k0:k1] = fj_r
         else:
             ks = np.where(usable)[0]
-            an = analytic_bank(np.asarray(subsets), fs, freqs, alphas)
+            an = analytic_bank(np.asarray(subsets), fs, freqs, alphas[None, :])
             for g in range(nsub):
                 tj_all[g], fj_all[g] = _arrivals(an[g], fs, dist, u_ref, p["group_window"], ks, freqs, alphas)
         uj = np.empty((nsub, len(freqs)))
