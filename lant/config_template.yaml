@@ -26,7 +26,7 @@ cc:                           # step 2: cross-correlation (lant cc)
   fmin_hz: null               # REQUIRED: lower edge of the correlation band (Hz)
   fmax_hz: null               # REQUIRED: upper edge (Hz); at most 0.4 x clean.fs_hz (anti-alias filter)
   maxlag_s: null              # REQUIRED: lags kept, -maxlag..+maxlag (s)
-  segment_s: null             # REQUIRED: length of the segments that are correlated (s); at least 2 x maxlag_s
+  segment_s: null             # REQUIRED: length of the segments that are correlated (s); must exceed 2 x maxlag_s even in samples
   overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
   max_over_std: 10.0          # a segment whose peak exceeds this x the robust std (1.4826 MAD) of its station-day
                               #   is not used (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off

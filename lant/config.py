@@ -210,10 +210,17 @@ def check_samples(cfg, fs):
     and last frequency: with two, every correlation would be zero)."""
     c = cfg["cc"]
     n = int(round(float(c["segment_s"]) * fs))
+    lag = int(round(float(c["maxlag_s"]) * fs))
+    if lag < 1:
+        raise ConfigError("cc.maxlag_s %g s is shorter than one sample at %g Hz" % (float(c["maxlag_s"]), fs))
+    if n <= 2 * lag:
+        raise ConfigError(
+            "at %g Hz cc.segment_s rounds to %d samples and cc.maxlag_s to %d: the circular correlation needs "
+            "at least %d samples for distinct lags. Increase cc.segment_s or reduce cc.maxlag_s"
+            % (fs, n, lag, 2 * lag + 1)
+        )
     f = np.arange(n // 2 + 1) * fs / n
     nband = int(np.count_nonzero((f >= float(c["fmin_hz"])) & (f <= float(c["fmax_hz"]))))
-    if int(round(float(c["maxlag_s"]) * fs)) < 1:
-        raise ConfigError("cc.maxlag_s %g s is shorter than one sample at %g Hz" % (float(c["maxlag_s"]), fs))
     if nband < 3:
         raise ConfigError(
             "cc.fmin_hz-cc.fmax_hz holds %d frequencies of a %g s segment (steps of %.3g Hz): widen the band or "

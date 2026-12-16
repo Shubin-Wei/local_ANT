@@ -202,3 +202,17 @@ def test_a_day_of_thousands_of_stations_can_be_written(tmp_path):
         h.attrs.update(opt)
         h.attrs.update(cleaned="t", pairs="p")
     assert correlate._reusable(path, opt, names, "t", "p") and not correlate._reusable(path, opt, names[1:], "t", "p")
+
+
+def test_lags_must_remain_distinct_after_rounding():
+    from lant import config
+
+    cfg = config.defaults()
+    cfg["output_dir"] = "out"
+    cfg["data"]["velocity_range_kms"] = [1.0, 3.0]
+    cfg["cc"].update(segment_s=20.01, maxlag_s=10, fmin_hz=1, fmax_hz=4)
+    config.check_cc(cfg)  # in seconds, segment > 2 * maxlag
+    with pytest.raises(config.ConfigError, match="at least 201 samples"):
+        config.check_samples(cfg, 10.0)
+    cfg["cc"]["segment_s"] = 20.1
+    config.check_samples(cfg, 10.0)  # odd segment, exactly 2L + 1
