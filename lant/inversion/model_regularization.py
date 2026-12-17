@@ -15,7 +15,7 @@ penalties act on the model itself, m + dv - m0 (m0 the starting model), not on t
   the faces of the parameter box with the neighbours they have (the graph Laplacian; a one-sided difference at a
   face; Aster, Borchers & Thurber 2013, Parameter Estimation and Inverse Problems, 2nd ed., ch. 4 roughening
   matrices).  DSurfTomo gives the face nodes, the top layer included, only 2w on the diagonal and no smoothing.
-- 1/N: the data term is the mean squared residual of the N rows kept by the rejection rule (a misfit per datum,
+- 1/N: the data term is the mean squared residual, N the sum of the squared Huber weights (a misfit per datum,
   Aster et al. 2013 ch. 2; Constable et al. 1987), so the weight does not change with the number of travel times.
   With DSurfTomo's sum over all rows the same weight is weaker the more travel times there are.  For the same
   reason the model terms are means over the n parameters: w is then the ratio of the rms travel-time misfit (s) to

@@ -83,9 +83,9 @@ inv:                          # step 4: 3-D inversion (lant inv)
   depths_km: null             # depth nodes, from 0 (null: rule from the average curve, see the log)
   start_model_file: null      # two columns depth_km Vs_km/s (null: 1-D inversion of the median curve)
   iterations: 6               # iterations of the 3-D inversion
-  weight: 0.5                 # smoothing weight (rms travel-time misfit in s per rms roughness in km/s)
-  damping: 0.1                # damping towards the starting model (same units as weight)
-  outlier_mad: 3.0            # travel times further than this x 1.4826 MAD from the median residual are not used
+  weight: 0.2                 # smoothing weight (rms relative travel-time misfit per rms relative velocity step)
+  damping: 0.03               # damping towards the starting model (same dimensionless units as weight)
+  outlier_mad: 3.0            # travel times further than this x 1.4826 MAD from the median residual get Huber weights
   vs_min_kms: null            # Vs bounds (null: 0.6 x the slowest and 1.4 x the fastest Vs of the start model)
   vs_max_kms: null
 

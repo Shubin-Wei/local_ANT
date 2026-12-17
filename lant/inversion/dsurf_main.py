@@ -37,14 +37,14 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
       the kernels as the derivative along the Brocher relation, and only for
       the columns the rays touch (``dsurf_kernels.LazyKernels``; the same G);
    b. cbst = obst - dsyn index by index (361-363);
-   c. lant: rejection of residuals further than threshold0 x 1.4826 MAD from
-      their median, both per period (``dsurf_system.reject_mad``; DSurfTomo: outside threshold0 x
-      [q25, q75] of the signed residuals): weight 0, residual 0, row multiplied
-      by the weight (365-380);
+   c. lant: Huber weights of residuals further than threshold0 x 1.4826 MAD
+      from their median, per period (``dsurf_system.huber_weights``; DSurfTomo:
+      weight 0 outside threshold0 x [q25, q75] of the signed residuals); row and
+      residual multiplied by the weight (365-380);
    d. DWS maximum and average to the log (382-393);
    e. residualFirst.dat (iteration 1) and residualLast.dat (last iteration):
       dist, dsyn, obst, dsyn*w, obst*w, w, list-directed (396-411);
-   f. lant: data rows divided by sqrt(kept rows); smoothing rows (Laplacian of
+   f. lant: data rows divided by sqrt(sum of the squared weights); smoothing rows (Laplacian of
       the whole box, faces included) of the model itself, m + dv - m0, as a mean
       over the parameters; damping rows of m + dv - m0 with the damp of DSurfTomo.in, also as a mean
       (``model_regularization``; DSurfTomo: smoothing
@@ -276,7 +276,7 @@ def run(
     kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.
     dws_file: also write the DWS of every node in the last iteration to this file of ``directory``.
     The regularization is lant's (model_regularization: smoothing of the model itself, the data and model terms as
-    means); the rejection is lant's (dsurf_system.reject_mad).
+    means); the weighting is lant's (dsurf_system.huber_weights).
     """
     directory = Path(directory)
     screen = sys.stdout if screen is None else screen  # at call time: the caller may have redirected it
@@ -359,7 +359,9 @@ def _predict(project, obst, workers, kernels, seconds):
     dsyn = np.zeros(len(obst), F)  # rows CalSurfG does not visit (a repeated period block) stay 0
     dsyn[: len(result.times)] = result.times
     per = m.row_periods()  # phase periods 1..kmaxRc, then the group periods
-    weight, cbst = dsurf_system.reject_mad(obst - dsyn, c.threshold, per, kinds=per > len(c.periods_rc))  # k: threshold
+    weight, cbst = dsurf_system.huber_weights(
+        obst - dsyn, c.threshold, per, kinds=per > len(c.periods_rc)
+    )  # k: threshold
     g = result.jacobian
     rows = np.repeat(np.arange(g.shape[0]), np.diff(g.indptr))
     values = g.data.astype(F) * weight[rows]
@@ -399,8 +401,8 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     out.write(fmt.list_record("Maximum and Average DWS values:", largest, average))
     if it == 1:
         _residual_file(directory / "residualFirst.dat", m.distance, dsyn, obst, weight)
-    # data rows per datum (1/sqrt(N) of the kept rows), smoothing of the model itself (model_regularization)
-    scale = F(1.0 / math.sqrt(max(1, int((weight > 0).sum()))))
+    # data rows per effective datum (1/sqrt(sum w^2)), smoothing of the model itself (model_regularization)
+    scale = F(1.0 / math.sqrt(max(1.0, float(np.sum(weight.astype(np.float64) ** 2)))))
     r_rows, r_cols, r_values, r_rhs = reg.rows(project.vs[:-1, 1:-1, 1:-1], dall)
     rhs = np.r_[cbst * scale, r_rhs]
     seconds["assembly"] = time.perf_counter() - start
@@ -417,7 +419,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
             " LSMR stopped before converging after %d iterations: %s"
             % (solution.itn, LSMR_NOT_CONVERGED[solution.istop])
         )
-    seconds["rejected"] = int((weight == 0).sum())
+    seconds["downweighted"] = int((weight < 1).sum())
     start = time.perf_counter()
     numbers = _residual_numbers(cbst, weight)
     dv = solution.x.astype(F)

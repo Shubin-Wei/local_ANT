@@ -1,8 +1,8 @@
 """Pieces of the linear system of one DSurfTomo iteration (REAL arithmetic, DSurfTomo a651faf, MIT, main.f90 lines
 361-467) that lant keeps: the DWS, the sum of |G| over each parameter column, its maximum and mean (log only), and the
 residual statistics after LSMR (REAL sums of the weighted residuals and their squares, and the dnrm2-based rms of the
-log line).  lant's own: the rejection by median and MAD per period (reject_mad), in place of DSurfTomo's quartile
-rule; the regularization rows are in model_regularization.
+log line).  lant's own: the Huber weights by median and MAD per period (huber_weights), in place of DSurfTomo's quartile
+rejection; the regularization rows are in model_regularization.
 """
 
 import math
@@ -46,10 +46,13 @@ def robust_centre_scale(residuals, groups=None, min_rows=MAD_MIN_ROWS):
     return centre, scale
 
 
-def reject_mad(residuals, k, groups=None, min_rows=MAD_MIN_ROWS, kinds=None):
-    """lant's rejection (replaces main.f90's): a travel-time residual further than k x 1.4826 x MAD from the median
-    gets weight 0 and residual 0 (median absolute deviation; Rousseeuw & Croux 1993, JASA 88, 1273-1283; k = 3,
-    'very conservative', Leys et al. 2013, J. Exp. Soc. Psychol. 49, 764-766).  Centred on the median and
+def huber_weights(residuals, k, groups=None, min_rows=MAD_MIN_ROWS, kinds=None):
+    """lant's robust weighting (replaces main.f90's rejection): a residual further than k x 1.4826 x MAD from the
+    median gets the Huber weight sqrt(k x 1.4826 MAD / |r - median|) instead of weight 0 (iteratively reweighted
+    least squares, Huber 1981; median absolute deviation, Rousseeuw & Croux 1993, JASA 88, 1273-1283; k = 3, 'very
+    conservative', Leys et al. 2013, J. Exp. Soc. Psychol. 49, 764-766), so its pull on the model is bounded but not
+    lost.  Hard rejection dropped the travel times through strong anomalies in the first iteration (23 % of them
+    on a synthetic basin model), which then could no longer pull the model towards them.  Centred on the median and
     symmetric: DSurfTomo's rule (outside threshold x [q25, q75] of the signed residuals) is neither, and on a
     synthetic checkerboard with 1 % noise it dropped 12 % of the data, mostly the pattern's own signal.
 
@@ -58,19 +61,20 @@ def reject_mad(residuals, k, groups=None, min_rows=MAD_MIN_ROWS, kinds=None):
     example the robust spread rose from 7 ms at 0.21 s to 19 ms at 0.84 s, and one MAD of all periods took 77 of
     its 96 rejections from the longest third of the periods.  The median and the MAD are therefore taken per period
     (robust_centre_scale).  kinds: phase or group velocity of each residual (inv.data both); a period short of rows
-    is pooled only with periods of its own kind, whose travel times have their own errors.
-    -> (weights, residuals with rejected entries set to 0)."""
-    r = np.asarray(residuals, F).copy()
+    is pooled only with periods of its own kind, whose travel times have their own errors.  A group whose MAD is 0
+    keeps weight 1.  -> (weights, weighted residuals)."""
+    r = np.asarray(residuals, F)
     centre, scale = np.zeros(len(r)), np.zeros(len(r))
     kinds = np.zeros(len(r), bool) if kinds is None else np.asarray(kinds)
     for kind in np.unique(kinds):
         m = kinds == kind
         centre[m], scale[m] = robust_centre_scale(r[m], None if groups is None else np.asarray(groups)[m], min_rows)
-    out = (np.abs(r.astype(np.float64) - centre) > k * scale) & (scale > 0)
+    threshold = k * scale
+    deviation = np.abs(r.astype(np.float64) - centre)
+    out = (deviation > threshold) & (scale > 0)
     weights = np.ones(len(r), F)
-    weights[out] = F(0.0)
-    r[out] = F(0.0)
-    return weights, r
+    weights[out] = np.sqrt(threshold[out] / deviation[out])
+    return weights, r * weights
 
 
 @njit(cache=True)

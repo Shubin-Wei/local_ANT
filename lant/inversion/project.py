@@ -171,7 +171,7 @@ def write_control(path, g, nz, nsrc, inv, periods, synthetic=0, noise=0.0):
             fh.write(line("0", k))
         fh.write(line("%d" % synthetic, "synthetic flag(0:real data,1:synthetic)"))
         fh.write(line("%.3f" % noise, "noiselevel"))
-        fh.write(line("%.3f" % inv["outlier_mad"], "threshold (lant: k of the rejection beyond k x 1.4826 MAD)"))
+        fh.write(line("%.3f" % inv["outlier_mad"], "threshold (lant: k of the Huber weights beyond k x 1.4826 MAD)"))
 
 
 def write_model(path, z, vs, g, header=True, pattern=None, depth_sign=None):

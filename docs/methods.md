@@ -119,9 +119,9 @@ Every rejected value keeps its reasons (bit masks `reason` for c and `reason_u` 
 
   min (1/N) ‖W(G Δm − r)‖² + (w²/n) ‖L(m + Δm − m₀)‖² + (d²/n) ‖m + Δm − m₀‖²
 
-r: travel-time residuals; G: travel-time derivatives; W: 0/1 weights of the rejection; N kept travel times; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
+r: travel-time residuals; G: travel-time derivatives; W: Huber weights; N = Σ W²; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
 
-- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that they hold the final model instead of adding up over the iterations; the result still changes with the number of iterations, since each one traces the rays anew, rejects outliers anew, limits the step to 0.5 km/s and keeps Vs within its bounds;
+- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that they hold the final model instead of adding up over the iterations; the result still changes with the number of iterations, since each one traces the rays anew, updates the Huber weights anew, limits the step to 0.5 km/s and keeps Vs within its bounds;
 - data and model terms are means, so the weight does not change with the number of data and nodes. It is still the ratio of a travel-time misfit (s) to a roughness (km/s): the travel times and their errors grow with the size of the array, so a weight suited to one array is not suited to a larger or smaller one; choose it for each data set, from the trade-off of misfit against roughness (`lant lcurve`: the L-curve, Hansen 1992; its corner by the largest curvature, Hansen & O'Leary 1993);
 - the station positions, their distances (the observed times) and the grid, the fast marching and the rays are in double precision: in DSurfTomo's REAL a longitude in radians resolves about 1.5 m, and on a uniform medium the REAL times were off by up to 0.9 % on 20 m nodes and 0.5 % on 50 m nodes, against 0.3 % in double precision (3–12 % more time);
 - the least-squares problem is solved to convergence in double precision (LSMR, Fong & Saunders 2011, with column scaling, Paige & Saunders 1982);
@@ -130,7 +130,7 @@ r: travel-time residuals; G: travel-time derivatives; W: 0/1 weights of the reje
 
 Because of the first two points, the values of `inv.weight` and `inv.damping` are not those of a DSurfTomo.in.
 
-**Rejection**: a travel time further than `inv.outlier_mad` × 1.4826 MAD from the median residual of its period gets weight 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013). Per period (and for phase and group apart), because a phase error becomes a travel-time error proportional to the period.
+**Robust weighting**: residuals further than `inv.outlier_mad` × 1.4826 MAD from the median of their period receive Huber IRLS weight √(k × scale / |r − med|) instead of 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013), bounding outlier influence while letting coherent anomalies converge. Computed per period (and for phase and group apart).
 
 The project in `4_inv/data/dsurftomo/` is in DSurfTomo's file format and runs with the original program (with DSurfTomo's own regularization).
 

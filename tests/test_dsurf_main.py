@@ -52,7 +52,7 @@ def test_writes_native_files_and_log_lines(tmp_path):
     assert log.count("final model: mean,std_devs and rms of residual:") == 1  # and one per iteration
     assert " mean,std_devs and rms of residual after weighting: " in screen.getvalue()
     residual = np.loadtxt(folder / "residualFirst.dat")
-    assert residual.shape == (12, 6) and set(residual[:, 5]) <= {0.0, 1.0}
+    assert residual.shape == (12, 6) and np.all((residual[:, 5] >= 0.0) & (residual[:, 5] <= 1.0))
 
 
 def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):

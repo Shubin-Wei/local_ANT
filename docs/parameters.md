@@ -80,9 +80,9 @@ Every setting of the configuration file, its default and its basis. The template
 | `depths_km` | `null` | depth nodes; `null`: from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`; `null`: 1-D inversion of the median curves of the data used |
 | `iterations` | 6 | iterations of the 3-D inversion |
-| `weight` | 0.5 | smoothing weight (rms travel-time misfit in s per rms roughness in km/s; data and model terms are means, so the value does not depend on the number of data or nodes, but the travel times and their errors grow with the size of the array: choose it for each data set (`lant lcurve`); not the weight of a DSurfTomo.in). Convention; in synthetic inversions with Gaussian noise 0.35–0.5 recovered the model best; larger is smoother |
-| `damping` | 0.1 | damping towards the starting model (a mean over the parameters, like `weight`); keeps nodes without rays near the starting model. Convention |
-| `outlier_mad` | 3 | rejection beyond k × 1.4826 MAD of the residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
+| `weight` | 0.2 | smoothing weight (dimensionless: rms relative travel-time misfit per rms relative velocity step between neighbours, so the value does not depend on the size of the array or the velocities; larger is smoother; `lant lcurve` shows the trade-off; not the weight of a DSurfTomo.in). In synthetic inversions with Gaussian noise 0.2 recovered the models best; 0.1 began to fit the noise |
+| `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
+| `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
 | `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention) |
 
 ## checker
