@@ -159,6 +159,7 @@ def run(cfg):
                 for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
                     fh.write("%.6f,%s,%d,%.5f,%.5f\n" % (t, "group" if g_ else "phase", n, a, b))
             step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
+            step.number("1-D relative fit rms (%)", round(100 * float(np.sqrt(np.mean(((d - pred) / d) ** 2))), 3))
         np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
         if inv["grid_km"] is not None:
             spacing = float(inv["grid_km"])
@@ -230,7 +231,7 @@ def constants(step):
         (
             "1-D starting model: smoothing",
             S.SMOOTH,
-            "weight of the pseudo-Huber depth gradient of ln Vs (start_model.SMOOTH)",
+            "RMS relative velocity misfit per unit of the pseudo-Huber depth gradient of ln Vs (start_model.SMOOTH)",
         ),
         ("1-D starting model: damping", S.DAMP, "damping of each Gauss-Newton step (start_model.DAMP)"),
         (

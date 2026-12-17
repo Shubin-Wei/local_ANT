@@ -100,8 +100,8 @@ def depth_nodes(avg):
     return np.array(z)
 
 
-SMOOTH = 0.01  # weight of the depth gradient of ln Vs of the 1-D model (km/s of misfit per unit gradient)
-DAMP = 0.05  # damping of each Gauss-Newton step
+SMOOTH = 0.003  # RMS relative velocity misfit per unit gradient of ln Vs
+DAMP = 0.015  # damping of each Gauss-Newton step in the same units as the data rows
 ITERATIONS = 14
 MAX_STEP = 0.15  # largest change of ln Vs per step
 CONVERGED = 1e-5  # stop when no step changes ln Vs by more
@@ -119,7 +119,8 @@ def invert1d(T, d, z, log=print, group=False):
     does not drift with the number of iterations.  Start: Vs = 1.1 v at the depth v T / 3 of each average velocity v (the wavelength-depth
     approximation used for initial models, Foti et al. 2018), constant above the shallowest and below the deepest of
     these depths; a uniform start went astray on group velocities, whose kernels change sign with depth.
-    The Jacobian is a forward difference of 1 % in Vs.  -> (vs, predicted velocities, rms per iteration)."""
+    The data residual and its Jacobian are divided by the observed velocities and sqrt(number of periods).
+    The Jacobian is a forward difference of 1 % in Vs.  -> (vs, predicted velocities, rms in km/s per iteration)."""
     z = np.asarray(z, float)
     group = np.broadcast_to(np.asarray(group, bool), np.shape(T))
     nz = len(z)
@@ -129,6 +130,7 @@ def invert1d(T, d, z, log=print, group=False):
     width = np.diff(z) / (z[-1] - z[0])
     R = np.diff(np.eye(nz), axis=0) / np.sqrt(width[:, None])  # gradient over the normalised depth
     transition = np.ptp(np.log(d))
+    data_scale = 1.0 / (d * np.sqrt(len(T)))
     hist = []
     for it in range(ITERATIONS):
         g = velocity(z, vs, T, group)
@@ -147,15 +149,16 @@ def invert1d(T, d, z, log=print, group=False):
             G[:, j] = (g2 - g) / 0.01
         slope = (R @ np.log(vs)) / np.sqrt(width)
         robust = SMOOTH / np.sqrt(np.hypot(1.0, slope / transition)) if transition > 0 else np.full(nz - 1, SMOOTH)
-        A = np.vstack([G, robust[:, None] * R, DAMP * np.eye(nz)])
-        b = np.concatenate([r, -robust * (R @ np.log(vs)), np.zeros(nz)])
+        A = np.vstack([data_scale[:, None] * G, robust[:, None] * R, DAMP * np.eye(nz)])
+        b = np.concatenate([data_scale * r, -robust * (R @ np.log(vs)), np.zeros(nz)])
         dm = np.clip(np.linalg.lstsq(A, b, rcond=None)[0], -MAX_STEP, MAX_STEP)
         vs = vs * np.exp(dm)
         hist.append(float(np.sqrt(np.mean(r**2))))
         if np.abs(dm).max() < CONVERGED:
             break
+    pred = velocity(z, vs, T, group)
     log(
-        "  1-D inversion: %d iterations, rms misfit %.4f km/s, Vs %.3f-%.3f km/s"
-        % (len(hist), hist[-1], vs.min(), vs.max())
+        "  1-D inversion: %d iterations, relative rms misfit %.3f %%, Vs %.3f-%.3f km/s"
+        % (len(hist), 100 * np.linalg.norm(data_scale * (d - pred)), vs.min(), vs.max())
     )
-    return vs, velocity(z, vs, T, group), hist
+    return vs, pred, hist

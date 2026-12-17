@@ -709,6 +709,22 @@ def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
     )  # no fast lid
 
 
+def test_start_model_regularization_is_independent_of_velocity_scale_and_sample_count(monkeypatch):
+    from lant.inversion import start_model
+
+    def velocity(z, vs, periods, group):
+        sensitivity = np.exp(-z / z[-1] / periods[:, None])
+        return (sensitivity @ vs) / sensitivity.sum(axis=1)
+
+    monkeypatch.setattr(start_model, "velocity", velocity)
+    depths = np.array([0.0, 0.05, 0.1, 0.2, 0.4])
+    periods = np.array([0.08, 0.15, 0.25, 0.4])
+    observed = velocity(depths, np.array([0.8, 1.3, 1.3, 2.1, 2.5]), periods, False)
+    vs, _, _ = start_model.invert1d(periods, observed, depths)
+    doubled, _, _ = start_model.invert1d(np.repeat(periods, 2), 2 * np.repeat(observed, 2), 2 * depths)
+    np.testing.assert_allclose(doubled / 2, vs, rtol=1e-10)
+
+
 def test_correlation_figure_bands_and_bins():
     """Sub-bands cut at the periods on 1-2-5 inside the correlation band, periods below 0.5 s in one band (a piece
     narrower than 1.5 left out); distance bins of the station spacing rounded to 1-2-5, doubled until at most 250;
