@@ -100,20 +100,7 @@ def depth_nodes(avg):
     return np.array(z)
 
 
-def curvature_operator(z):
-    """Rows R with |R m|^2 ~ the integral of (d^2 m / d zeta^2)^2 over zeta = z / z_max on the actual node spacing,
-    each row weighted by the depth interval it stands for, so that the weight does not depend on the nodes."""
-    z = np.asarray(z, float)
-    Z = float(z[-1] - z[0])
-    R = np.zeros((len(z) - 2, len(z)))
-    for i in range(1, len(z) - 1):
-        h1, h2 = z[i] - z[i - 1], z[i + 1] - z[i]
-        row = np.array([2 / (h1 * (h1 + h2)), -2 / (h1 * h2), 2 / (h2 * (h1 + h2))]) * Z**2
-        R[i - 1, i - 1 : i + 2] = row * np.sqrt(0.5 * (h1 + h2) / Z)
-    return R
-
-
-SMOOTH = 0.01  # weight of the curvature of the 1-D model (km/s of misfit per unit curvature)
+SMOOTH = 0.01  # weight of the depth gradient of ln Vs of the 1-D model (km/s of misfit per unit gradient)
 DAMP = 0.05  # damping of each Gauss-Newton step
 ITERATIONS = 14
 MAX_STEP = 0.15  # largest change of ln Vs per step
@@ -124,9 +111,12 @@ def invert1d(T, d, z, log=print, group=False):
     """Gauss-Newton on m = ln Vs of the node model at depths z fitting the velocities d at periods T (phase
     velocities, or group velocities where group is True).
 
-    Each step minimises |G dm - r|^2 + SMOOTH^2 |R (m + dm)|^2 + DAMP^2 |dm|^2: the curvature of the model itself is
-    smoothed ("jumping", Shaw & Orcutt 1985; Constable et al. 1987), so the result does not drift with the number of
-    iterations.  Start: Vs = 1.1 v at the depth v T / 3 of each average velocity v (the wavelength-depth
+    Each step minimises |G dm - r|^2 + |S R (m + dm)|^2 + DAMP^2 |dm|^2: R is the gradient of ln Vs over the
+    depth normalised by the model depth, and S = SMOOTH / (1 + (R m / s)^2)^(1/4) makes the penalty a pseudo-Huber
+    one (quadratic for small gradients, linear for large ones; Charbonnier et al. 1997), so a velocity step stays
+    between two nodes instead of being spread out; s, the gradient where it turns linear, is the range of ln v of
+    the data.  The model itself is smoothed ("jumping", Shaw & Orcutt 1985; Constable et al. 1987), so the result
+    does not drift with the number of iterations.  Start: Vs = 1.1 v at the depth v T / 3 of each average velocity v (the wavelength-depth
     approximation used for initial models, Foti et al. 2018), constant above the shallowest and below the deepest of
     these depths; a uniform start went astray on group velocities, whose kernels change sign with depth.
     The Jacobian is a forward difference of 1 % in Vs.  -> (vs, predicted velocities, rms per iteration)."""
@@ -136,7 +126,9 @@ def invert1d(T, d, z, log=print, group=False):
     lam = d * T
     o = np.argsort(lam)
     vs = np.interp(z, lam[o] / 3, 1.1 * d[o])
-    R = curvature_operator(z)
+    width = np.diff(z) / (z[-1] - z[0])
+    R = np.diff(np.eye(nz), axis=0) / np.sqrt(width[:, None])  # gradient over the normalised depth
+    transition = np.ptp(np.log(d))
     hist = []
     for it in range(ITERATIONS):
         g = velocity(z, vs, T, group)
@@ -153,8 +145,10 @@ def invert1d(T, d, z, log=print, group=False):
                     "1-D forward calculation failed at the periods %s (Vs of node %d + 1 %%)" % (T[g2 <= 0], j)
                 )
             G[:, j] = (g2 - g) / 0.01
-        A = np.vstack([G, SMOOTH * R, DAMP * np.eye(nz)])
-        b = np.concatenate([r, -SMOOTH * (R @ np.log(vs)), np.zeros(nz)])
+        slope = (R @ np.log(vs)) / np.sqrt(width)
+        robust = SMOOTH / np.sqrt(np.hypot(1.0, slope / transition)) if transition > 0 else np.full(nz - 1, SMOOTH)
+        A = np.vstack([G, robust[:, None] * R, DAMP * np.eye(nz)])
+        b = np.concatenate([r, -robust * (R @ np.log(vs)), np.zeros(nz)])
         dm = np.clip(np.linalg.lstsq(A, b, rcond=None)[0], -MAX_STEP, MAX_STEP)
         vs = vs * np.exp(dm)
         hist.append(float(np.sqrt(np.mean(r**2))))

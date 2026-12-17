@@ -227,7 +227,11 @@ def constants(step):
             "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz: "
             "nearly independent values for Gaussian filters of alpha 5 (project.INV_EVERY)",
         ),
-        ("1-D starting model: smoothing", S.SMOOTH, "weight of the curvature of ln Vs (start_model.SMOOTH)"),
+        (
+            "1-D starting model: smoothing",
+            S.SMOOTH,
+            "weight of the pseudo-Huber depth gradient of ln Vs (start_model.SMOOTH)",
+        ),
         ("1-D starting model: damping", S.DAMP, "damping of each Gauss-Newton step (start_model.DAMP)"),
         (
             "1-D starting model: iterations",
