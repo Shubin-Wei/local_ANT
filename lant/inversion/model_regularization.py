@@ -1,34 +1,17 @@
-"""lant's regularization of the 3-D inversion (inversion.regularization: lant), in place of DSurfTomo's.
+"""Regularization of the 3-D inversion: 1st-order differences on relative velocity perturbation (m - m0) / m0.
 
-Each iteration still solves for the update dv of the current model m (rays and kernels in m, as DSurfTomo), but the
-penalties act on the model itself, m + dv - m0 (m0 the starting model), not on the update:
+Each iteration solves for the update dv (km/s) of the current model m (rays and kernels in m), with penalties acting
+on the relative perturbation u = (m - m0) / m0 of the model itself ("jumping", Shaw & Orcutt 1985; Constable et al.
+1987):
 
-    min  (1/N) ||W (G dv - r)||^2  +  (w^2/n) ||L (m + dv - m0)||^2
+    min  (1/W2) ||W ((G dv - r) / t_obs)||^2
+       + (w^2/n) (||D_h (u + du)||^2 + z_ratio^2 ||D_z (u + du)||^2)
+       + (d^2/n) ||u + du||^2
 
-- "jumping" instead of "creeping" (Shaw & Orcutt 1985, Geophys. J. R. astr. Soc. 82, 375-414): the smoothing holds
-  the final model, so the weight sets how rough the result may be instead of adding up over the iterations; DSurfTomo
-  damps and smooths each update, whose sum is not controlled.  The result still changes with the iterations (new
-  rays, the rejection, the step limit and the Vs bounds).  The same choice as Occam's
-  inversion (Constable, Parker & Constable 1987, Geophysics 52, 289-300) and as lant's 1-D inversion.
-- L: the 7-point Laplacian of DSurfTomo's interior rows (6 at the node, -1 at each neighbour, grid-index units: the
-  lateral spacing is equal in km in both directions, the depth nodes follow the resolution), extended to the nodes on
-  the faces of the parameter box with the neighbours they have (the graph Laplacian; a one-sided difference at a
-  face; Aster, Borchers & Thurber 2013, Parameter Estimation and Inverse Problems, 2nd ed., ch. 4 roughening
-  matrices).  DSurfTomo gives the face nodes, the top layer included, only 2w on the diagonal and no smoothing.
-- 1/N: the data term is the mean squared residual, N the sum of the squared Huber weights (a misfit per datum,
-  Aster et al. 2013 ch. 2; Constable et al. 1987), so the weight does not change with the number of travel times.
-  With DSurfTomo's sum over all rows the same weight is weaker the more travel times there are.  For the same
-  reason the model terms are means over the n parameters: w is then the ratio of the rms travel-time misfit (s) to
-  the rms roughness (km/s) it trades against, independent of the numbers of data and nodes; the misfit itself grows
-  with the size of the array, so w is chosen for each data set.
-
-- damping (the damp of DSurfTomo.in): rows d (m + dv - m0) / sqrt(n), towards the starting model, also as a mean
-  over the parameters.  Nodes no ray reaches are held by it near the starting model instead of following the
-  smooth continuation of their neighbours without any data (zeroth-order Tikhonov term; Aster et al. 2013 ch. 4).
-
-    min  (1/N) ||W (G dv - r)||^2  +  (w^2/n) ||L (m + dv - m0)||^2  +  (d^2/n) ||m + dv - m0||^2
-
-The data rows (G, rejection) and the solver (LSMR, without its own damping) are DSurfTomo's.
+where du = dv / m0, W2 = sum(W^2), D_h and D_z are the horizontal and vertical 1st-order difference operators
+(adjacent node pairs), w is the smoothing weight (dimensionless: rms relative travel-time misfit per rms relative
+velocity step between neighbours), z_ratio scales vertical smoothing relative to horizontal, and d is the damping
+towards the starting model m0.
 """
 
 import numpy as np
@@ -36,57 +19,71 @@ import numpy as np
 F = np.float32
 
 
-def laplacian(nvx, nvz, nzu):
-    """Graph Laplacian of the parameter box (nzu depths x nvz longitudes x nvx latitudes, node index
-    k nvz nvx + j nvx + i as DSurfTomo's columns) -> (rows, cols, values) with unit edge weights."""
+def gradient_edges(nvx, nvz, nzu, z_ratio=1.0):
+    """1st-order difference operator over all adjacent node pairs (horizontal weight 1, vertical weight z_ratio) ->
+    (rows, cols, vals, n_edges)."""
     k, j, i = np.meshgrid(np.arange(nzu), np.arange(nvz), np.arange(nvx), indexing="ij")
     k, j, i = k.ravel(), j.ravel(), i.ravel()
     node = k * nvz * nvx + j * nvx + i
-    rows, cols, vals = [node], [node], [np.zeros(node.size, F)]
-    for has, step in (
-        (i > 0, -1),
-        (i < nvx - 1, 1),
-        (j > 0, -nvx),
-        (j < nvz - 1, nvx),
-        (k > 0, -nvz * nvx),
-        (k < nzu - 1, nvz * nvx),
+    rows, cols, vals = [], [], []
+    edge_row = 0
+    for has, step, ew in (
+        (i < nvx - 1, 1, 1.0),
+        (j < nvz - 1, nvx, 1.0),
+        (k < nzu - 1, nvz * nvx, float(z_ratio)),
     ):
-        rows.append(node[has])
-        cols.append(node[has] + step)
-        vals.append(np.full(int(has.sum()), -1.0, F))
-        vals[0][has] += F(1.0)
+        a = node[has]
+        m = a.size
+        if m == 0:
+            continue
+        r = np.arange(edge_row, edge_row + m, dtype=np.int64)
+        rows.extend([r, r])
+        cols.extend([a, a + step])
+        vals.extend([np.full(m, ew, F), np.full(m, -ew, F)])
+        edge_row += m
+    if edge_row == 0:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, F), 0
     rows, cols, vals = np.concatenate(rows), np.concatenate(cols), np.concatenate(vals)
-    order = np.lexsort((cols, rows))  # grouped by row, as the LSMR matrix stores them
-    return rows[order], cols[order], vals[order]
+    order = np.lexsort((cols, rows))
+    return rows[order], cols[order], vals[order], edge_row
 
 
 class Regularization:
-    """The fixed parts of lant's regularization of one project: L, the starting model and the weight."""
+    """1st-order relative-perturbation smoothing and damping for one 3-D inversion."""
 
-    def __init__(self, nvx, nvz, nzu, m0, weight, damping=0.0):
+    def __init__(self, nvx, nvz, nzu, m0, weight, damping=0.0, z_ratio=0.5):
         self.n = nvx * nvz * nzu
-        self.l_rows, self.l_cols, self.l_vals = laplacian(nvx, nvz, nzu)
+        self.g_rows, self.g_cols, self.g_vals, self.n_edges = gradient_edges(nvx, nvz, nzu, z_ratio=z_ratio)
         self.m0 = np.asarray(m0, np.float64).ravel()
+        self.inv_m0 = 1.0 / np.maximum(self.m0, 1e-6)
         self.weight = float(weight)
         self.damping = float(damping)
-        self.per_node = 1.0 / np.sqrt(self.n)  # the model terms as means over the n parameters
+        self.per_node = 1.0 / np.sqrt(self.n)
 
     def rows(self, m, first_row):
         """Smoothing (and damping) rows below the data rows: (rows, cols, values, rhs) for the update of model m."""
-        x = np.asarray(m, np.float64).ravel() - self.m0
-        lx = np.zeros(self.n)
-        np.add.at(lx, self.l_rows, self.l_vals.astype(np.float64) * x[self.l_cols])
+        u = (np.asarray(m, np.float64).ravel() - self.m0) * self.inv_m0
         w = self.weight * self.per_node
-        rows, cols = first_row + self.l_rows, self.l_cols
-        vals, rhs = (self.l_vals * F(w)).astype(F), (-w * lx).astype(F)
+        if self.n_edges > 0:
+            du = np.zeros(self.n_edges)
+            np.add.at(du, self.g_rows, self.g_vals.astype(np.float64) * u[self.g_cols])
+            rows = first_row + self.g_rows
+            cols = self.g_cols
+            vals = (self.g_vals.astype(np.float64) * w * self.inv_m0[self.g_cols]).astype(F)
+            rhs = (-w * du).astype(F)
+        else:
+            rows = np.zeros(0, np.int64)
+            cols = np.zeros(0, np.int64)
+            vals = np.zeros(0, F)
+            rhs = np.zeros(0, F)
         if self.damping > 0:
             d = self.damping * self.per_node
-            node = np.arange(self.n)
-            rows = np.r_[rows, first_row + self.n + node]
+            node = np.arange(self.n, dtype=np.int64)
+            rows = np.r_[rows, first_row + self.n_edges + node]
             cols = np.r_[cols, node]
-            vals = np.r_[vals, np.full(self.n, d, F)]
-            rhs = np.r_[rhs, (-d * x).astype(F)]
+            vals = np.r_[vals, (d * self.inv_m0).astype(F)]
+            rhs = np.r_[rhs, (-d * u).astype(F)]
         return rows, cols, vals, rhs
 
     def row_count(self):
-        return 2 * self.n if self.damping > 0 else self.n
+        return self.n_edges + (self.n if self.damping > 0 else 0)

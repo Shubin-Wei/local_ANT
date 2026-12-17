@@ -1,19 +1,18 @@
 """Choice of the smoothing weight (lant lcurve): the L-curve (Hansen 1992, SIAM Review 34, 561-580).
 
 The inversion of lant inv (its starting model, grid, data and every setting but inv.weight) is run again for each
-weight given; for each final model the rms travel-time residual (s) and the rms roughness
-of its perturbation from the starting model, |L (m - m0)| / sqrt(n) (km/s; L the Laplacian of the regularization,
-model_regularization) are written and drawn on logarithmic axes.  The residual is taken over the travel times that
-every weight kept (the rejection of inv.outlier_mad depends on the model): on travel times kept by some weights
-only, the curve would move with the data left out as well as with the smoothing.  A weight too small fits the noise with a rough
+weight given; for each final model the rms relative travel-time residual, (obs - pred) / obs, and the rms roughness
+of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n) (D the 1st-order differences of
+the regularization, model_regularization) are written and drawn on logarithmic axes.  The residual is taken over the
+travel times every weight kept (all of them: the Huber weights downweight, they do not drop).  A weight too small fits the noise with a rough
 model, one too large smooths away what the data require; the corner of the curve between the two branches is the
 usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
-the polyline through the weights given).  The weight has to be chosen for each data set: the travel times and their
-errors grow with the size of the array.
+the polyline through the weights given).  Both terms are relative, so the weight does not depend on the size of
+the array, but the noise of the data still sets it.
 
 Results in OUTPUT/5_lcurve/data (the figure in its figures/):
-  lcurve.csv    weight, rms residual of the final model over the travel times every weight kept (s), rms
-                roughness (km/s), travel times this weight kept
+  lcurve.csv    weight, rms relative residual of the final model over the travel times every weight kept, rms
+                relative roughness, travel times this weight kept
 """
 
 import os
@@ -25,30 +24,31 @@ from .. import resources
 from ..step import Step, data_dir, need
 from . import dsurf_input
 from . import project as P
-from .model_regularization import laplacian
+from .model_regularization import gradient_edges
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
 FOLDER = "5_lcurve"
-WEIGHTS = (0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # a factor of 2-2.5 apart over two decades around the default 0.5
+WEIGHTS = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0)  # a factor of 2-2.5 apart over two decades around the default 0.2
 
 
 def roughness(pdir):
-    """rms of L (m - m0) over the inverted nodes: the final model (DSurfTomo.inMeasure.dat) against MOD."""
+    """rms of D (m - m0) / m0 over the inverted nodes: the final model (DSurfTomo.inMeasure.dat) against MOD."""
     pr = dsurf_input.read_project(pdir)
     c = pr.control
     m0 = np.asarray(pr.vs[:-1, 1:-1, 1:-1], np.float64).ravel()
     m = np.loadtxt(os.path.join(pdir, "DSurfTomo.inMeasure.dat"), ndmin=2)[:, 3]  # the same node order
-    rows, cols, vals = laplacian(c.nx - 2, c.ny - 2, c.nz - 1)
-    lx = np.zeros(m.size)
-    np.add.at(lx, rows, vals.astype(np.float64) * (m - m0)[cols])
-    return float(np.sqrt(np.mean(lx**2)))
+    rows, cols, vals, n_edges = gradient_edges(c.nx - 2, c.ny - 2, c.nz - 1)
+    u = (m - m0) / np.maximum(m0, 1e-6)
+    du = np.zeros(n_edges)
+    np.add.at(du, rows, vals.astype(np.float64) * u[cols])
+    return float(np.sqrt(np.sum(du**2) / m.size))
 
 
 def residuals(pdir):
-    """Residuals (s) of the final model and which travel times it kept, in the order of surfdata.dat."""
+    """Relative residuals (obst - dsyn) / obst of the final model and which travel times it kept."""
     last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
-    return last[:, 2] - last[:, 1], last[:, 5] > 0
+    return (last[:, 2] - last[:, 1]) / np.maximum(last[:, 2], 1e-6), last[:, 5] > 0
 
 
 def corner(x, y):
@@ -100,7 +100,7 @@ def run(cfg, weights=WEIGHTS):
             res, kept = residuals(pdir)
             rows.append((w, res, kept, roughness(pdir)))
             step.say(
-                "  weight %g: rms residual %.4g s (the %d travel times kept), rms roughness %.4g km/s"
+                "  weight %g: rms relative residual %.4g (the %d travel times kept), rms relative roughness %.4g"
                 % (w, np.sqrt(np.mean(res[kept] ** 2)), kept.sum(), rows[-1][3])
             )
             shutil.rmtree(pdir)
@@ -112,7 +112,7 @@ def run(cfg, weights=WEIGHTS):
             a,
             fmt=("%g", "%.6g", "%.6g", "%d"),
             delimiter=",",
-            header="weight,rms_residual_s,rms_roughness_kms,kept",
+            header="weight,rms_relative_residual,rms_relative_roughness,kept",
             comments="",
         )
         k = corner(a[:, 1], a[:, 2])  # x the misfit, y the roughness, the weights increasing: an L turning left

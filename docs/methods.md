@@ -117,12 +117,12 @@ Every rejected value keeps its reasons (bit masks `reason` for c and `reason_u` 
 
 **Direct 3-D inversion** (Fang et al. 2015, the method of DSurfTomo; `lant/inversion/dsurf_*.py`): the unknowns are Vs on a 3-D grid (horizontal spacing `inv.grid_km`, default the median wavelength of all measured values (every measured frequency, not only the periods used)/3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k: lateral resolution of surface waves is about a wavelength). Each iteration traces the rays of every period in the current phase- or group-velocity maps with the fast-marching method (Rawlinson & Sambridge 2005; DSurfTomo's CalSurfG, from FMST), computes the depth kernels, and solves for the update of Vs:
 
-  min (1/N) ‖W(G Δm − r)‖² + (w²/n) ‖L(m + Δm − m₀)‖² + (d²/n) ‖m + Δm − m₀‖²
+  min (1/W²) ‖W((G Δm − r) / t_obs)‖² + (w²/n) (‖D_h(u + Δu)‖² + 0.5² ‖D_z(u + Δu)‖²) + (d²/n) ‖u + Δu‖²
 
-r: travel-time residuals; G: travel-time derivatives; W: Huber weights; N = Σ W²; n parameters; L: 7-point Laplacian of the whole grid (every node with its neighbours); m₀: starting model; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
+r: travel-time residuals; t_obs: observed travel times; G: travel-time derivatives; W: Huber IRLS weights; W² = Σ W²; n parameters; u = (m − m₀) / m₀, Δu = Δm / m₀: relative velocity perturbation from the starting model m₀; D_h, D_z: 1st-order horizontal and vertical difference operators between adjacent nodes; w = `inv.weight`, d = `inv.damping`. Differences from DSurfTomo:
 
-- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that they hold the final model instead of adding up over the iterations; the result still changes with the number of iterations, since each one traces the rays anew, updates the Huber weights anew, limits the step to 0.5 km/s and keeps Vs within its bounds;
-- data and model terms are means, so the weight does not change with the number of data and nodes. It is still the ratio of a travel-time misfit (s) to a roughness (km/s): the travel times and their errors grow with the size of the array, so a weight suited to one array is not suited to a larger or smaller one; choose it for each data set, from the trade-off of misfit against roughness (`lant lcurve`: the L-curve, Hansen 1992; its corner by the largest curvature, Hansen & O'Leary 1993);
+- smoothing and damping act on the model, not on each update (Occam's "jumping" form; Constable et al. 1987), so that they hold the final model instead of adding up over the iterations; the result still changes with the number of iterations, since each one traces the rays anew, updates Huber weights anew, limits the step to 0.5 km/s and keeps Vs within its bounds;
+- data and model terms are dimensionless and normalized by W² and n, so `inv.weight` is scale-invariant (rms relative travel-time misfit per rms relative velocity step between neighbours) and does not depend on array size or velocity scale; `lant lcurve` (Hansen 1992; Hansen & O'Leary 1993) can still be used to inspect the misfit–roughness trade-off;
 - the station positions, their distances (the observed times) and the grid, the fast marching and the rays are in double precision: in DSurfTomo's REAL a longitude in radians resolves about 1.5 m, and on a uniform medium the REAL times were off by up to 0.9 % on 20 m nodes and 0.5 % on 50 m nodes, against 0.3 % in double precision (3–12 % more time);
 - the least-squares problem is solved to convergence in double precision (LSMR, Fong & Saunders 2011, with column scaling, Paige & Saunders 1982);
 - for group travel times the ray and the derivative −ds/U² are taken in the group-velocity map, like the time itself, so that G is the derivative of the computed times; DSurfTomo takes them in the phase-velocity map.
@@ -130,7 +130,7 @@ r: travel-time residuals; G: travel-time derivatives; W: Huber weights; N = Σ W
 
 Because of the first two points, the values of `inv.weight` and `inv.damping` are not those of a DSurfTomo.in.
 
-**Robust weighting**: residuals further than `inv.outlier_mad` × 1.4826 MAD from the median of their period receive Huber IRLS weight √(k × scale / |r − med|) instead of 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013), bounding outlier influence while letting coherent anomalies converge. Computed per period (and for phase and group apart).
+**Robust weighting**: relative residuals further than `inv.outlier_mad` × 1.4826 MAD from the median of their period receive Huber IRLS weight √(k × scale / |r − med|) instead of 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013), bounding outlier influence while letting coherent anomalies converge. Computed per period (and for phase and group apart).
 
 The project in `4_inv/data/dsurftomo/` is in DSurfTomo's file format and runs with the original program (with DSurfTomo's own regularization).
 

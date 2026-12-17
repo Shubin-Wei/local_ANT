@@ -10,10 +10,10 @@
   3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to 1, 1.5, 2, 3, 4, 5,
      7.5 x 10^k (lateral resolution of surface-wave tomography is about a wavelength; at least three nodes sample it);
   4. the 3-D inversion (Fang et al. 2015, DSurfTomo's method in Python, lant.inversion.dsurf_main): every iteration
-     traces the rays in the current model (fast marching), computes the depth kernels, gives Huber weights to travel times further
-     than inv.outlier_mad x 1.4826 MAD from the median residual of their period (phase and group apart), and
-     solves for the update with
-     smoothing (inv.weight) and damping (inv.damping) of the model itself (lant.inversion.model_regularization).
+     traces the rays in the current model (fast marching), computes the depth kernels, gives Huber weights to the relative
+     travel-time residuals further than inv.outlier_mad x 1.4826 MAD from the median of their period (phase and
+     group apart), and solves for the update with smoothing (inv.weight) and damping (inv.damping) of the relative
+     perturbation of the model itself (lant.inversion.model_regularization).
 
 Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
   dsurftomo/          the DSurfTomo project (surfdata.dat, DSurfTomo.in, MOD) and its final outputs (log,

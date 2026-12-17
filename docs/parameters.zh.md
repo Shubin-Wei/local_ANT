@@ -82,7 +82,7 @@
 | `iterations` | 6 | 三维反演迭代次数 |
 | `weight` | 0.2 | 平滑权重（无量纲：相对走时均方根拟合差与相邻节点相对速度差均方根之比，数值不随台阵尺度和速度变化；越大越平滑；可用 `lant lcurve` 查看折中；不是 DSurfTomo.in 里的 weight）。加高斯噪声的合成反演中 0.2 恢复模型最好，0.1 开始拟合噪声 |
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
-| `outlier_mad` | 3 | 各周期残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为"非常保守"） |
+| `outlier_mad` | 3 | 各周期相对残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为"非常保守"） |
 | `vs_min_kms`、`vs_max_kms` | `null` | Vs 上下限；`null`：起始模型最慢 Vs 的 0.6 倍（向下取整）和最快的 1.4 倍（向上取整）（约定） |
 
 ## checker

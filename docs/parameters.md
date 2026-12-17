@@ -82,7 +82,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `iterations` | 6 | iterations of the 3-D inversion |
 | `weight` | 0.2 | smoothing weight (dimensionless: rms relative travel-time misfit per rms relative velocity step between neighbours, so the value does not depend on the size of the array or the velocities; larger is smoother; `lant lcurve` shows the trade-off; not the weight of a DSurfTomo.in). In synthetic inversions with Gaussian noise 0.2 recovered the models best; 0.1 began to fit the noise |
 | `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
-| `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
+| `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the relative residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
 | `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention) |
 
 ## checker
