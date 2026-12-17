@@ -7,7 +7,7 @@ sources, the common ones in the literature:
   fj     the F-J spectrum of this array (lant.fj; Wang et al. 2019), of the pairs up to disp.fj_max_distance_km
          (null: all; CC-FJpy integrates over the pairs it is given, F-J studies choose their distance range): the
          continuous ridge (independent maxima at zero smoothness) or, with guide points disp.fj_points from the
-         figure, the ridge through them as EGFAnalysisTimeFreq picks it (Yao et al. 2006); smoothed with rlowess as
+         figure, a continuous ridge constrained by all of them; smoothed with rlowess as
          GSpecDisp does (Sadeghisorkhani et al. 2018); defined over the band of the picks;
   model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
@@ -155,15 +155,15 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
 
 
 def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0):
-    """Guide points take precedence. Automatic picking searches only the expected speed range."""
+    """Guide points take precedence. Search only the expected speed range."""
+    inside = (c_scan >= float(vrange[0])) & (c_scan <= float(vrange[1]))
+    img, c_scan = img[:, inside], c_scan[inside]
     if points:
         picks = fj.trace(img, c_scan, freqs, points, band)
+    elif smoothness:
+        picks = fj.ridge(img, c_scan, freqs, band, smoothness)
     else:
-        inside = (c_scan >= float(vrange[0])) & (c_scan <= float(vrange[1]))
-        if smoothness:
-            picks = fj.ridge(img[:, inside], c_scan[inside], freqs, band, smoothness)
-        else:
-            picks = fj.pick(img[:, inside], c_scan[inside], freqs, band)
+        picks = fj.pick(img, c_scan, freqs, band)
     picks[(picks < float(vrange[0])) | (picks > float(vrange[1]))] = np.nan
     return picks
 

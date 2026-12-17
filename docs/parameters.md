@@ -56,7 +56,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `fj_band_hz` | `null` | band of the F-J picks (`null`: all frequencies) |
 | `fj_max_distance_km` | `null` | F-J spectrum of the pairs up to this distance (`null`: all pairs, as CC-FJpy integrates over every pair it is given); F-J studies choose the distance range of their pairs: read from the correlation figures how far the surface waves are seen |
 | `fj_smoothness` | 10 | Penalty per squared speed step in automatic ridge picking, with speed in km/s. Use 0 for independent maxima. Guide points take precedence. |
-| `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`; the ridge through them is picked in place of automatic picking (EGFAnalysisTimeFreq, Yao et al. 2006). One point is enough where the ridge is continuous |
+| `fj_points` | `null` | guide points `[[f_Hz, c_kms], ...]` on the fundamental ridge, read from `fj_reference.png`. All guide points constrain one F-J ridge. One point can suffice where the ridge is continuous |
 | `fj_method` | `mfj` | F-J transform kernel: `mfj` (Modified F-J with Hankel function H₀⁽¹⁾, Xi et al. 2021; suppresses crossed artifacts) or `fj` (classic J₀ transform, Wang et al. 2019) |
 | `alpha_mode` | `wavelength` | Gaussian filter width α: `wavelength` (scales with the square root of the wavelength count initially and linearly after isolation, bounded to 5–50) or `distance` (EGFAnalysisTimeFreq distance table) |
 | `phase_match_isolate` | `true` | two-pass AFTAN phase-matched time-domain isolation of the fundamental mode before measuring U and c (Levshin & Ritzwoller 2001) |

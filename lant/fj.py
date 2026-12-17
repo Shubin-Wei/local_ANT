@@ -153,76 +153,67 @@ def ridge(img, c, freqs, band, weight):
         candidates.append(peaks[row[peaks] > 0])
 
     out = np.full(len(freqs), np.nan)
-    grid = np.arange(len(c))
     for start, end in runs_of([len(j) > 0 for j in candidates]):
-        back = []
-        previous = None
-        for i in range(start, end):
-            j = candidates[i]
-            amplitude = img[i, j]
-            score = amplitude / amplitude.max()
-            if previous is not None:
-                jumps = c[j, None] - c[candidates[i - 1]]
-                paths = previous - weight * jumps**2
-                back.append(np.argmax(paths, axis=1))
-                score += paths[np.arange(len(j)), back[-1]]
-            previous = score
-        best = int(np.argmax(previous))
-        for i in range(end - 1, start - 1, -1):
-            j = candidates[i][best]
-            out[i] = np.interp(refine_peak(img[i], j), grid, c)
-            if i > start:
-                best = back.pop()[best]
+        rows = np.arange(start, end)
+        out[rows] = _ridge_path(img, c, rows, candidates[start:end], weight)
     return out
 
 
-def climb(column, j, step=3):
-    """EGFAnalysisTimeFreq's search at one period (AutoSearch, EGFAnalysisTimeFreq.m:3443-3524): walk from sample j
-    in steps of `step` samples while the image increases, on each side, and take the largest value of the walked
-    range."""
-    lo = hi = j
-    while True:
-        new = max(0, lo - step)
-        moved = column[lo] < column[new]
-        lo = new
-        if not moved:
-            break
-    while True:
-        new = min(hi + step, column.size - 1)
-        moved = column[hi] < column[new]
-        hi = new
-        if not moved:
-            break
-    return lo + int(np.argmax(column[lo : hi + 1]))
+def _ridge_path(img, c, rows, candidates, weight, log_spacing=None):
+    """Dynamic programming over the candidate peaks, then parabolic refinement of the selected ridge."""
+    velocity = c if log_spacing is None else np.log(c)
+    back = []
+    previous = None
+    for k, (i, j) in enumerate(zip(rows, candidates)):
+        amplitude = img[i, j]
+        if log_spacing is None:
+            score = amplitude / amplitude.max()
+        else:
+            score = np.sqrt(amplitude / img[i].max())
+        if previous is not None:
+            jumps = velocity[j, None] - velocity[candidates[k - 1]]
+            spacing = 1.0 if log_spacing is None else log_spacing[k - 1]
+            paths = previous - (weight / spacing) * jumps**2
+            back.append(np.argmax(paths, axis=1))
+            score += paths[np.arange(len(j)), back[-1]]
+        previous = score
+    best = int(np.argmax(previous))
+    out = np.empty(len(rows))
+    grid = np.arange(len(c))
+    for k in range(len(rows) - 1, -1, -1):
+        j = candidates[k][best]
+        out[k] = np.interp(refine_peak(img[rows[k]], j), grid, c)
+        if k:
+            best = back.pop()[best]
+    return out
 
 
 def trace(img, c, freqs, points, band=None):
-    """The ridge through guide points [(f, c), ...] read from the F-J figure, as EGFAnalysisTimeFreq
-    (Yao et al. 2006) picks a curve through clicked points (AutoSearchMultiplePoints): from the point of the
-    longest period the ridge is followed to longer periods, then to shorter periods, each period starting from
-    the pick of the previous one or, at a guide point, from that point.  Outside `band` and on the edge of the
-    velocity scan: NaN."""
-    order = np.argsort(-freqs)  # by increasing period, as in EGFAnalysisTimeFreq
-    col = {int(np.argmin(np.abs(np.log(freqs[order] / f)))): int(np.argmin(np.abs(c - v))) for f, v in points}
-    xs = sorted(col)
-    picked = np.zeros(len(freqs), int)
-    j = col[xs[-1]]
-    for x in range(xs[-1], len(freqs)):
-        j = picked[x] = climb(img[order[x]], j)
-    j = picked[xs[-1]]
-    for x in range(xs[-1], -1, -1):
-        j = picked[x] = climb(img[order[x]], col.get(x, j) if x != xs[-1] else j)
+    """Find one F-J ridge constrained by all guide points simultaneously.
+
+    Each guide fixes the nearest positive interior peak in the nearest row with peaks. The score rewards
+    the square root of the relative peak height and penalizes the integrated squared slope
+    in log frequency and log velocity. Rows without peaks supply no pick or amplitude score.
+    """
+    log_freqs = np.log(freqs)
+    rows, candidates = [], []
+    for i in np.argsort(freqs):
+        peaks = find_peaks(img[i])[0]
+        peaks = peaks[img[i, peaks] > 0]
+        if not len(peaks):
+            continue
+        rows.append(i)
+        candidates.append(peaks)
     out = np.full(len(freqs), np.nan)
-    c_idx = np.arange(len(c))
-    for x, j in enumerate(picked):
-        f = freqs[order[x]]
-        if (
-            0 < j < len(c) - 1
-            and img[order[x], j] > 0
-            and (band is None or band[0] * (1 - 1e-9) <= f <= band[1] * (1 + 1e-9))
-        ):
-            j_ref = refine_peak(img[order[x]], j)
-            out[order[x]] = float(np.interp(j_ref, c_idx, c))
+    if rows:
+        log_rows = log_freqs[rows]
+        guides = {int(np.argmin(np.abs(log_rows - np.log(f)))): v for f, v in points}
+        for k, v in guides.items():
+            peaks = candidates[k]
+            candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
+        out[rows] = _ridge_path(img, c, rows, candidates, weight=10.0, log_spacing=np.diff(log_rows))
+    if band is not None:
+        out[(freqs < band[0] * (1 - 1e-9)) | (freqs > band[1] * (1 + 1e-9))] = np.nan
     return out
 
 

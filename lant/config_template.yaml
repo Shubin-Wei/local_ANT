@@ -53,8 +53,7 @@ disp:                         # step 3: phase and group velocities (lant disp)
   fj_smoothness: 10.0          # automatic F-J picking: penalty per squared velocity step in (km/s)^2.
                               #   0 picks independent maxima. Guide points override this setting.
   fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
-                              #   3_disp/figures/fj_reference.png; the ridge through them is picked
-                              #   (EGFAnalysisTimeFreq) instead of automatic picking
+                              #   3_disp/figures/fj_reference.png; constrain a single ridge through all guide points
   fj_method: mfj              # mfj (Modified F-J with Hankel function, Xi et al. 2021; suppresses crossed
                               #   artifacts) | fj (classic J0 F-J, Wang et al. 2019)
   alpha_mode: wavelength      # wavelength (alpha scales with the square root of the wavelength count first,

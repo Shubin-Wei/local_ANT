@@ -307,7 +307,7 @@ def test_matched_phase_reads_a_delayed_pulse():
 
 def test_trace_follows_the_ridge_through_the_guide_points():
     """Two ridges; the faster one is the stronger in the middle of the band.  The largest value jumps to it, the
-    ridge traced from guide points on the slower one stays there (EGFAnalysisTimeFreq's search)."""
+    ridge traced from guide points on the slower one stays there."""
     f = np.geomspace(1.0, 8.0, 37)
     c = np.linspace(0.5, 3.0, 401)
     slow, fast = 2.0 * f**-0.35, 2.6 * f**-0.2
@@ -319,6 +319,20 @@ def test_trace_follows_the_ridge_through_the_guide_points():
     assert np.max(np.abs(jumped / slow - 1)) > 0.2
     traced = fj.trace(img, c, f, [(1.0, 2.0), (6.0, 2.0 * 6.0**-0.35)])
     assert np.max(np.abs(traced / slow - 1)) < 0.01
+
+
+def test_guided_ridge_uses_the_later_guide_across_a_gap():
+    f = np.geomspace(1.0, 3.0, 24)
+    c = np.linspace(0.6, 3.0, 481)
+    slow = 2.0 * f**-0.45
+    flat = np.full_like(slow, 1.72)
+    img = np.exp(-(((c - slow[:, None]) / 0.009) ** 2))
+    img[8:18] += 1.5 * np.exp(-(((c - flat[8:18, None]) / 0.01) ** 2))
+    img[11] = 0
+    traced = fj.trace(img, c, f, [(f[0], slow[0]), (f[20], slow[20])])
+    assert np.isnan(traced[11])
+    np.testing.assert_allclose(traced[:8], slow[:8], atol=0.012)
+    np.testing.assert_allclose(traced[12:], slow[12:], atol=0.012)
 
 
 def test_rlowess_keeps_a_line_and_drops_an_outlier():
@@ -928,3 +942,16 @@ def test_isolated_filter_width_respects_short_paths_and_distance_mode():
     np.testing.assert_allclose(first[:2], second[:2])
     np.testing.assert_allclose(second, [D.alpha_of(3.0), D.alpha_of(3.0), 10.0, 20.0, 50.0])
     np.testing.assert_allclose(D.alpha_for_freqs(3.0, f, c, "distance", isolated=True), D.alpha_of(3.0))
+
+
+def test_guided_dp_ridge_avoids_spurious_faster_jump_between_points():
+    """Guided DP keeps the smooth fundamental ridge even when a spurious faster peak dominates the mid-band."""
+    f = np.geomspace(1.0, 10.0, 32)
+    c = np.linspace(0.5, 3.0, 251)
+    fund = 2.4 * f**-0.55
+    spurious = np.full_like(f, 1.6)
+    mid = (f > 3.5) & (f < 6.5)
+    img = np.exp(-(((c - fund[:, None]) / 0.05) ** 2))
+    img[mid] += 2.5 * np.exp(-(((c - spurious[mid, None]) / 0.05) ** 2))
+    picks = reference.fj_picks(img, c, f, [[1.0, 2.4], [7.0, 2.4 * 7.0**-0.55]], None, [0.5, 3.0], smoothness=10.0)
+    assert np.max(np.abs(picks / fund - 1)) < 0.02
