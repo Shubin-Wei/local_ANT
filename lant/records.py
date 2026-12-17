@@ -14,9 +14,9 @@ never guessed.  When the table gives a station's start and end (an instrument mo
 records within them are used, cut at those times; the log gives the hours outside.
 
 Station-day (read_day): a UTC day 00:00-24:00, on the exact sample grid of the raw rate; gaps stay gaps (no
-interpolation, no zero filling); each file resampled onto the grid before they are merged; the median is removed;
-the response is removed when data.response is given (to ground velocity, ObsPy's remove_response, pre-filter flat
-in the correlation band; Bensen et al. 2007 sect. 2.1);
+interpolation, no zero filling); each file resampled onto the grid before they are merged; the median of each
+gap-free piece is removed; the response is removed when data.response is given (to ground velocity, ObsPy's
+remove_response, pre-filter flat in the correlation band; Bensen et al. 2007 sect. 2.1);
 zero-phase 8th-order Butterworth low-pass at 0.8 x the new Nyquist frequency and decimation by a whole factor.
 """
 
@@ -494,7 +494,6 @@ def read_day(rows, t0, fs, inv=None, band=None):
     pieces = [(a, d) for a, d in pieces if a + d.size > 0 and a < nout * q]
     if not pieces:
         return None, None
-    med = float(np.median(np.concatenate([d[:: max(1, d.size // 100000)] for _, d in pieces])))
     sos = butter(8, 0.8 * fs / 2, btype="low", fs=raw_fs, output="sos")
     y = np.zeros(nout, np.float32)
     ok = np.zeros(nout, bool)
@@ -503,6 +502,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
         j1 = min(nout, (a + d.size - 1) // q + 1)
         if j1 <= j0:
             continue
+        med = float(np.median(d[:: max(1, d.size // 100000)]))  # each piece its own: offsets change across gaps
         r0 = j0 * q - a
         lo = max(0, r0 - pad - guard)
         hi = min(d.size, (j1 - 1) * q - a + 1 + pad + guard)

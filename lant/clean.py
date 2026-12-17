@@ -32,7 +32,7 @@ from . import resources, stations
 from .step import Step, files_sha1
 
 READ_THREADS = 4
-DAY_FORMAT = 5  # the cleaned days of an older lant are cleaned again (5: each file put on the sample grid before merging)
+DAY_FORMAT = 5  # the cleaned days of an older lant are cleaned again (5: each file put on the sample grid before merging, each gap-free piece its own median)
 SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
 

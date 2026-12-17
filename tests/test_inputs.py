@@ -113,7 +113,7 @@ def test_nonfinite_overlap_can_be_recovered_but_conflicting_samples_remain_a_gap
     assert not ok[1000:1100].any()
 
 
-def test_files_off_the_sample_grid_are_aligned_before_merging(tmp_path):
+def test_files_off_the_sample_grid_and_with_their_own_offsets_are_aligned_before_merging(tmp_path):
     fs, t0, dt = 20.0, 1.7e9 - (1.7e9 % 86400), 0.3 / 20.0
 
     def wave(t):
@@ -126,7 +126,7 @@ def test_files_off_the_sample_grid_are_aligned_before_merging(tmp_path):
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
     y, ok = records.read_day(rows, t0, 10.0)
     for a, b in ((200, 2800), (3800, 6400)):  # within the two pieces (10 Hz samples)
-        assert ok[a:b].all()
+        assert ok[a:b].all() and abs(y[a:b].mean()) < 0.2  # each piece without its own offset
         err = y[a:b] - y[a:b].mean() - wave(np.arange(a, b) / 10.0)
         assert np.sqrt(np.mean(err**2)) < 0.01  # on its true times
 
