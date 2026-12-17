@@ -14,8 +14,9 @@ never guessed.  When the table gives a station's start and end (an instrument mo
 records within them are used, cut at those times; the log gives the hours outside.
 
 Station-day (read_day): a UTC day 00:00-24:00, on the exact sample grid of the raw rate; gaps stay gaps (no
-interpolation, no zero filling); the median is removed; the response is removed when data.response is given (to
-ground velocity, ObsPy's remove_response, pre-filter flat in the correlation band; Bensen et al. 2007 sect. 2.1);
+interpolation, no zero filling); each file resampled onto the grid before they are merged; the median is removed;
+the response is removed when data.response is given (to ground velocity, ObsPy's remove_response, pre-filter flat
+in the correlation band; Bensen et al. 2007 sect. 2.1);
 zero-phase 8th-order Butterworth low-pass at 0.8 x the new Nyquist frequency and decimation by a whole factor.
 """
 
@@ -419,6 +420,23 @@ def read_margin(raw_fs, fs, band=None):
     return pad, guard, (pad + guard) / raw_fs + 1.0
 
 
+def on_grid(tr, t0, min_npts):
+    """A gap-free trace as float64 on the raw sample grid of the day starting at t0, resampled onto it (Lanczos) when
+    it starts off the grid -> the trace, or None when it starts off the grid with fewer than min_npts samples.  Done
+    before the traces are merged: Stream.merge puts a trace on the grid of the first one without shifting it."""
+    import obspy
+
+    tr.data = np.asarray(tr.data, np.float64)
+    fs = tr.stats.sampling_rate
+    grid = (tr.stats.starttime.timestamp - t0) * fs
+    if abs(grid - round(grid)) <= 0.05:
+        return tr
+    if tr.stats.npts < min_npts:
+        return None
+    tr.interpolate(fs, starttime=obspy.UTCDateTime(t0 + np.ceil(grid) / fs), method="lanczos", a=20)
+    return tr
+
+
 def read_day(rows, t0, fs, inv=None, band=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
@@ -451,12 +469,12 @@ def read_day(rows, t0, fs, inv=None, band=None):
                 for p in [tr] if inv is None else response_epochs(tr, inv):
                     if points_down(p, cmpinc[path], inv):
                         p.data = -p.data  # the same type as the other records (merge)
+                    parts = [p]
                     if np.issubdtype(p.data.dtype, np.floating) and not np.isfinite(p.data).all():
                         # Let finite samples from another file fill holes before testing for conflicting overlaps.
                         p.data = np.ma.masked_invalid(p.data)
-                        st.extend(p.split())
-                    else:
-                        st.append(p)
+                        parts = p.split()
+                    st.extend([x for x in (on_grid(x, t0, 2 * guard + 1) for x in parts) if x is not None])
     if len(st) > 1:
         st.merge(method=-1)  # identical overlaps joined; differing overlaps become gaps below
         st.merge(method=0, fill_value=None)
@@ -465,10 +483,6 @@ def read_day(rows, t0, fs, inv=None, band=None):
         for p in [tr] if inv is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
                 continue
-            grid = (p.stats.starttime.timestamp - t0) * raw_fs
-            if abs(grid - round(grid)) > 0.05:  # not on the sample grid: resample onto it (Lanczos)
-                p.data = np.asarray(p.data, np.float64)
-                p.interpolate(raw_fs, starttime=obspy.UTCDateTime(t0 + np.ceil(grid) / raw_fs), method="lanczos", a=20)
             if inv is not None:
                 remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))

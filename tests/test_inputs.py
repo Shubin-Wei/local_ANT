@@ -113,6 +113,24 @@ def test_nonfinite_overlap_can_be_recovered_but_conflicting_samples_remain_a_gap
     assert not ok[1000:1100].any()
 
 
+def test_files_off_the_sample_grid_are_aligned_before_merging(tmp_path):
+    fs, t0, dt = 20.0, 1.7e9 - (1.7e9 % 86400), 0.3 / 20.0
+
+    def wave(t):
+        return sum(np.sin(2 * np.pi * f * t + f) for f in (0.5, 1.3, 2.1))
+
+    n = 6000
+    _mseed(tmp_path / "a.mseed", "A", 1e3 + wave(np.arange(n) / fs), fs, t0)
+    t = 7000 / fs + dt + np.arange(n) / fs  # after a gap, 0.3 sample off the grid
+    _mseed(tmp_path / "b.mseed", "A", -1e3 + wave(t), fs, t0 + t[0])
+    rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    y, ok = records.read_day(rows, t0, 10.0)
+    for a, b in ((200, 2800), (3800, 6400)):  # within the two pieces (10 Hz samples)
+        assert ok[a:b].all()
+        err = y[a:b] - y[a:b].mean() - wave(np.arange(a, b) / 10.0)
+        assert np.sqrt(np.mean(err**2)) < 0.01  # on its true times
+
+
 def test_the_index_is_read_again_for_another_table_or_channel(tmp_path):
     import obspy
 
