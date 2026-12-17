@@ -46,7 +46,7 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
    e. residualFirst.dat (iteration 1) and residualLast.dat (last iteration):
       dist, dsyn, obst, dsyn*w, obst*w, w, list-directed (396-411);
    f. lant: data rows divided by sqrt(sum of the squared weights); smoothing
-      rows (1st-order differences between neighbours, the vertical ones x 0.5)
+      rows (horizontal first differences and vertical slope changes x 0.5)
       of the model itself as a relative perturbation, (m + dv - m0) / m0, as a
       mean over the parameters; damping rows of the same with the damp of
       DSurfTomo.in, also as a mean (``model_regularization``; DSurfTomo: smoothing

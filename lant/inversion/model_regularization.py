@@ -1,4 +1,4 @@
-"""Regularization of the 3-D inversion: 1st-order differences on relative velocity perturbation (m - m0) / m0.
+"""Regularization of the 3-D inversion: smoothing and damping of relative velocity perturbation (m - m0) / m0.
 
 Each iteration solves for the update dv (km/s) of the current model m (rays and kernels in m), with penalties acting
 on the relative perturbation u = (m - m0) / m0 of the model itself ("jumping", Shaw & Orcutt 1985; Constable et al.
@@ -8,11 +8,10 @@ on the relative perturbation u = (m - m0) / m0 of the model itself ("jumping", S
        + (w^2/n) (||D_h (u + du)||^2 + z_ratio^2 ||D_z (u + du)||^2)
        + (d^2/n) ||B (u + du)||^2
 
-where du = dv / m0, W2 = sum(W^2), D_h and D_z are the horizontal and vertical 1st-order difference operators
-(adjacent node pairs), w is the dimensionless smoothing weight, z_ratio scales vertical smoothing relative to
-horizontal, and d is the damping towards the starting model m0. In the inversion D_h and the diagonal B use the
-square root of the normalized depth support of each node. D_z uses the square root of mean vertical interval
-divided by the edge interval, as in integrating a squared first derivative of a linear interpolant.
+where du = dv / m0, W2 = sum(W^2), w is the dimensionless smoothing weight, z_ratio scales vertical smoothing
+relative to horizontal, and d is the damping towards the starting model m0. D_h takes horizontal first differences
+and B is diagonal. Both use the square root of the node's depth support divided by the median inverted interval,
+capped at one. D_z penalizes changes in vertical slope, with reflecting boundaries on the inverted interval.
 """
 
 import numpy as np
@@ -22,53 +21,65 @@ VERTICAL_RATIO = 0.5
 
 
 def depth_weights(depths):
-    """Square roots of the normalized depth supports of the linear basis functions above the half-space."""
+    """Square-root weights for horizontal differences and damping."""
     intervals = np.diff(np.asarray(depths, np.float64))
+    if intervals.size == 1:
+        return np.ones(1)
     widths = 0.5 * (intervals + np.r_[0, intervals[:-1]])
-    return np.sqrt(widths / widths.mean())
+    return np.sqrt(np.minimum(widths / np.median(intervals[:-1]), 1.0))
 
 
-def gradient_edges(nvx, nvz, nzu, z_ratio=1.0, *, depths=None):
-    """Depth-weighted first differences of adjacent node values -> (rows, cols, vals, n_edges)."""
+def _vertical_stencils(depths):
+    """Nonuniform second differences, with half-cell weights at the reflecting endpoints."""
+    dz = np.diff(np.asarray(depths[:-1], np.float64))
+    reference = np.median(dz)
+    above, below = dz[:-1], dz[1:]
+    # The middle residual is twice the difference between the node and the straight line through its neighbours.
+    centre = np.column_stack((2.0 * below / (above + below), -2.0 * np.ones_like(above), 2.0 * above / (above + below)))
+    centre *= np.sqrt(reference / np.minimum(above, below))[:, None]
+    boundary = np.sqrt(2.0 * reference / dz[[0, -1]])[:, None] * np.array([1.0, -1.0])
+    return centre, boundary
+
+
+def smoothing_operator(nvx, nvz, nzu, z_ratio=1.0, *, depths=None):
+    """Horizontal first differences and vertical slope changes in sparse row form."""
+    node = np.arange(nzu * nvz * nvx).reshape(nzu, nvz, nvx)
+    pair = np.array([1.0, -1.0])
     horizontal = np.ones(nzu) if depths is None else depth_weights(depths)
-    vertical = np.full(nzu, float(z_ratio))
-    if depths is not None and nzu > 1:
-        # The fixed half-space does not form a regularized edge with the last inverted node.
-        dz = np.diff(np.asarray(depths[:-1], np.float64))
-        vertical[:-1] *= np.sqrt(dz.mean() / dz)
-    k, j, i = np.meshgrid(np.arange(nzu), np.arange(nvz), np.arange(nvx), indexing="ij")
-    k, j, i = k.ravel(), j.ravel(), i.ravel()
-    node = k * nvz * nvx + j * nvx + i
+    horizontal_weights = horizontal[:, None, None, None] * pair
+    stencils = [
+        (np.stack((node[:, :, :-1], node[:, :, 1:]), axis=-1), horizontal_weights),
+        (np.stack((node[:, :-1, :], node[:, 1:, :]), axis=-1), horizontal_weights),
+    ]
+    if depths is None:
+        stencils.append((np.stack((node[:-1], node[1:]), axis=-1), z_ratio * pair))
+    elif nzu > 1:
+        centre, boundary = _vertical_stencils(depths)
+        stencils.extend(
+            [
+                (np.stack((node[:-2], node[1:-1], node[2:]), axis=-1), z_ratio * centre[:, None, None, :]),
+                (np.stack((node[[0, -2]], node[[1, -1]]), axis=-1), z_ratio * boundary[:, None, None, :]),
+            ]
+        )
+
     rows, cols, vals = [], [], []
-    edge_row = 0
-    for has, step, ew in (
-        (i < nvx - 1, 1, horizontal),
-        (j < nvz - 1, nvx, horizontal),
-        (k < nzu - 1, nvz * nvx, vertical),
-    ):
-        a = node[has]
-        m = a.size
-        if m == 0:
-            continue
-        r = np.arange(edge_row, edge_row + m, dtype=np.int64)
-        rows.extend([r, r])
-        cols.extend([a, a + step])
-        edge_weight = ew[k[has]].astype(F)
-        vals.extend([edge_weight, -edge_weight])
-        edge_row += m
-    if edge_row == 0:
-        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, F), 0
-    rows, cols, vals = np.concatenate(rows), np.concatenate(cols), np.concatenate(vals)
-    order = np.lexsort((cols, rows))
-    return rows[order], cols[order], vals[order], edge_row
+    first = 0
+    for indices, stencil in stencils:
+        size = indices.shape[-1]
+        count = indices.size // size
+        rows.append(np.repeat(np.arange(first, first + count), size))
+        cols.append(indices.ravel())
+        vals.append(np.broadcast_to(stencil, indices.shape).astype(F).ravel())
+        first += count
+    return np.concatenate(rows), np.concatenate(cols), np.concatenate(vals), first
 
 
 class Regularization:
-    """1st-order relative-perturbation smoothing and damping for one 3-D inversion."""
+    """Relative-perturbation smoothing and damping for one 3-D inversion."""
 
     def __init__(self, nvx, nvz, nzu, m0, weight, damping=0.0, z_ratio=VERTICAL_RATIO, *, depths=None):
         self.n = nvx * nvz * nzu
-        self.g_rows, self.g_cols, self.g_vals, self.n_edges = gradient_edges(
+        self.s_rows, self.s_cols, self.s_vals, self.n_smooth = smoothing_operator(
             nvx, nvz, nzu, z_ratio=z_ratio, depths=depths
         )
         self.m0 = np.asarray(m0, np.float64).ravel()
@@ -82,12 +93,12 @@ class Regularization:
         """Smoothing (and damping) rows below the data rows: (rows, cols, values, rhs) for the update of model m."""
         u = (np.asarray(m, np.float64).ravel() - self.m0) * self.inv_m0
         w = self.weight * self.per_node
-        if self.n_edges > 0:
-            du = np.zeros(self.n_edges)
-            np.add.at(du, self.g_rows, self.g_vals.astype(np.float64) * u[self.g_cols])
-            rows = first_row + self.g_rows
-            cols = self.g_cols
-            vals = (self.g_vals.astype(np.float64) * w * self.inv_m0[self.g_cols]).astype(F)
+        if self.n_smooth > 0:
+            du = np.zeros(self.n_smooth)
+            np.add.at(du, self.s_rows, self.s_vals.astype(np.float64) * u[self.s_cols])
+            rows = first_row + self.s_rows
+            cols = self.s_cols
+            vals = (self.s_vals.astype(np.float64) * w * self.inv_m0[self.s_cols]).astype(F)
             rhs = (-w * du).astype(F)
         else:
             rows = np.zeros(0, np.int64)
@@ -97,11 +108,11 @@ class Regularization:
         if self.damping > 0:
             d = self.damping * self.per_node * self.damping_weights
             node = np.arange(self.n, dtype=np.int64)
-            rows = np.r_[rows, first_row + self.n_edges + node]
+            rows = np.r_[rows, first_row + self.n_smooth + node]
             cols = np.r_[cols, node]
             vals = np.r_[vals, (d * self.inv_m0).astype(F)]
             rhs = np.r_[rhs, (-d * u).astype(F)]
         return rows, cols, vals, rhs
 
     def row_count(self):
-        return self.n_edges + (self.n if self.damping > 0 else 0)
+        return self.n_smooth + (self.n if self.damping > 0 else 0)
