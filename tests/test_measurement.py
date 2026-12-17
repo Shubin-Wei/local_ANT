@@ -955,3 +955,48 @@ def test_guided_dp_ridge_avoids_spurious_faster_jump_between_points():
     img[mid] += 2.5 * np.exp(-(((c - spurious[mid, None]) / 0.05) ** 2))
     picks = reference.fj_picks(img, c, f, [[1.0, 2.4], [7.0, 2.4 * 7.0**-0.55]], None, [0.5, 3.0], smoothness=10.0)
     assert np.max(np.abs(picks / fund - 1)) < 0.02
+
+
+def test_dp_group_arrivals_follows_slow_basin_past_window_edge():
+    """When a slow-basin fundamental mode drops below (1 - group_window) * u_ref while a faster overtone sits
+    inside the nominal window, continuous DP tracking follows the smooth fundamental ridge."""
+    fs_t, nt = 50.0, 700
+    dist = 4.0
+    freqs = grid_freqs(2.0, 5.0)
+    u_ref = np.full_like(freqs, 1.4)
+    u_slow = 1.3 * np.exp(-0.18 * (freqs - 2.0))  # drops from 1.3 km/s to 0.76 km/s (< 0.7 * 1.4 = 0.98)
+    u_fast = np.full_like(freqs, 1.55)
+    t = np.arange(nt) / fs_t
+    an = np.zeros((len(freqs), nt), dtype=np.complex128)
+    for k, f in enumerate(freqs):
+        t0, t1 = dist / u_slow[k], dist / u_fast[k]
+        env0 = np.exp(-0.5 * ((t - t0) / 0.25) ** 2)
+        env1 = 0.8 * np.exp(-0.5 * ((t - t1) / 0.25) ** 2)
+        an[k] = (env0 + env1) * np.exp(2j * np.pi * f * t)
+    alphas = np.full_like(freqs, 8.0)
+    tg, fi, j_out = D.dp_group_arrivals(an, fs_t, dist, freqs, alphas, u_ref, np.ones(len(freqs), bool), 0.3)
+    assert np.all(j_out > 0)
+    assert np.median(np.abs((dist / tg) / u_slow - 1.0)) < 0.03
+    assert np.allclose(fi, freqs, rtol=1e-2)
+
+
+def test_anchor_outside_group_window_marked_cycle_ambiguous():
+    """When DP group tracking follows a slow-basin arrival outside +-group_window of u_ref right at the start of a
+    run, U is still accepted accurately while c is marked cycle_ambiguous rather than locking onto a wrong cycle."""
+    freqs = grid_freqs(1.5, 4.5)
+    slow_c = lambda f: 0.58 * C_TRUE(f)
+    c_true = slow_c(freqs)
+    u_true = reference.group_velocity(freqs, c_true)
+    c_ref = C_TRUE(freqs)
+    u_ref = reference.group_velocity(freqs, c_ref)
+    dist = 4.0
+    ccf = j0_correlations([dist], c=slow_c)[0]
+    L = int(MAXLAG * FS)
+    sym = ccf[L:]
+    p = settings(max_jackknife_rel=None, min_wavelengths=1.0, group_min_wavelengths=2.0, group_window=0.3)
+    res = D.measure_pair(sym, np.empty((0, sym.size)), dist, FS, freqs, c_ref, u_ref, p)
+    oku = res["reason_u"] == 0
+    assert oku.sum() >= 6
+    assert np.median(np.abs(res["u"][oku] / u_true[oku] - 1.0)) < 0.03
+    assert np.all(res["reason"] != 0)
+    assert np.any((res["reason"] & D.REASONS["cycle_ambiguous"]) != 0)
