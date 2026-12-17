@@ -2,8 +2,8 @@
 
 The inversion of lant inv (its starting model, grid, data and every setting but inv.weight) is run again for each
 weight given; for each final model the rms relative travel-time residual, (obs - pred) / obs, and the rms roughness
-of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n) (D the 1st-order differences of
-the regularization, model_regularization) are written and drawn on logarithmic axes.  The residual is taken over the
+of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n) (D the same depth-weighted
+1st-order differences used in the inversion) are written and drawn on logarithmic axes.  The residual is taken over the
 travel times every weight kept (all of them: the Huber weights downweight, they do not drop).  A weight too small fits the noise with a rough
 model, one too large smooths away what the data require; the corner of the curve between the two branches is the
 usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
@@ -24,7 +24,7 @@ from .. import resources
 from ..step import Step, data_dir, need
 from . import dsurf_input
 from . import project as P
-from .model_regularization import gradient_edges
+from .model_regularization import VERTICAL_RATIO, gradient_edges
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
@@ -38,7 +38,7 @@ def roughness(pdir):
     c = pr.control
     m0 = np.asarray(pr.vs[:-1, 1:-1, 1:-1], np.float64).ravel()
     m = np.loadtxt(os.path.join(pdir, "DSurfTomo.inMeasure.dat"), ndmin=2)[:, 3]  # the same node order
-    rows, cols, vals, n_edges = gradient_edges(c.nx - 2, c.ny - 2, c.nz - 1)
+    rows, cols, vals, n_edges = gradient_edges(c.nx - 2, c.ny - 2, c.nz - 1, z_ratio=VERTICAL_RATIO, depths=pr.depths)
     u = (m - m0) / np.maximum(m0, 1e-6)
     du = np.zeros(n_edges)
     np.add.at(du, rows, vals.astype(np.float64) * u[cols])

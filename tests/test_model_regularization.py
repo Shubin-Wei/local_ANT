@@ -32,6 +32,22 @@ def test_rows_hold_relative_perturbation_of_the_model():
     assert np.allclose(reg.rows(m0, 0)[3], 0)  # starting model costs nothing
 
 
+def test_nonuniform_depths_weight_smoothing_and_damping_by_depth_support():
+    depths = np.array([0.0, 1.0, 3.0, 7.0])
+    m0 = np.full((3, 1, 2), 2.0)
+    reg = model_regularization.Regularization(2, 1, 3, m0, weight=1.0, damping=1.0, depths=depths)
+    m = m0.copy()
+    m[:, :, 1] *= 1.1
+    rows, cols, values, rhs = reg.rows(m, 0)
+    operator = np.zeros((reg.row_count(), m.size))
+    operator[rows, cols] = values
+    expected_h = np.sqrt(np.array([0.5, 1.5, 3.0]) / 5.0 * 3)
+    expected_z = 0.5 * np.sqrt(1.5 / np.array([1.0, 2.0]))
+    expected = np.r_[expected_h, np.repeat(expected_z, 2), np.repeat(expected_h, 2)] / (2 * np.sqrt(m.size))
+    np.testing.assert_allclose(operator.max(axis=1), expected, rtol=1e-7)
+    np.testing.assert_allclose(rhs, -operator @ (m - m0).ravel(), atol=1e-8)
+
+
 def test_damping_rows_pull_towards_the_starting_model():
     m0 = np.full((2, 2, 2), 2.0)
     reg = model_regularization.Regularization(2, 2, 2, m0, weight=1.0, damping=0.5)

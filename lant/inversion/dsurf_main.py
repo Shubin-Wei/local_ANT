@@ -309,7 +309,9 @@ def run(
             true_vs = dsurf_input.read_true_model(directory / "MOD.true", c.nx, c.ny, c.nz)
             noise_file = directory / NOISE_FILE if (directory / NOISE_FILE).exists() else None
             obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file)
-        reg = Regularization(c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp)
+        reg = Regularization(
+            c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp, depths=depths
+        )
         timings = [
             _iteration(
                 out,
