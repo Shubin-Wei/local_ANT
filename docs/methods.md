@@ -170,10 +170,10 @@ The dispersion step reused five synthetic correlation sets with known answers. I
 | areal, structures (example part 2) | 40 320, 0.45 % / 5.04 %, 2.88 % | 66 089, 0.68 % / 4.01 % | 15 751, 2.47 %, 0.82 % | 2 945, 10.69 %, 61.36 % |
 | line, structures (example part 2) | 4 157, 1.30 % / 10.15 %, 4.71 % | 246, 2.00 % / 5.35 % | 4 607, 3.07 %, 0.50 % | 1 721, 3.58 %, 28.24 % |
 
-Previously published inversion of part 2 (before these picking changes), at the nodes with data: the correlation of the recovered with the
-true Vs perturbation is 0.43–0.58 at 0.1–0.5 km on the areal array and below 0.4 at 0.06 km and shallower; on the line it is
-0.69 at 0.1 km, 0.26 at 0.05 km, negative at the surface and 0.03–0.11 below 0.15 km. The 1 km checkerboard is recovered
-with a correlation of 0.77–0.98 (areal) and 0.74–0.88 (line), its amplitude by 27–96 % and 17–71 %.
+Inversion of part 2, at the nodes with data: the correlation of the recovered with the true Vs perturbation is
+0.92–0.95 at 0–0.04 km, 0.79 at 0.06 km and 0.36–0.66 at 0.08–0.5 km on the areal array; on the line it is 0.79–0.87
+at 0–0.04 km, 0.66 at 0.06 km, 0.41–0.50 at 0.08–0.15 km and 0.08–0.31 below. The 1 km checkerboard is recovered with
+a correlation of 0.73–0.99 (areal) and 0.80–0.97 (line), its amplitude by 41–94 % and 45–88 %.
 
 ## References
 
