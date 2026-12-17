@@ -113,7 +113,7 @@ c 等于某个模式的相速度时最大。默认采用改进 F-J 法（`mfj`�
 
 **起始模型**：所用的每类速度，每个周期取各台对的中位数（该周期至少要有 max(5, min(50, 台对数/4)) 个台对；不够的周期也不进三维反演）。波长（速度 × 周期）用相速度算，只用群速度时用群速度算。深度节点从 0 开始，步长 max(最短波长/4, 深度/4)，到超过最长波长一半的第一个节点为止（常用的探测深度估计，Foti et al. 2018 第 4.2.3 节），最后一个节点是固定的半空间。深度取整齐的数：第一步为最短波长的 1/4 取到 1、2 或 5 × 10^k km，五步以下每个节点比上一个深四分之一，取到 1、1.5、2、3、4、5、7.5 × 10^k km（与反演频率相同的整齐数，相邻相差 25–50 %），例如 0、0.02、0.04、0.06、0.08、0.1、0.15、0.2、0.3、0.4、0.5、0.75 km。一维模型用对 ln Vs 的阻尼、平滑高斯—牛顿反演拟合所用的平均曲线，起始值取每个平均速度 v 在深度 v T / 3 处 Vs = 1.1 v（构建初始模型常用的波长—深度近似，Foti et al. 2018；只拟合群速度时，从均匀模型出发可能落到高速盖层压在慢半空间上的解），平滑作用于模型本身的曲率（Shaw & Orcutt 1985；Constable et al. 1987），结果不随迭代次数漂移。也可以给模型文件（`inv.start_model_file`）。
 
-**正演**：Vp 和密度由 Vs 按 Brocher（2005）换算；相速度、群速度及其深度核来自 DSurfTomo 的 surfdisp96（Herrmann 2013；Fang et al. 2015），求根步长相同时数值与原版 Fortran 相同（`lant/inversion/dsurf_disp96.py`）。求根按 0.0005 km/s 的步长扫描（DSurfTomo 为 0.005）。低速层下方或 Vs 随深度急剧增大时，两个模式可能靠得比步长更近，扫描会跳到高阶模式，而且只是有时在后面的周期找不到根；仍有周期找不到根的列改用 0.00005 km/s 重算。由模型给参考曲线时用的也是这一套。
+**正演**：Vp 和密度由 Vs 按 Brocher（2005）换算；相速度和群速度来自 DSurfTomo 的 surfdisp96（Herrmann 2013；Fang et al. 2015），求根步长相同时数值与原版 Fortran 相同（`lant/inversion/dsurf_disp96.py`），深度核采用解析 Rayleigh 特征函数核（`sregn96` / Rodi 1975，位于 `lant/inversion/dsurf_sregn.py`，求根失败时自动回退有限差分）。求根按 0.0005 km/s 的步长扫描（DSurfTomo 为 0.005）。低速层下方或 Vs 随深度急剧增大时，两个模式可能靠得比步长更近，扫描会跳到高阶模式，而且只是有时在后面的周期找不到根；仍有周期找不到根的列改用 0.00005 km/s 重算。由模型给参考曲线时用的也是这一套。
 
 **三维直接反演**（Fang et al. 2015，DSurfTomo 的方法；`lant/inversion/dsurf_*.py`）：未知量是三维网格上的 Vs（水平间距 `inv.grid_km`，默认为全部实测值（所有测量频率，不只是所用周期）的波长中位数的三分之一，向下取到 1、1.5、2、3、4、5、7.5 × 10^k：面波的横向分辨率约为一个波长）。每轮迭代在当前相速度图或群速度图里用快速行进法（Rawlinson & Sambridge 2005；DSurfTomo 的 CalSurfG，来自 FMST）追踪每个周期的射线，计算深度核，求 Vs 的更新量：
 
@@ -198,6 +198,7 @@ r 为走时残差，G 为走时导数，W 为剔除规则给的 0/1 权，N 为�
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. doi:10.1016/j.cageo.2009.10.008
 - Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. doi:10.1071/EG05341
 - Rawlinson, N., & Spakman, W. (2016). On the use of sensitivity tests in seismic tomography. *GJI*, 205, 1221–1243. doi:10.1093/gji/ggw084
+- Rodi, W. L., Glover, P., Li, T. M. C., & Alexander, S. S. (1975). A fast, accurate method for computing group-velocity partial derivatives for Rayleigh and Love modes. *BSSA*, 65, 1105–1114.
 - Rousseeuw, P. J., & Croux, C. (1993). Alternatives to the median absolute deviation. *JASA*, 88, 1273–1283. doi:10.1080/01621459.1993.10476408
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. doi:10.1111/j.1365-246X.2010.04861.x
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. doi:10.1111/j.1365-246X.2011.05263.x

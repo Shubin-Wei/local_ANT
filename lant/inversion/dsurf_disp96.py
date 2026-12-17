@@ -429,10 +429,8 @@ def _gtsolh(a, b):
 
 
 @njit(cache=True, nogil=True)
-def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
-    """Rayleigh phase (igr = 0) or group (igr = 1) velocities cg (double, REAL-rounded) of the layer model at the
-    periods t; 0 after a failure.  surfdisp96(thkm, vpm, vsm, rhom, nlayer, iflsph=1, iwave=2, mode=1, igr, kmax, t,
-    cg)."""
+def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, ddc=_DC):
+    """surfdisp96 that also writes flat-earth phase velocities c (and cb for igr > 0) for analytical kernels."""
     mmax = nlayer
     d = np.empty(NL, F4)
     a = np.empty(NL, F4)
@@ -497,8 +495,6 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
     dc = abs(ddc)
     cm = cc
     kmax = t.size
-    c = np.zeros(kmax, F8)
-    cb = np.zeros(kmax, F8)
     e = np.empty(5, F8)
     ee = np.empty(5, F8)
     ca = np.empty((5, 5), F8)
@@ -550,6 +546,17 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
 
 
 @njit(cache=True, nogil=True)
+def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
+    """Rayleigh phase (igr = 0) or group (igr = 1) velocities cg (double, REAL-rounded) of the layer model at the
+    periods t; 0 after a failure.  surfdisp96(thkm, vpm, vsm, rhom, nlayer, iflsph=1, iwave=2, mode=1, igr, kmax, t,
+    cg)."""
+    kmax = t.size
+    c = np.zeros(kmax, F8)
+    cb = np.zeros(kmax, F8)
+    _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr, ddc)
+
+
+@njit(cache=True, nogil=True)
 def column_phase(dep, vs, minthk, t, igr=0):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
     vp, rho = brocher(vs)
@@ -561,17 +568,17 @@ def column_phase(dep, vs, minthk, t, igr=0):
     return cg
 
 
-@njit(cache=True, nogil=True)
 def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
-    the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double) (depthkernel with the same igr).
+    the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double).
 
-    lant computes the derivative along the Brocher (2005) relation the model is built with: Vs of node i is perturbed
-    by +-0.5 % and Vp, density of that node follow it, two dispersion calculations per node (central difference of
-    DSurfTomo's step 0.01 Vs).  DSurfTomo perturbs Vs, Vp and density one at a time (six calculations) and combines
-    dc/dVs + dc/dVp dVp/dVs + dc/drho drho/dVs with the derivative of the same relation (CalSurfG, shallow branch):
-    the directional derivative is that sum (chain rule), to the second-order error of the finite difference, at a
-    third of the work (the phase velocities are unchanged)."""
+    Uses analytical Rayleigh eigenfunction kernels (sregn96 / Rodi 1975) from a single dispersion root search,
+    falling back to finite-difference _kernel_with_step if any root or kernel fails."""
+    from .dsurf_sregn import column_kernel_analytical
+
+    cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr)
+    if ok:
+        return cg
     vpz, rhoz = brocher(vsz)
     cg = np.zeros(t.size, F8)
     # one step for the column and its perturbed copies; a root stepped over: a smaller step for all (module text)
