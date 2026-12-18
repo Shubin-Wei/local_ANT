@@ -1002,6 +1002,12 @@ def test_anchor_outside_group_window_marked_cycle_ambiguous():
     assert np.any((res["reason"] & D.REASONS["cycle_ambiguous"]) != 0)
 
 
+def test_fj_zero_radial_aperture():
+    k = np.linspace(1, 3, 5)
+    assert np.array_equal(fj.fj_integral([1, 2], [1, 1], k), np.zeros(5))
+    assert np.array_equal(fj.mfj_integral([1, 2], [1, 2], [0.0000001, 1], k), np.zeros(5))
+
+
 def test_group_bank_batches_match_full_fft(monkeypatch):
     from lant.signal import analytic_bank
 

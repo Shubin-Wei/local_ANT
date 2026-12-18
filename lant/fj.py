@@ -44,6 +44,8 @@ def fj_integral(X, r, k):
     at the same distance (to 1 mm; a regular array has many) are averaged first: the trapezoidal rule needs distinct
     abscissas, and between equal ones it gives the pairs in the middle no weight, whichever they are."""
     r, inv = np.unique(np.round(np.asarray(r, np.float64), 6), return_inverse=True)
+    if len(r) < 2:
+        return np.zeros(len(k))
     X = np.bincount(inv, np.asarray(X, np.float64), len(r)) / np.bincount(inv, minlength=len(r))
     w = np.empty(len(r))
     w[1:-1] = 0.5 * (r[2:] - r[:-2])
@@ -62,7 +64,9 @@ def mfj_integral(X_cos, X_sin, r, k):
     r = np.asarray(r, np.float64)
     X_cos = np.asarray(X_cos, np.float64)
     X_sin = np.asarray(X_sin, np.float64)
-    valid = r > 0
+    # Distance rounding is part of the quadrature; exclude points rounded to
+    # zero before evaluating the singular Y0 kernel.
+    valid = np.round(r, 6) > 0
     if not np.all(valid):
         r, X_cos, X_sin = r[valid], X_cos[valid], X_sin[valid]
     if len(r) < 2:
