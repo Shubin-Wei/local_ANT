@@ -16,6 +16,7 @@ from numba import njit
 
 FREQ_BLOCK = 16  # frequencies per block of the pair loop: segments x stations x 16 x 8 bytes stay in cache
 GEMM_FREQ_BLOCK = 32  # frequencies per block of the matrix products
+GEMM_BLOCK_BYTES = 64 * 1024**2  # limit temporary matrices per thread
 GEMM_MIN_FRACTION = 0.15  # matrix products when the pairs are at least this fraction of all pairs (and >= 16 stations)
 
 
@@ -35,8 +36,9 @@ def _pair_sums(spec, good, nk, iu, ju, p0, p1, acc, count):
                         acc[p, f] += np.complex128(np.conj(spec[k, i, f]) * spec[k, j, f])
 
 
-def _gemm_block(s, iu, ju, f0, f1, acc):
-    A = np.ascontiguousarray(s[:, :, f0:f1].transpose(2, 1, 0), dtype=np.complex128)  # [freq, station, segment]
+def _gemm_block(spec, good, iu, ju, f0, f1, acc):
+    s = np.where(good[:, :, None], spec[:, :, f0:f1], 0)
+    A = np.ascontiguousarray(s.transpose(2, 1, 0), dtype=np.complex128)  # [freq, station, segment]
     acc[:, f0:f1] += np.matmul(A.conj(), A.transpose(0, 2, 1))[:, iu, ju].T
 
 
@@ -51,12 +53,15 @@ def pair_sums(spec, good, nk, iu, ju, acc, threads=1, count=None):
         return acc
     iu = np.ascontiguousarray(iu, np.int64)
     ju = np.ascontiguousarray(ju, np.int64)
-    if nsta >= 16 and npair >= GEMM_MIN_FRACTION * nsta * (nsta - 1) / 2:
+    # A batched Gram matrix uses all station pairs, including unrequested ones.
+    # Include the extracted pairs and the masked, converted and conjugate spectra.
+    bytes_per_freq = 16 * (nsta**2 + npair + 3 * nsta * nk)
+    if nsta >= 16 and npair >= GEMM_MIN_FRACTION * nsta * (nsta - 1) / 2 and bytes_per_freq <= GEMM_BLOCK_BYTES:
         g = good[:nk].astype(np.int32)
         count += (g.T @ g)[iu, ju]
-        s = np.where(good[:nk, :, None], spec[:nk], 0)  # windows not used are zero: they add nothing
-        edges = np.r_[np.arange(0, nb, GEMM_FREQ_BLOCK), nb]
-        fn, jobs = _gemm_block, [(s, iu, ju, f0, f1, acc) for f0, f1 in zip(edges[:-1], edges[1:])]
+        block = min(GEMM_FREQ_BLOCK, GEMM_BLOCK_BYTES // bytes_per_freq)
+        edges = np.r_[np.arange(0, nb, block), nb]
+        fn, jobs = _gemm_block, [(spec[:nk], good[:nk], iu, ju, f0, f1, acc) for f0, f1 in zip(edges[:-1], edges[1:])]
     else:
         edges = np.linspace(0, npair, min(npair, 4 * threads) + 1, dtype=np.int64)  # more pieces than threads
         fn, jobs = _pair_sums, [(spec, good, nk, iu, ju, a, b, acc, count) for a, b in zip(edges[:-1], edges[1:])]

@@ -397,3 +397,20 @@ def test_sparse_day_matches_filtered_global_table_without_building_all_pairs(tmp
         pos = {name: i for i, name in enumerate(stations)}
         expected = [(pos[a], pos[b], k) for k, (a, b) in enumerate(pairs) if a in pos and b in pos]
         assert list(zip(*correlate._day_pairs(stations))) == expected
+
+
+def test_dense_pair_products_with_bounded_frequency_blocks(monkeypatch):
+    rng = np.random.default_rng(40)
+    nk, ns, nf = 7, 24, 13
+    spec = (rng.normal(size=(nk, ns, nf)) + 1j * rng.normal(size=(nk, ns, nf))).astype(np.complex64)
+    good = rng.random((nk, ns)) > 0.2
+    i, j = np.triu_indices(ns, 1)
+    both = good[:, i] & good[:, j]
+    want = np.sum(np.where(both[..., None], spec[:, i].astype(complex).conj() * spec[:, j], 0), axis=0)
+    per_freq = 16 * (ns**2 + len(i) + 3 * ns * nk)
+    for budget in (3 * per_freq, 1):  # tiled GEMM and sparse fallback
+        monkeypatch.setattr(K, "GEMM_BLOCK_BYTES", budget)
+        acc, count = np.zeros_like(want), np.zeros(len(i), np.int32)
+        K.pair_sums(spec, good, nk, i, j, acc, 2, count)
+        np.testing.assert_allclose(acc, want, atol=2e-6)
+        np.testing.assert_array_equal(count, both.sum(axis=0))
