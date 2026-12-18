@@ -41,8 +41,7 @@ cc:                           # step 2: cross-correlation (lant cc)
   # lant init: max(2.5 x maxlag, 10 / fmin), up to 10 s
   segment_s: 100.0            # REQUIRED: length of the segments that are correlated (s); at least 2 x maxlag_s
   overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
-  max_over_std: 10.0          # a segment whose peak exceeds this x the robust std (1.4826 MAD) of its station-day
-                              #   is not used (removes earthquakes and glitches; NoisePy, Jiang & Denolle 2020); 0: off
+  max_over_std: 15.0         # reject if detrended peak exceeds this x the station-day median window RMS (0: off)
   stack_method: robust        # robust (a Huber weight per sub-stack: a disturbed day counts less, the waveform is not
                               #   changed; Pavlis & Vernon 2010) | linear (the average of all segments, Bensen et al. 2007)
   # lant init: the median pair recorded together for 720 h: daily sub-stacks (Bensen et al. 2007)

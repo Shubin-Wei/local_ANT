@@ -2,10 +2,11 @@
 
 Input: the cleaned days of lant clean (1_clean/data/days), without the stations of data.exclude_stations and the days
 outside data.start_date / end_date.  For every day:
-  1. segments of cc.segment_s, overlapping by cc.overlap (Welch averaging, Seats et al. 2012); a segment is not used
-     when it is flat, has a gap or its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
-     (1.4826 MAD, Rousseeuw & Croux 1993; Leys et al. 2013) of the station-day (earthquakes, glitches; NoisePy's
-     max_over_std, Jiang & Denolle 2020); each segment: linear trend removed, 5 % cosine taper;
+  1. segments of cc.segment_s, overlapping by cc.overlap (Welch averaging, Seats et al. 2012); remove the linear
+     trend of every gap-free segment. The median RMS of nonzero residuals over the station-day estimates the
+     background standard deviation. Leave out zero residuals and segments whose absolute residual peak exceeds
+     cc.max_over_std times this scale (NoisePy, Jiang & Denolle 2020). Apply a 5 % cosine taper to the retained
+     residuals;
   2. spectral whitening of both records (Bensen et al. 2007), F / max(|F|, A) with A the running mean of |F| over
      WHITEN_SMOOTH_HZ: where |F| is above its running mean this is the cross-coherence compared and recommended by
      Xu et al. (2021) for high-frequency dense arrays, F / |F|; weaker bins (narrow spectral holes, notches) are divided by
@@ -43,7 +44,7 @@ from . import config as C
 from . import records as R
 from .step import Step, data_dir, need
 
-DAY_FORMAT = 3  # recompute earlier days: the whitening divides weak bins by the running mean of the spectrum
+DAY_FORMAT = 4  # recompute earlier days: quality control uses detrended window statistics
 WHITEN_SMOOTH_HZ = 0.3  # width of the running mean of the amplitude spectrum in the whitening
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
@@ -66,10 +67,14 @@ def segment_starts(n_samples, seg, overlap):
     return np.arange(0, n_samples - seg + 1, step)
 
 
-def robust_std(x):
-    """1.4826 MAD: the standard deviation of Gaussian noise, which a blast taking part of the day does not inflate
-    (the plain standard deviation of such a day lets through segments many times the noise)."""
-    return 1.4826 * np.median(np.abs(x - np.median(x)))
+def station_windows(x, ok, starts, n, max_over_std):
+    """Select windows using a robust station-day scale in the same detrended data as the peaks."""
+    gapfree, peak, rms = K.segment_metrics(x, ok, starts, n)
+    good = rms > 0
+    if max_over_std > 0 and good.any():
+        scale = np.median(rms[good])
+        good &= peak <= max_over_std * scale
+    return gapfree, good
 
 
 def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
@@ -91,49 +96,44 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     win[:tl], win[-tl:] = w, w[::-1]
     ns, npair = X.shape[0], iu.size
     starts = segment_starts(X.shape[1], n, opt["overlap"])
-    pool = ThreadPoolExecutor(threads)
-    if opt["max_over_std"] > 0:
-        day_std = np.array(list(pool.map(lambda i: robust_std(X[i, OK[i]]) if OK[i].any() else np.nan, range(ns))))
-        peak_limit = opt["max_over_std"] * day_std
     sub_len = X.shape[1] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
     ccf = np.zeros((nsub, npair, 2 * L + 1), np.float32)
     count = np.zeros((nsub, npair), np.int32)
-    used = np.zeros(ns, np.int64)
-    gapfree = np.zeros(ns, np.int64)
 
-    def spectra(s0):
-        seg = X[:, s0 : s0 + n]
-        gap_free = OK[:, s0 : s0 + n].all(axis=1)
-        lo, hi = seg.min(axis=1), seg.max(axis=1)
-        # A constant float32 series can have a nonzero std from rounding of its mean.
-        good = gap_free & (hi > lo)
-        if opt["max_over_std"] > 0:
-            good &= np.maximum(-lo, hi) <= peak_limit
+    def quality(i):
+        return station_windows(X[i], OK[i], starts, n, opt["max_over_std"])
+
+    def spectra(k):
+        good = accepted[k]
         if good.sum() < 2:
-            return gap_free, good, None
-        F = np.fft.rfft(K.detrend_linear(seg[good]) * win, axis=1)[:, b0:b1]
+            return None
+        s0 = starts[k]
+        F = np.fft.rfft(K.detrend_linear(X[good, s0 : s0 + n]) * win, axis=1)[:, b0:b1]
         amp = np.abs(F)
         amp = np.maximum(amp, uniform_filter1d(amp, size=nw, axis=1, mode="nearest"))
-        return gap_free, good, (F / (amp + 1e-30) * taper).astype(np.complex64)
+        return (F / (amp + 1e-30) * taper).astype(np.complex64)
 
-    with pool:
+    with ThreadPoolExecutor(threads) as pool:
+        qc = list(pool.map(quality, range(ns)))
+        accepted = np.stack([q[1] for q in qc], axis=1)
+        used = accepted.sum(axis=0)
+        gapfree = np.array([q[0].sum() for q in qc])
         for s in range(nsub):
-            ks = starts[sub_of == s]
+            ks = np.flatnonzero(sub_of == s)
             if not ks.size:
                 continue
             acc = None
             cnt = np.zeros(npair, np.int32)
-            for k0 in range(0, ks.size, SEGMENT_BLOCK):  # a block of segments at a time: bounded memory
+            for k0 in range(0, ks.size, SEGMENT_BLOCK):
                 block = ks[k0 : k0 + SEGMENT_BLOCK]
-                good = np.zeros((block.size, ns), bool)
+                good = accepted[block]
                 spec = np.empty((block.size, ns, b1 - b0), np.complex64)
-                for k, (gf, g, F) in enumerate(pool.map(spectra, block)):
-                    gapfree += gf
-                    used += g
-                    if F is not None:
-                        good[k] = g
-                        spec[k, g] = F  # pair_sums reads only valid station windows
+                for k, F in enumerate(pool.map(spectra, block)):
+                    if F is None:
+                        good[k] = False
+                    else:
+                        spec[k, good[k]] = F  # pair_sums reads only joint valid station windows
                 if good.any():
                     if acc is None:
                         acc = np.zeros((npair, b1 - b0), np.complex128)
@@ -269,8 +269,7 @@ def _one_day(src):
 
 
 def rejected_by_station(day_files):
-    """Fraction of each station's gap-free segments not used over the days (peak above cc.max_over_std x its
-    station-day's 1.4826 MAD, or flat) -> {station: fraction}."""
+    """Fraction of each station's gap-free segments rejected by the window quality control -> {station: fraction}."""
     used, gapfree = {}, {}
     for f in day_files:
         with h5py.File(f, "r") as h:
@@ -516,7 +515,8 @@ def run(cfg):
             worst = max(rej, key=rej.get)
             many = sorted(s for s, r in rej.items() if r > 0.5)
             step.say(
-                "segments not used (peak above cc.max_over_std x 1.4826 MAD of the station-day, or flat), per "
+                "segments not used (detrended peak above cc.max_over_std x the station-day median window RMS, "
+                "or zero residual), per "
                 "station: median %.1f %%, largest %.1f %% (%s); stations above 50 %%: %s"
                 % (100 * np.median(list(rej.values())), 100 * rej[worst], worst, ", ".join(many) or "none")
             )

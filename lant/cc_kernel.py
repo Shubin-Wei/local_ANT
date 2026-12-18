@@ -1,4 +1,4 @@
-"""Compiled inner loops of the cc step: the linear detrend of a segment (detrend_linear), the pair products of the
+"""Compiled inner loops of the cc step: the linear detrend and quality statistics of segments, the pair products of the
 segment spectra of one time bin (pair_sums) and the robust stack of a pair's sub-stacks (huber_stack_chunk).
 
 For every pair p = (iu[p], ju[p]) and frequency f:  acc[p, f] += sum over the segments k of
@@ -95,6 +95,26 @@ def detrend_linear(X):
         for k in range(n):
             out[i, k] = (np.float64(X[i, k]) - first) - (mean + slope * (k - middle))
     return out
+
+
+@njit(cache=True, nogil=True)
+def segment_metrics(x, ok, starts, n):
+    """Gap status, absolute peak and RMS after removing the line from each window."""
+    gapfree = np.zeros(starts.size, np.bool_)
+    peak = np.zeros(starts.size, np.float64)
+    rms = np.zeros(starts.size, np.float64)
+    for k, s0 in enumerate(starts):
+        if not ok[s0 : s0 + n].all():
+            continue
+        gapfree[k] = True
+        residual = detrend_linear(np.ascontiguousarray(x[s0 : s0 + n]).reshape(1, n))[0]
+        ss, largest = 0.0, 0.0
+        for v in residual:
+            ss += v * v
+            largest = max(largest, abs(v))
+        peak[k] = largest
+        rms[k] = np.sqrt(ss / n)
+    return gapfree, peak, rms
 
 
 @njit(cache=True, nogil=True)

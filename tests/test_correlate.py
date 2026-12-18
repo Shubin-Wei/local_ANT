@@ -62,8 +62,8 @@ def test_detect_spectral_lines_and_zero_phase_notch():
     assert np.allclose(out[0], out[0, ::-1], atol=1e-12)
 
 
-def test_robust_std_leaves_out_interference_on_a_day_with_a_blast():
-    from lant.correlate import day_ccf, robust_std, segment_starts
+def test_detrended_window_qc_leaves_out_interference_despite_drift():
+    from lant.correlate import day_ccf, segment_starts
 
     fs, seg = 10.0, 600.0
     rng = np.random.default_rng(3)
@@ -74,7 +74,8 @@ def test_robust_std_leaves_out_interference_on_a_day_with_a_blast():
     X[0, noise] *= 20
     OK = np.ones(X.shape, bool)
     assert np.abs(X[0, noise]).max() < 10 * X[0].std()  # the plain standard deviation lets it through
-    assert abs(robust_std(X[0]) - 1) < 0.01
+    t = np.arange(X.shape[1]) / fs
+    X[0] += 50 * np.sin(2 * np.pi * t / 86400) + 30 * t / 86400 + 500
     opt = dict(fs=fs, segment=seg, maxlag=20.0, fmin=0.5, fmax=4.0, overlap=0.5, max_over_std=10.0)
     iu, ju = np.triu_indices(3, 1)
     _, _, used, _ = day_ccf(X, OK, iu, ju, opt, 1)
@@ -82,6 +83,27 @@ def test_robust_std_leaves_out_interference_on_a_day_with_a_blast():
     hit = lambda s: (starts < s.stop) & (starts + int(seg * fs) > s.start)
     assert used[1] == used[2] == starts.size
     assert used[0] == starts.size - (hit(blast) | hit(noise)).sum()
+
+
+def test_window_qc_rejects_spikes_gaps_and_zero_detrended_residuals():
+    from lant.correlate import station_windows
+
+    n = 2000
+    x = np.random.default_rng(42).standard_normal((9, n)).astype(np.float32)
+    x[0] += 1000
+    x[1] += 100 + 0.5 * np.arange(n)
+    x[2, n // 2] += 50
+    x[3] *= 3
+    x[4] = 0.1
+    x[5] = 100 + 0.5 * np.arange(n)
+    ok = np.ones_like(x, bool)
+    ok[6, 0] = False
+    starts = np.arange(9) * n
+    gapfree, good = station_windows(x.ravel(), ok.ravel(), starts, n, 15)
+    assert np.flatnonzero(~gapfree).tolist() == [6]
+    assert np.flatnonzero(~good).tolist() == [2, 4, 5, 6]
+    _, good = station_windows(x.ravel(), ok.ravel(), starts, n, 0)
+    assert np.flatnonzero(~good).tolist() == [4, 5, 6]
 
 
 def test_rejected_segments_per_station_over_the_days(tmp_path):
