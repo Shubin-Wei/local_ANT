@@ -666,18 +666,20 @@ def _group(
                 ks_run = np.where(usable[k0:k1])[0]
                 if not ks_run.size:
                     continue
-                an = analytic_bank(iso[1:], fs, freqs[k0:k1], alphas[None, k0:k1])
-                for g in range(nsub):
-                    tj_r, fj_r = _arrivals(
-                        an[g], fs, dist, u_jk[k0:k1], p["group_window"], ks_run, freqs[k0:k1], alphas[k0:k1]
-                    )
-                    tj_all[g, k0:k1] = tj_r
-                    fj_all[g, k0:k1] = fj_r
+                for g0, an in _group_banks(iso[1:], fs, freqs[k0:k1], alphas[k0:k1]):
+                    for g, bank in enumerate(an, start=g0):
+                        tj_r, fj_r = _arrivals(
+                            bank, fs, dist, u_jk[k0:k1], p["group_window"], ks_run, freqs[k0:k1], alphas[k0:k1]
+                        )
+                        tj_all[g, k0:k1] = tj_r
+                        fj_all[g, k0:k1] = fj_r
+                    del bank, an  # free this batch before the next one is made
         else:
             ks = np.where(usable)[0]
-            an = analytic_bank(np.asarray(subsets), fs, freqs, alphas[None, :])
-            for g in range(nsub):
-                tj_all[g], fj_all[g] = _arrivals(an[g], fs, dist, u_jk, p["group_window"], ks, freqs, alphas)
+            for g0, an in _group_banks(np.asarray(subsets), fs, freqs, alphas):
+                for g, bank in enumerate(an, start=g0):
+                    tj_all[g], fj_all[g] = _arrivals(bank, fs, dist, u_jk, p["group_window"], ks, freqs, alphas)
+                del bank, an
         uj = np.empty((nsub, len(freqs)))
         for g in range(nsub):
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -691,6 +693,16 @@ def _group(
     _one_run(covered & (reason == 0), out["snr"], p["min_points"], reason)
     out["reason_u"] = reason
     return tgu
+
+
+GROUP_BANK_BYTES = 64 * 1024**2  # filter-bank output of the delete-one-group signals held at a time per worker
+
+
+def _group_banks(signals, fs, freqs, alphas):
+    """analytic_bank of the delete-one-group signals in batches of at most GROUP_BANK_BYTES -> (first index, bank)."""
+    batch = max(1, GROUP_BANK_BYTES // (len(freqs) * signals.shape[-1] * 16))
+    for start in range(0, len(signals), batch):
+        yield start, analytic_bank(signals[start : start + batch], fs, freqs, alphas[None, :])
 
 
 def accepted(reason, c):

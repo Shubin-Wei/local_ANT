@@ -1000,3 +1000,15 @@ def test_anchor_outside_group_window_marked_cycle_ambiguous():
     assert np.median(np.abs(res["u"][oku] / u_true[oku] - 1.0)) < 0.03
     assert np.all(res["reason"] != 0)
     assert np.any((res["reason"] & D.REASONS["cycle_ambiguous"]) != 0)
+
+
+def test_group_bank_batches_match_full_fft(monkeypatch):
+    from lant.signal import analytic_bank
+
+    rng = np.random.default_rng(34)
+    sig = rng.normal(size=(7, 175))
+    f, a = np.array([1.0, 2.0, 4.0]), np.array([5.0, 10.0, 20.0])
+    monkeypatch.setattr(D, "GROUP_BANK_BYTES", 2 * len(f) * sig.shape[1] * 16)
+    blocks = list(D._group_banks(sig, 20.0, f, a))
+    assert [b[0] for b in blocks] == [0, 2, 4, 6]
+    np.testing.assert_allclose(np.concatenate([b[1] for b in blocks]), analytic_bank(sig, 20.0, f, a[None, :]))
