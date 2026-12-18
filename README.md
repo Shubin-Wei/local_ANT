@@ -12,6 +12,8 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 
 ## Steps
 
+![local_ANT workflow](docs/figures/workflow.svg)
+
 | Command | What it does | Main references | Results |
 |---|---|---|---|
 | `lant clean` | cuts the records into UTC days per station; removes the median and, if given, the instrument response; low-pass and decimation | Bensen et al. (2007) | `1_clean` |
@@ -81,20 +83,22 @@ truth: [methods, section 9](docs/methods.md#9-accuracy-on-synthetic-data).
 
 ![Correlations of the areal example](examples/areal/figures/3_correlations.png)
 
-*Areal example: the correlations against distance in two bands, from the simulated records (part 1) and from theory
-through the model with structures (part 2), with the true group arrival.*
+*Areal example, part 1 (`lant cc`): correlations against distance in two bands with the true group arrival, and
+empirical vs. theoretical waveforms at five distances (Pearson `r`).*
 
 ![Measured against true dispersion](examples/areal/figures/4_dispersion.png)
 
-*Areal example: measured phase and group velocities against the true ones.*
+*Areal example: measured phase and group velocities against the true ones (part 1 with pair median, F-J reference
+and L1 band; part 2 every pair and frequency with `±10 %` lines).*
 
 ![True and recovered model](examples/areal/figures/5_inversion.png)
 
-*Areal example, part 2: true and recovered Vs perturbation at two depths, and the recovered 1 km checkerboard at the
-same depths (input cells outlined; correlation and slope of recovered on input above each panel).*
+*Areal example, part 2: true and recovered Vs perturbation at two depths (true anomaly outlines dashed; `r` and slope
+above each `lant` panel), and the recovered 1 km checkerboard at the same depths (input cells outlined).*
 
 ## Documentation
 
+- [Workflow](docs/workflow.md): processing flow, inputs, outputs and key parameters
 - [Tutorial](docs/tutorial.md): how to run each step and what to check
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
