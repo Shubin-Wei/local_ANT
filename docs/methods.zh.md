@@ -35,7 +35,7 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
 ## 3. 互相关与叠加（`lant cc`）
 
-1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均，Seats et al. 2012）。每个无缺数的段先去最小二乘线性趋势。按台站日取去趋势后非零残差段的均方根（RMS）中位数，估计背景噪声标准差。这样可抵抗慢漂移、段间偏置变化以及只占少数段的突发干扰。含缺数的段、去趋势后残差全零的段、残差最大绝对振幅超过背景尺度 `cc.max_over_std` 倍的段不用（峰值筛选参照 NoisePy，Jiang & Denolle 2020）。默认阈值为该尺度的 15 倍（Schippkus et al. 2018 用日标准差的 15 倍对突跳限幅）。取 0 可关闭峰值筛选。保留段的残差加 5 % 余弦窗。日志按台站给出无缺数的段中没用上的比例（中位数、最大值、超过 50 % 的台站）。
+1. **分段**：段长 `cc.segment_s`，重叠 `cc.overlap`（Welch 平均，Seats et al. 2012）。每个无缺数的段先去最小二乘线性趋势。按台站日取去趋势后非零残差段的均方根（RMS）中位数，估计背景噪声标准差。这样可抵抗慢漂移、段间偏置变化以及只占少数段的突发干扰。含缺数的段、去趋势后残差全零的段、残差最大绝对振幅超过背景尺度 `cc.max_over_std` 倍的段不用（峰值筛选参照 NoisePy，Jiang & Denolle 2020）。默认阈值为该尺度的 20 倍：NoisePy 默认的 10 倍针对的是整段记录的普通标准差，会被突发干扰抬高，而 RMS 中位数停留在背景噪声的水平。取 0 可关闭峰值筛选。保留段的残差加 5 % 余弦窗。日志按台站给出无缺数的段中没用上的比例（中位数、最大值、超过 50 % 的台站）。
 2. **谱白化**：两台频谱先白化（Bensen et al. 2007），再算 C_ij(f) = W_i*(f) W_j(f)：
 
    W(f) = F(f) / max(|F(f)|, A(f))，
@@ -203,7 +203,6 @@ r 为走时残差，t_obs 为观测走时，G 为走时导数，W 为 Huber IRLS
 - Rodi, W. L., Glover, P., Li, T. M. C., & Alexander, S. S. (1975). A fast, accurate method for computing group-velocity partial derivatives for Rayleigh and Love modes. *BSSA*, 65, 1105–1114.
 - Rousseeuw, P. J., & Croux, C. (1993). Alternatives to the median absolute deviation. *JASA*, 88, 1273–1283. doi:10.1080/01621459.1993.10476408
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. doi:10.1111/j.1365-246X.2010.04861.x
-- Schippkus, S., Zigone, D., Bokelmann, G., & AlpArray Working Group (2018). Ambient-noise tomography of the wider Vienna Basin region. *GJI*, 215, 102–117. doi:10.1093/gji/ggy259
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. doi:10.1111/j.1365-246X.2011.05263.x
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. doi:10.1016/j.cageo.2017.09.006

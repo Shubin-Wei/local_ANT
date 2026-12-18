@@ -15,7 +15,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 | Command | What it does | Main references | Results |
 |---|---|---|---|
 | `lant clean` | cuts the records into UTC days per station; removes the median and, if given, the instrument response; low-pass and decimation | Bensen et al. (2007) | `1_clean` |
-| `lant cc` | segments (those with gaps, or with peaks above `cc.max_over_std` × the robust standard deviation 1.4826 MAD of the station-day, left out), spectral whitening (cross-coherence, weak bins by the running mean), correlation of every station pair, linear stack; noise-direction figure | Bensen et al. (2007); Seats et al. (2012); Xu et al. (2021); Stehly et al. (2006) | `2_cc` |
+| `lant cc` | segments (those with gaps, or with a detrended peak above `cc.max_over_std` × the median segment RMS of the station-day, left out), spectral whitening (cross-coherence, weak bins by the running mean over 11 frequency bins), correlation of every station pair, robust stack; noise-direction figure | Bensen et al. (2007); Seats et al. (2012); Xu et al. (2021); Stehly et al. (2006) | `2_cc` |
 | `lant disp` | reference curve (array F-J spectrum, a 1-D model or a curve file); two-station phase and group velocities of the symmetric component (or, with `disp.branch: stronger`, of each pair's stronger branch) with jackknife errors and quality control | Wang et al. (2019); Levshin & Ritzwoller (2001); Lin et al. (2008) | `3_disp` |
 | `lant inv` | 1-D starting model; direct 3-D inversion of the phase and/or group travel times with ray tracing | Fang et al. (2015) (the method of DSurfTomo) | `4_inv` |
 | `lant checker` | checkerboard resolution test | Rawlinson & Spakman (2016) | `5_checker_*` |

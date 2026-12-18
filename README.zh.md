@@ -15,7 +15,7 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 | 命令 | 做什么 | 主要依据 | 结果 |
 |---|---|---|---|
 | `lant clean` | 按台站把记录切成 UTC 日；去中位数，给了响应文件时去仪器响应；低通后降采样 | Bensen et al. (2007) | `1_clean` |
-| `lant cc` | 分段（去掉含缺数的段，以及峰值超过台站日稳健标准差 1.4826 MAD 的 `cc.max_over_std` 倍的段）、谱白化（互相干，弱频点除以滑动平均）、每个台对的互相关、线性叠加；噪声方向图 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021)；Stehly et al. (2006) | `2_cc` |
+| `lant cc` | 分段（去掉含缺数的段，以及去趋势后峰值超过台站日各段 RMS 中位数 `cc.max_over_std` 倍的段）、谱白化（互相干，弱频点除以 11 个频点的滑动平均）、每个台对的互相关、稳健叠加；噪声方向图 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021)；Stehly et al. (2006) | `2_cc` |
 | `lant disp` | 参考曲线（台阵 F-J 谱、一维模型或曲线文件）；对称分量（`disp.branch: stronger` 时为每个台对较强的一支）的两台法相速度和群速度、刀切误差和质量控制 | Wang et al. (2019)；Levshin & Ritzwoller (2001)；Lin et al. (2008) | `3_disp` |
 | `lant inv` | 一维起始模型；基于射线追踪的相速度和/或群速度走时三维直接反演 | Fang et al. (2015)（DSurfTomo 的方法） | `4_inv` |
 | `lant checker` | 棋盘分辨率检验 | Rawlinson & Spakman (2016) | `5_checker_*` |
