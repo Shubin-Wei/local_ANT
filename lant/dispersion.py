@@ -32,8 +32,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      (AFTAN), on a grid four times finer than the measurement grid; a jump of more than disp.slip_cycles of a cycle
      ends the run;
   6. error: delete-one-group jackknife over the sub-stacks of the cc step (each sub-stack left out in turn; Efron &
-     Stein 1981), sigma^2 = (g - 1) / g sum (c_i - mean)^2, for c and for U; it measures the repeatability over
-     time only;
+     Stein 1981), sigma^2 = (g - 1) / g sum (c_i - mean)^2 for groups of equal weight, the unequal-group form of
+     Busing et al. (1999) otherwise (jackknife_sigma), for c and for U; it measures the repeatability over time only;
   7. quality control (every threshold in disp), for c and U separately: SNR >= snr_min; path >= min_wavelengths
      wavelengths for c (Luo et al. 2015; of the reference before the measurement, then of the measured c),
      group_min_wavelengths of the reference for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of the
@@ -479,9 +479,27 @@ def noise_window(nt, fs, t_end):
     return (t > min(t_end, 0.85 * t_free)) & (t <= t_free)
 
 
-def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
+def jackknife_sigma(values, estimate, shares=None):
+    """Delete-one-group jackknife standard deviation of `estimate` from the values without each group, values [g, n].
+
+    shares [g]: the fraction of the stack's weight each left-out group carried (None: equal groups, the usual
+    (g-1)/g sum (v_i - mean)^2).  Unequal groups (days of different length, robust weights): Busing, Meijer & van der
+    Leeden (1999, Stat. Comput. 9, 3-8), with h_i = 1/p_i the pseudovalues q_i = h_i e - (h_i - 1) v_i, their mean
+    e_J = sum p_i q_i, and sigma^2 = (1/g) sum (q_i - e_J)^2 / (h_i - 1); for equal shares it is the usual formula."""
+    g = len(values)
+    if shares is None:
+        return np.sqrt((g - 1) / g * np.sum((values - values.mean(axis=0)) ** 2, axis=0))
+    p = np.asarray(shares, np.float64)[:, None]
+    h1 = (1 - p) / p  # h_i - 1
+    d = estimate - values
+    dev = h1 * d - np.sum((1 - p) * d, axis=0)  # q_i - e_J
+    return np.sqrt(np.mean(dev**2 / h1, axis=0))
+
+
+def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
     """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
-    of the delete-one-group stacks [g, nt]; p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
+    of the delete-one-group stacks [g, nt]; shares: the fraction of the stack's weight in each left-out group (None:
+    equal, jackknife_sigma); p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
     (group), snr."""
     nf = len(freqs)
     out = empty_result(nf)
@@ -548,6 +566,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
         alphas=final_alphas,
         iso_runs=iso_runs,
         tg_center=tg2,
+        shares=shares,
     )
     for k0, k1 in runs_of(usable):
         if k1 - k0 < p["min_points"]:
@@ -590,8 +609,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p):
             tj = tp0[1:, at]
             tj = tj + np.round((tp[at][None, :] - tj) / T) * T  # each delete-one-group value on the stack's cycle
             cj = hankel_correct(dist / tj, freqs[ek0:ek1][None, :], dist)
-            g = cj.shape[0]
-            out["sigma"][ek0:ek1] = np.sqrt((g - 1) / g * np.sum((cj - cj.mean(0)) ** 2, axis=0))
+            out["sigma"][ek0:ek1] = jackknife_sigma(cj, c, shares)
     ok = np.isfinite(out["c"]) & (out["reason"] == 0)
     with np.errstate(invalid="ignore"):
         lam_short = ok & (dist < p["min_wavelengths"] * out["c"] / freqs)
@@ -633,6 +651,7 @@ def _group(
     alphas=None,
     iso_runs=None,
     tg_center=None,
+    shares=None,
 ):
     """Group velocity U and its quality control (step 3 and 7 for U), into out["u"], out["u_sigma"],
     out["reason_u"] -> the group times at freqs (from the instantaneous frequencies; NaN where not covered)."""
@@ -685,7 +704,7 @@ def _group(
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_all[g], tj_all[g])
         with np.errstate(invalid="ignore"):
-            out["u_sigma"] = np.sqrt((nsub - 1) / nsub * np.sum((uj - uj.mean(0)) ** 2, axis=0))
+            out["u_sigma"] = jackknife_sigma(uj, u, shares)
     if p["max_jackknife_rel"] is not None:
         with np.errstate(invalid="ignore"):
             bad = covered & (reason == 0) & ~(out["u_sigma"] <= p["max_jackknife_rel"] * u)
@@ -756,7 +775,8 @@ def _chunk(idx):
         sym = one_sided(pos[0], neg[0], side)
         sets = delete_one_stacks(total[q], w_tot[q], subs[:, q], wts[:, q], fs, maxlag, sym.size, side)
         cr, ur = (r[idx[q]] if r.ndim == 2 else r for r in (G["c_ref"], G["u_ref"]))  # one per pair: 3-D model
-        res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"]))
+        left = (wts[:, q] > 0) & (wts[:, q] < w_tot[q])  # the groups delete_one_stacks leaves out
+        res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"], wts[left, q] / w_tot[q]))
         res[-1]["side"] = side
     return idx, res
 

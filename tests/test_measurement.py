@@ -1018,3 +1018,16 @@ def test_group_bank_batches_match_full_fft(monkeypatch):
     blocks = list(D._group_banks(sig, 20.0, f, a))
     assert [b[0] for b in blocks] == [0, 2, 4, 6]
     np.testing.assert_allclose(np.concatenate([b[1] for b in blocks]), analytic_bank(sig, 20.0, f, a[None, :]))
+
+
+def test_unequal_delete_group_jackknife_matches_linear_mean():
+    # Independent segments with group sizes 1, 2, 9 and 24.  For a weighted
+    # mean the unequal-group variance estimator is unbiased in expectation.
+    rng = np.random.default_rng(123)
+    sizes = np.array([1, 2, 9, 24])
+    sums = rng.standard_normal((4, 6000)) * np.sqrt(sizes[:, None])
+    loo = (sums.sum(axis=0) - sums) / (sizes.sum() - sizes[:, None])
+    mean = sums.sum(axis=0) / sizes.sum()
+    got = D.jackknife_sigma(loo, mean, sizes / sizes.sum())
+    assert abs(np.mean(got**2) * sizes.sum() - 1) < 0.05
+    np.testing.assert_allclose(D.jackknife_sigma(loo, mean, np.full(4, 0.25)), D.jackknife_sigma(loo, mean))

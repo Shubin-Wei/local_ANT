@@ -93,7 +93,7 @@ c 等于某个模式的相速度时最大。默认采用改进 F-J 法（`mfj`�
 
    在比测量网格密 4 倍的频率上递推；相位跳动超过 `disp.slip_cycles` 周时该段结束。
    **整周数的前提**：在定 N 的频率上，参考与该台对真实速度之差不超过 `disp.reference_error`；lant 无法逐个台对检验。`3_disp/figures/phase_curves.png` 中接受值的 16–84 % 带偏离参考超过 `disp.reference_error` 的频率上，许多台对不满足这一前提：用第一遍反演的三维模型作一次参考（第 4 节），或用 `inv.band_hz` 把这些频率排除在反演之外。看图只能发现一部分。N 选错时，大的偏差会被折回参考附近，路径为 n 个波长时折到 ±1/(2n) 以内：路径 5 个波长、比参考快 25 % 的台对，测出来就是参考速度。面阵里穿过强异常的台对又只是少数，16–84 % 带几乎不动。在含一个比围岩慢 30 % 的盆地的合成检验中，按这种办法标出的频率，在横跨盆地的 61 台测线上只含前提不成立的值的约三分之一，在 100 台面阵上一个也不含。
-7. **误差**：对 `lant cc` 的子叠加做逐个删除的刀切法（每次去掉一个子叠加；Efron & Stein 1981），σ² = (g−1)/g Σ (c_i − c̄)²，U 同样。它只反映随时间的可重复性，不包括参考曲线、整周数和噪声方向性的误差。
+7. **误差**：对 `lant cc` 的子叠加做逐个删除的刀切法（每次去掉一个子叠加；Efron & Stein 1981），子叠加权重相等时 σ² = (g−1)/g Σ (c_i − c̄)²，U 同样。权重不等时（各天时长不同、稳健叠加权重）用 Busing 等（1999）的不等组形式：p_i 为被删子叠加在叠加中的权重占比，h_i = 1/p_i，伪值 q_i = h_i c − (h_i − 1) c_i，其均值 c_J = Σ p_i q_i，σ² = (1/g) Σ (q_i − c_J)² / (h_i − 1)；报告的速度仍是全叠加的测量值。它只反映随时间的可重复性，不包括参考曲线、整周数和噪声方向性的误差。
 8. **质量控制**（门限都在 `disp` 里），c 和 U 分别做（整周数和相位递推只涉及 c）：
 
 | 判据 | 默认 | 依据 |
@@ -174,6 +174,7 @@ r 为走时残差，t_obs 为观测走时，G 为走时导数，W 为 Huber IRLS
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. doi:10.1111/j.1365-246X.2007.03374.x
+- Busing, F. M. T. A., Meijer, E., & van der Leeden, R. (1999). Delete-m jackknife for unequal m. *Stat. Comput.*, 9, 3–8. doi:10.1023/A:1008800423698
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. doi:10.1785/0120050077
 - Charbonnier, P., Blanc-Féraud, L., Aubert, G., & Barlaud, M. (1997). Deterministic edge-preserving regularization in computed imaging. *IEEE Transactions on Image Processing*, 6, 298–311. doi:10.1109/83.551699
 - Constable, S. C., Parker, R. L., & Constable, C. G. (1987). Occam's inversion. *Geophysics*, 52, 289–300. doi:10.1190/1.1442303
