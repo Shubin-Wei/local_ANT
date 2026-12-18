@@ -92,3 +92,21 @@ def test_a_constant_vp_vs_changes_vp_only():
     t = np.array([0.1, 0.2, 0.5])
     # Brocher's Vp/Vs is 4.5 at 0.35 km/s: a dry (1.8) shallow layer is slower
     assert np.all(D.column_phase(z, vs, np.float32(3), t, 0, 1.8) < D.column_phase(z, vs, np.float32(3), t))
+
+
+@pytest.mark.parametrize("igr", [0, 1])
+def test_partials_of_a_wave_guided_in_a_strong_low_velocity_channel(igr):
+    """At 0.05-0.067 s the fundamental mode of this model travels in the 0.6 km/s channel under 1.8 km/s; the
+    analytical partials came out wrong there (finite, so they were used): column_kernel must match the finite
+    differences, which agree with perturbing a node and solving again."""
+    from lant.inversion import dsurf_disp96 as D
+
+    z = np.array([0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0], np.float32)
+    vs = np.array([1.2, 1.5, 1.8, 0.6, 0.6, 0.6, 2.0, 2.3, 2.5, 2.7, 2.9], np.float32)
+    t = np.array([0.05, 1 / 15, 0.2])
+    vp, rho = D.brocher(vs)
+    s_fd = np.zeros((len(t), len(z)))
+    D._kernel_with_step(z, vs, vp, rho, np.float32(3), t, len(z) - 1, s_fd, igr, D._DC_FINE, np.zeros(len(t)))
+    s = np.zeros((len(t), len(z)))
+    D.column_kernel(z, vs, np.float32(3), t, len(z) - 1, s, igr)
+    assert np.abs(s - s_fd).max() <= 0.03 * np.abs(s_fd).max()

@@ -617,10 +617,31 @@ def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.
     return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs)
 
 
+CHANNEL_DECAY = 7.5  # largest exp-decay of the eigenfunctions above a low-velocity channel for analytical partials
+
+
+@njit(cache=True, nogil=True)
+def _channel_decay(zd, zb, n, t, c):
+    """ln of the amplitude decay, sum k sqrt(1 - c^2 / b^2) h over the layers faster than c (in S) above the
+    deepest layer slower than c: 0 unless the wave at period t and phase velocity c is guided in a low-velocity
+    channel.  Propagated from the surface through these evanescent layers, the eigenfunctions of sregn96 lose their
+    precision: on strong channels the partials came out wrong (with the wrong sign, up to 20 times too large for U)
+    while still finite where this exceeded 10, and agreed with finite differences where it was below 9."""
+    k = 2.0 * _PI_F / (t * c)
+    decay, above = 0.0, 0.0
+    for i in range(n):
+        if zb[i] > c:
+            above += k * math.sqrt(1.0 - (c / zb[i]) ** 2) * zd[i]
+        else:
+            decay = above
+    return decay
+
+
 @njit(cache=True, nogil=True)
 def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0):
     """The analytical partials sen_vs[period, node] of column_kernel_analytical from the roots (cg, c_phase,
-    cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite."""
+    cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite or a period is guided in a
+    low-velocity channel (_channel_decay above CHANNEL_DECAY)."""
     vpb, _ = D.brocher(vsz)  # the density follows Brocher's Vp of the node also with vp_vs
     vpz, rhoz = D.materials(vsz, vp_vs)
     rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
@@ -653,6 +674,11 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
     gr1 = np.empty(nodes, F8)
 
     for k in range(kmax):
+        decay = _channel_decay(zd, zb, rmax, t[k], c_phase[k])
+        if igr != 0:  # U from the phase velocities at two periods
+            decay = max(decay, _channel_decay(zd, zb, rmax, t[k], cb_phase[k]))
+        if decay > CHANNEL_DECAY:
+            return False  # the finite differences of dsurf_disp96.column_kernel instead
         if igr == 0:
             _sregn96_flat(rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr)
             _param_convert(dep, minthk, rmax, dcda, ga, nodes)
