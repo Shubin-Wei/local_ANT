@@ -152,28 +152,34 @@ Checkerboard test (Lévêque et al. 1993): the starting model times 1 + a sin(π
 
 ## 9. Accuracy on synthetic data
 
-The dispersion step reused five synthetic correlation sets with known answers. It used default measurement settings and the benchmark's F-J guide points. The sets include the two parts of each [example](../examples/README.md) and a layered model with a low-velocity layer. Only accepted values count. Error: |measured / true
-− 1|; off by half a cycle: |r / c − r / c_true| f ≥ 1/2. The values are split by where the method holds:
+The two [examples](../examples/README.md) (`areal` and `line`, each in two parts) were run on the current code and scored
+against their known answers by `examples/scripts/score.py`:
 
-- **within the premises**: the rest;
-- **L1**: frequencies where the first higher mode is at least as strong in the correlation as the fundamental mode
-  (section 8);
-- **L4**: pairs whose true phase velocity, at the frequency where the cycle count is set, departs from the reference
-  by more than `disp.reference_error`, or whose true group velocity departs from the reference by more than
-  `disp.group_window` (section 5, step 6).
+- **Cross-correlation (`lant cc`, part 1)**: against the exact diffuse-field Green's function of the layered model, the
+  distance-binned waveform correlation has median `r = 0.70` (IQR `0.65–0.75`, 129 bins) on the areal array and `0.68`
+  (`0.63–0.75`, 60 bins) on the line at 1–3 Hz (affected by near-field sources inside the disk), rising to `0.98`
+  (`0.95–0.99`, 55 bins) and `0.95` (`0.90–0.99`, 29 bins) at 4–12 Hz (`r <= 3 km`).
+- **Dispersion (`lant disp`)**: only accepted values count. Error: `|measured / true − 1|`; off by half a cycle:
+  `|r / c − r / c_true| f >= 1/2`. The values are split by where the method holds:
+  - **within the premises**: the rest;
+  - **L1**: frequencies where the first higher mode is at least as strong in the correlation as the fundamental mode
+    (section 8);
+  - **L4**: pairs whose true phase velocity, at the frequency where the cycle count is set, departs from the reference
+    by more than `disp.reference_error`, or whose true group velocity departs from the reference by more than
+    `disp.group_window` (section 5, step 6).
 
 | Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
 |---|---|---|---|---|
-| areal, layered (example part 1) | 30 000, 0.34 % / 1.78 %, 0.00 % | 20 903, 1.56 % / 5.25 % | 488, 2.84 %, 0.00 % | 0 |
-| line, layered (example part 1) | 16 312, 0.41 % / 1.48 %, 0.00 % | 10 706, 1.89 % / 6.23 % | 91, 4.29 %, 0.00 % | 0 |
-| areal, layered with a low-velocity layer | 23 638, 0.39 % / 3.08 %, 0.00 % | 14 040, 2.19 % / 7.47 % | 4 212, 2.63 %, 0.00 % | 0 |
-| areal, structures (example part 2) | 40 320, 0.45 % / 5.04 %, 2.88 % | 66 089, 0.68 % / 4.01 % | 15 751, 2.47 %, 0.82 % | 2 945, 10.69 %, 61.36 % |
-| line, structures (example part 2) | 4 157, 1.30 % / 10.15 %, 4.71 % | 246, 2.00 % / 5.35 % | 4 607, 3.07 %, 0.50 % | 1 721, 3.58 %, 28.24 % |
+| areal, layered (example part 1) | 35 332, 0.32 % / 1.57 %, 0.00 % | 27 568, 1.50 % / 5.17 % | 1 660, 2.42 %, 0.00 % | 0 |
+| line, layered (example part 1) | 17 004, 0.46 % / 1.42 %, 0.00 % | 12 570, 1.91 % / 6.23 % | 485, 2.43 %, 0.00 % | 0 |
+| areal, structures (example part 2) | 77 503, 0.24 % / 2.47 %, 1.25 % | 75 830, 0.71 % / 4.76 % | 22 109, 1.65 %, 0.94 % | 1 183, 1.21 %, 22.32 % |
+| line, structures (example part 2) | 8 581, 0.48 % / 2.95 %, 0.41 % | 5 016, 1.87 % / 7.26 % | 2 859, 1.94 %, 0.35 % | 803, 0.46 %, 5.35 % |
 
-Inversion of part 2, at the nodes with data: the correlation of the recovered with the true Vs perturbation is
-0.92–0.95 at 0–0.04 km, 0.79 at 0.06 km and 0.36–0.66 at 0.08–0.5 km on the areal array; on the line it is 0.79–0.87
-at 0–0.04 km, 0.66 at 0.06 km, 0.41–0.50 at 0.08–0.15 km and 0.08–0.31 below. The 1 km checkerboard is recovered with
-a correlation of 0.73–0.99 (areal) and 0.80–0.97 (line), its amplitude by 41–94 % and 45–88 %.
+- **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 0.5`, at the nodes with data): the
+  correlation of the recovered with the true Vs perturbation is 0.92–0.95 at 0–0.04 km, 0.83 at 0.06 km and 0.50–0.73 at
+  0.08–0.5 km on the areal array; on the line it is 0.88–0.91 at 0–0.04 km, 0.78 at 0.06 km, 0.39–0.64 at 0.08–0.2 km
+  and 0.31–0.37 at 0.3–0.5 km. The 1 km checkerboard is recovered with a correlation of 0.72–0.98 (areal) and 0.69–0.95
+  (line), its amplitude by 23–87 % and 30–79 %.
 
 ## References
 
