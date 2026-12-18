@@ -67,14 +67,14 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
     fs = float(round(max(cand))) if cand else float(lo)
     out["clean.fs_hz"] = (
         fs,
-        "highest whole-number rate reachable from the raw rates %s by an integer factor; the "
-        "cleaned days take stations x days x 86400 x fs x 4 bytes" % sorted(set(rates)),
+        "highest common integer rate reachable from the raw rates %s by integer decimation (or the lowest raw rate "
+        "if none); review the disk estimate and lower the rate if the target band permits" % sorted(set(rates)),
     )
     fmax = float("%.3g" % (0.4 * fs))
     out["cc.fmax_hz"] = (
         fmax,
-        "Nyquist: 0.4 x clean.fs_hz %g Hz (anti-alias low-pass at 0.8 x Nyquist); a lower "
-        "value with a lower clean.fs_hz saves disk and time" % fs,
+        "0.4 x suggested clean.fs_hz %g Hz, rounded to 3 significant digits; this is a sampling limit. "
+        "Keep it at or below 0.4 x the actual rate and choose the band for your target" % fs,
     )
     if fmax <= fmin * 1.5:
         raise ValueError(
@@ -84,10 +84,15 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
     lag = geo.nice_number(rmax / (0.6 * v0) + 4 / fmin, "up", geo.ROUND)
     out["cc.maxlag_s"] = (
         lag,
-        "longest pair %.3f km / (0.6 x %g km/s) + 4 / fmin, rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k" % (rmax, v0),
+        "longest pair %.3f km / (0.6 x %g km/s) + 4 / fmin, rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k; "
+        "allows for slow group arrivals and a noise window" % (rmax, v0),
     )
     seg = geo.nice_number(max(2.5 * lag, 10 / fmin), "up", geo.ROUND)
-    out["cc.segment_s"] = (seg, "max(2.5 x maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k")
+    out["cc.segment_s"] = (
+        seg,
+        "max(2.5 x maxlag, 10 / fmin), rounded up to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k; "
+        "keeps positive and negative lags separate",
+    )
     return out, dict(stations=len(names), longest_pair_km=rmax, median_spacing_km=dnn)
 
 
@@ -122,8 +127,12 @@ def substack(common, per_day, nlag):
     sub = next((h for h in SUBSTACKS if med / h >= 3), SUBSTACKS[-1])
     pairs = sum(n * (n - 1) // 2 for n in per_day.values())
     table = [(h, int((t / h < 3).sum()), pairs * (24 // h) * nlag * 4 / 1e9) for h in SUBSTACKS]
-    how = "daily sub-stacks (Bensen et al. 2007)" if sub == 24 else "the longest sub-stack giving it 3"
-    return sub, "the median pair recorded together for %.0f h: %s" % (med, how), table
+    how = (
+        "daily sub-stacks (Bensen et al. 2007)"
+        if sub == 24
+        else "the longest sub-stack estimated to give it 3, or 1 h if none does"
+    )
+    return sub, "the median pair recorded together for %.0f h: %s (among pairs with overlap)" % (med, how), table
 
 
 def runs(days):
@@ -198,7 +207,11 @@ def write(path, values, notes):
             out += ["%s#   %s" % (indent, more) for more in lines[1:]]
         body = "%s%s: %s" % (indent, key, _yaml(values[full]))
         comment = rest.split("#", 1)[1] if "#" in rest else None
-        out.append("%-29s #%s" % (body, comment) if comment is not None else body)  # YAML needs a space before #
+        if comment is not None and len(body) > 31:
+            out.append(indent + "#" + comment)
+            out.append(body)
+        else:
+            out.append("%-31s #%s" % (body, comment) if comment is not None else body)
     with open(path, "w") as fh:
         fh.write("\n".join(out) + "\n")
 
@@ -265,7 +278,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
     for k, (v, rule) in sug.items():
         print("  %s = %s   (%s)" % (k, v, rule))
     print(
-        "  sub-stack hours: pairs with fewer than 3 sub-stacks (not measured), size of 2_cc/data/days:  "
+        "  sub-stack hours: estimated overlapping pairs with fewer than 3 groups, size of 2_cc/data/days:  "
         + ",  ".join("%d h: %d, %.3g GB" % row for row in sub_table)
     )
     nsd, fs = sum(per_day.values()), sug["clean.fs_hz"][0]
@@ -274,4 +287,9 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
         "clean.fs_hz, with cc.fmax_hz at most 0.4 x it, takes proportionally less"
         % (nsd * 86400 * fs * 4 / 1e9, nsd, fs)
     )
-    print("written: %s\nnext: check it, then `lant clean -c %s`" % (path, path))
+    print("written: %s" % path)
+    print(
+        "Review the REQUIRED inputs and REVIEW settings, especially dates, response, sampling rate and band.\n"
+        "Keep the ADVANCED defaults for the first run. See docs/parameters.md.\n"
+        "When ready: lant clean -c %s" % path
+    )

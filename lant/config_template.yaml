@@ -1,108 +1,114 @@
-# lant configuration.  This file is also the list of every setting and its default: a key that is not in it is an
-# error.  `lant init` writes a copy with the numbers it suggests for your array (and how it got them).
-# Paths may be absolute or relative to this file.  The basis of every default: docs/parameters.md.
+# lant configuration — review in this order:
+#   REQUIRED: paths and expected Rayleigh phase velocities (provided to lant init).
+#   REVIEW: settings that depend on your records, array or scientific objective.
+#   ADVANCED: defaults for the first run; adjust only when the results justify it.
+# lant init fills in REQUIRED values and suggests processing settings marked REVIEW.
+# null means automatic or unused, as explained beside each key. Paths are relative
+# to this file or absolute. See docs/parameters.md for units, defaults and their basis.
 
-output_dir: null              # REQUIRED: every result goes here, one folder per step (1_clean, 2_cc, ...)
+# Input and output
+output_dir: null                # REQUIRED: results folder (one subfolder per step)
 
 data:
-  raw_dir: null               # REQUIRED: continuous records, any format ObsPy reads, any folder layout
-  station_file: null          # REQUIRED: table with a header line: network station longitude latitude [elevation]
-                              #   (CSV or whitespace separated; the network column may be left out), or StationXML
-  array: areal                # areal (2-D array: depth slices, two sections, 2-D checkerboard) | line (1-D line: one section along it)
-  channel: "*Z"               # channel codes of the vertical component (shell pattern, e.g. "*Z", "DPZ", "*3")
-  response: null              # StationXML / RESP / dataless SEED file or folder: the responses are removed
-                              #   (pre-filter flat over cc.fmin_hz-cc.fmax_hz).  Leave null only when every
-                              #   station has the same instrument model.
-  start_date: null            # YYYY-MM-DD: first UTC day used (null: from the first record)
-  end_date: null              # YYYY-MM-DD: last UTC day used (null: to the last record)
-  exclude_stations: []        # NET.STA names left out
-  velocity_range_kms: null    # REQUIRED: [slowest, fastest] Rayleigh phase velocity expected in the area (km/s).
-                              #   Used for the suggested lag window, the F-J velocity axis and the figures.
+  # REQUIRED — input data and expected velocities
+  raw_dir: null                 # continuous seismic records (any ObsPy format or layout)
+  # Station table: network station longitude latitude [elevation] [start end].
+  # CSV or whitespace; network optional; StationXML also accepted.
+  station_file: null
+  velocity_range_kms: null      # [slowest, fastest] expected Rayleigh phase velocity (km/s)
 
-clean:                        # step 1: station-days cut, cleaned and decimated (lant clean)
-  fs_hz: null                 # REQUIRED: sampling rate after decimation (Hz); a whole fraction of every raw rate
+  # REVIEW — geometry, vertical component and deployment
+  array: areal                  # areal: 2-D array; line: section and checkerboard along the line
+  channel: "*Z"                 # vertical channel pattern, e.g. "*Z", "DPZ", "*3"
+  response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
+  start_date: null              # first UTC day (YYYY-MM-DD); null: from first record
+  end_date: null                # last UTC day; null: to last record
+  exclude_stations: []          # station names to omit (quote numeric names)
 
-cc:                           # step 2: cross-correlation (lant cc)
-  fmin_hz: null               # REQUIRED: lower edge of the correlation band (Hz)
-  fmax_hz: null               # REQUIRED: upper edge (Hz); at most 0.4 x clean.fs_hz (anti-alias filter)
-  maxlag_s: null              # REQUIRED: lags kept, -maxlag..+maxlag (s)
-  segment_s: null             # REQUIRED: length of the segments that are correlated (s); must exceed 2 x maxlag_s even in samples
-  # Whitening smooths over 11 FFT bins (approximately 11 / segment_s Hz, limited by the retained band).
-  overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
-  max_over_std: 20.0          # reject if the detrended peak exceeds this x the station-day median segment RMS (0: off)
-  stack_method: robust        # robust (a Huber weight per sub-stack: a disturbed day counts less, the waveform is not
-                              #   changed; Pavlis & Vernon 2010) | linear (the average of all segments, Bensen et al. 2007)
-  substack_hours: 24          # length of the sub-stacks kept for the error estimate (24: one per day)
-  max_distance_km: null       # correlate only pairs up to this distance (null: all pairs)
-  notch_hz: null              # narrowband spectral lines (e.g. logger clock or machinery) to notch out, zero-phase:
-                              #   [[f_Hz, half_width_Hz], ...]; null: none (lant cc warns of the lines it finds)
+# Step 1 — clean
+clean:
+  # REVIEW — required; lant init suggests a value
+  fs_hz: null                   # REQUIRED sample rate (Hz); every raw rate must be an integer multiple
 
-disp:                         # step 3: phase and group velocities (lant disp)
-  fmin_hz: null               # measurement band (null: the correlation band narrowed so that the filters at its edges keep half
-                              #   gain inside it); measured at 1.0, 1.1, ... 1.9, 2.0,
-  fmax_hz: null               #   2.2, ... 4.8, 5.0, 5.5, ... 9.5, 10, 11 ... x 10^k Hz (steps of a tenth of the lower
-                              #   end of each 1-2-5 segment: 4-10 % apart, about log-spaced as in AFTAN)
-  reference: fj               # reference curve: fj (this array's F-J spectrum) | model (1-D Vs model) | file
-  reference_file: null        # model: two columns depth_km Vs_km/s (nodes, linear in between; e.g. a copy of
-                              #   4_inv/data/start_model.csv), or a copy of 4_inv/data/vs_model.csv (3-D: each
-                              #   pair its own; use it once: repeating inv and disp pulls the data towards the model);
-                              #   file: two columns frequency_Hz phase_velocity_km/s
-  fj_band_hz: null            # fj: [lo, hi] band where the F-J fundamental-mode ridge is picked (null: whole band)
-  fj_max_distance_km: null    # F-J spectrum of the pairs up to this distance (null: all pairs), read from the
-                              #   correlation figures (2_cc/figures): as far as the surface waves are seen
-  fj_smoothness: 10.0          # automatic F-J picking: penalty per squared velocity step in (km/s)^2.
-                              #   0 picks independent maxima. Guide points override this setting.
-  fj_points: null             # fj: guide points [[f_Hz, c_kms], ...] on the fundamental ridge, read from
-                              #   3_disp/figures/fj_reference.png; constrain a single ridge through all guide points
-  fj_method: mfj              # mfj (Modified F-J with Hankel function, Xi et al. 2021; suppresses crossed
-                              #   artifacts) | fj (classic J0 F-J, Wang et al. 2019)
-  alpha_mode: wavelength      # wavelength (alpha scales with the square root of the wavelength count first,
-                              #   then linearly after isolation) | distance (EGFAnalysisTimeFreq distance table)
-  phase_match_isolate: true   # two-pass AFTAN phase-matched time-domain isolation of the fundamental mode before
-                              #   measuring U and c (Levshin & Ritzwoller 2001)
-  branch: symmetric           # lags measured: symmetric (average of the positive and the time-reversed negative lags,
-                              #   Bensen et al. 2007) | stronger (per pair the side with the higher signal-to-noise
-                              #   ratio, for noise mostly from one side, see 2_cc/figures/noise_direction.png; it
-                              #   does not remove the apparent speed-up of noise arriving at an angle to the path)
-  group_window: 0.3           # the group arrival is searched within +-30 % of the reference group velocity
-  snr_min: 10.0               # signal-to-noise ratio of the arrival at least this (Bensen et al. 2007; Lin et al. 2008)
-  min_wavelengths: 2.0        # path at least this many wavelengths (EGFAnalysisTimeFreq: 2; Bensen et al. 2007: 3)
-  group_min_wavelengths: 3.0  # path at least this many wavelengths for group velocity U (Bensen et al. 2007)
-  max_jackknife_rel: 0.02     # jackknife standard deviation at most this fraction of c or U (null: not used); a pair
-                              #   with fewer than 3 sub-stacks has no error estimate and is then rejected
-  reference_error: 0.1        # largest relative error of the reference assumed where the cycle count is set: the
-                              #   count is taken only where the path is at most 1 / (2 x this) wavelengths long
-  slip_cycles: 0.3            # the phase is followed from frequency to frequency; a jump larger than this
-                              #   fraction of a cycle ends the curve
-  min_points: 6               # a curve needs at least this many consecutive frequencies
+# Step 2 — cross-correlation
+cc:
+  # REVIEW — required band and window lengths; lant init suggests values
+  fmin_hz: null                 # lower correlation frequency (Hz)
+  fmax_hz: null                 # upper frequency (Hz), <= 0.4 x clean.fs_hz
+  maxlag_s: null                # keep lags from -maxlag to +maxlag (s)
+  segment_s: null               # segment length (s), > 2 x maxlag_s even after rounding to samples
 
-inv:                          # step 4: 3-D inversion (lant inv)
-  data: phase                 # travel times inverted: phase | group | both (Rayleigh phase and/or group velocity)
-  band_hz: null               # [lo, hi] Hz: only the measurements in this band are inverted (null: all)
-  grid_km: null               # horizontal node spacing (null: median wavelength / 3, rounded down)
-  depths_km: null             # depth nodes, from 0 (null: rule from the average curve, see the log)
-  start_model_file: null      # two columns depth_km Vs_km/s (null: 1-D inversion of the median curve)
-  iterations: 6               # iterations of the 3-D inversion
-  weight: 0.2                 # smoothing weight (rms relative travel-time misfit per rms relative velocity step)
-  damping: 0.03               # damping towards the starting model (same dimensionless units as weight)
-  outlier_mad: 3.0            # travel times further than this x 1.4826 MAD from the median residual get Huber weights
-  vs_min_kms: null            # Vs bounds (null: 0.6 x the slowest and 1.4 x the fastest Vs of the start model)
-  vs_max_kms: null
-  vp_vs_ratio: null           # Vp / Vs of the forward calculation (null: Brocher 2005, Vp/Vs 3-6 below Vs 0.4 km/s as in
-                              #   water-saturated sediment; e.g. 1.8 for dry near-surface ground); density stays Brocher's
+  # REVIEW — time coverage, pair selection and spectral lines
+  substack_hours: 24            # hours per sub-stack (divisor of 24); jackknife needs >= 3 usable groups per pair
+  max_distance_km: null         # maximum pair distance (km); null: all
+  notch_hz: null                # zero-phase notches on the stack: [[frequency_Hz, half_width_Hz], ...]
 
-checker:                      # resolution test (lant checker --size KM)
-  amplitude: 0.1              # +-10 % of the starting model
-  noise: auto                 # auto: per period, the robust spread of the residuals of the 3-D model (s); or a
-                              #   number (s)
+  # ADVANCED — segment quality and stacking
+  overlap: 0.5                  # fraction of consecutive segments overlapping
+  max_over_std: 20.0            # reject detrended peak > this x station-day median nonzero segment RMS; 0: off
+  stack_method: robust          # robust: downweight disturbed sub-stacks; linear: mean of all joint segments
+  # Whitening uses 11 FFT bins (about 11 / segment_s Hz), limited by the retained band.
 
+# Step 3 — dispersion measurements
+disp:
+  # REVIEW — reference and measurement band; inspect fj_reference.png and the curves
+  fmin_hz: null                 # low measurement frequency (Hz); null: derive from correlation band
+  fmax_hz: null                 # high measurement frequency (Hz); null: derive from correlation band
+  reference: fj                 # fj: array spectrum; model: Vs model; file: phase velocity curve
+  reference_file: null          # model: depth_km Vs_km/s or a saved copy of vs_model.csv (path-wise reference);
+                                # file: frequency_Hz phase_velocity_km/s
+  fj_band_hz: null              # [lo, hi] Hz for F-J picks; null: measurement band
+  fj_max_distance_km: null      # use F-J pairs up to this distance (km); inspect ccf_sections.png
+  fj_points: null               # guides on fundamental ridge: [[frequency_Hz, phase_velocity_km/s], ...]
+
+  # ADVANCED — reference picking and waveform processing
+  fj_smoothness: 10.0           # penalty per squared velocity step (km/s)^2; 0: independent peaks; guides override
+  fj_method: mfj                # mfj: modified Hankel F-J; fj: classic J0
+  alpha_mode: wavelength        # wavelength: adapt Gaussian width to path length; distance: distance table
+  phase_match_isolate: true     # two-pass phase-matched isolation of the surface-wave arrival
+  branch: symmetric             # symmetric: average two lag branches; stronger: higher-SNR branch
+
+  # ADVANCED — measurement quality (inspect rejections.png before changing)
+  group_window: 0.3             # relative tolerance; main search spans 0.5–1.3 x U_ref by default
+  snr_min: 10.0                 # minimum signal-to-noise ratio
+  min_wavelengths: 2.0          # minimum path length in wavelengths for phase velocity
+  group_min_wavelengths: 3.0    # minimum path length in reference phase wavelengths for group velocity
+  max_jackknife_rel: 0.02       # maximum relative jackknife standard deviation; null: skip this criterion
+  reference_error: 0.1          # assumed relative reference error; set cycle count at <= 1/(2 x error) wavelengths
+  slip_cycles: 0.3              # phase tracking stops at a jump larger than this fraction of a cycle
+  min_points: 6                 # minimum consecutive accepted frequencies
+
+# Step 4 — inversion
+inv:
+  # REVIEW — data and model
+  data: phase                   # invert phase | group | both types of Rayleigh-wave travel times
+  band_hz: null                 # [lo, hi] Hz; null: all accepted measurements
+  vp_vs_ratio: null             # null: Brocher Vp(Vs); e.g. 1.8 for dry shallow ground (all depths; density stays Brocher's)
+  grid_km: null                 # horizontal node spacing (km); null: median wavelength / 3, rounded down
+  depths_km: null               # depth nodes (km), starting at 0; null: derive from median dispersion
+  start_model_file: null        # depth_km Vs_km/s; null: invert median dispersion curves
+  weight: 0.2                   # dimensionless smoothing weight; inspect misfit and use a smoothing-weight sweep
+
+  # ADVANCED — solver and model bounds
+  iterations: 6                 # number of 3-D inversion iterations
+  damping: 0.03                 # dimensionless damping towards the starting model
+  outlier_mad: 3.0              # Huber threshold: this x 1.4826 MAD of relative residuals per period and kind
+  vs_min_kms: null              # lower Vs bound (km/s); null: 0.6 x slowest starting Vs, rounded down
+  vs_max_kms: null              # upper Vs bound (km/s); null: 1.4 x fastest starting Vs, rounded up
+
+# Step 5 — checkerboard resolution test
+checker:
+  # ADVANCED — noise and amplitude; review cell size on the command line
+  amplitude: 0.1                # fractional perturbation of starting model (+/-10%)
+  noise: auto                   # auto: robust residual spread per period (s); or standard deviation in seconds
+
+# REVIEW — computing resources
+cores: auto                     # 80% of idle CPUs; or set a positive integer to limit resource usage
+
+# ADVANCED — figure appearance
 plots:
-  relief: auto                # auto: GMT remote relief (@earth_relief_03s, needs internet; or LANT_RELIEF env var;
-                              #   skipped if unavailable) | a grid file | null: no relief
-  sections: true              # areal array: draw automatic principal-axis sections (sections.png) and their
-                              #   lines on slices.png (line arrays always draw the section along the line)
-  vs_range_kms: null          # colour range of Vs in the sections [lo, hi] (null: 2-98 % under the stations)
-  slice_depths_km: null       # depths of the map slices (null: every inverted depth node, at most 12)
-  dpi: 300
-
-cores: auto                   # auto: 80 % of the idle cores; or a number
+  relief: auto                  # GMT remote relief or LANT_RELIEF; grid file; null: no relief
+  sections: true                # draw principal-axis sections for areal arrays; line arrays always have a section
+  vs_range_kms: null            # section Vs colour range [lo, hi] (km/s); null: 2–98% under stations
+  slice_depths_km: null         # map slice depths (km); null: inverted depth nodes, at most 12
+  dpi: 300                      # PNG resolution
