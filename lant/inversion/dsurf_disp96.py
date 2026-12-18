@@ -557,26 +557,41 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
 
 
 @njit(cache=True, nogil=True)
-def column_phase(dep, vs, minthk, t, igr=0):
-    """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
+def column_roots(dep, vs, minthk, t, igr=0):
+    """caldespersion for one column -> (cg, c, cb): the phase (igr = 0) or group (igr = 1) velocities at t of the REAL
+    node model, and the flat-earth phase velocities the analytical partials start from (cb: at the second period of
+    the group-velocity difference)."""
     vp, rho = brocher(vs)
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vp, vs, rho)
     cg = np.zeros(t.size, F8)
-    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, _DC_FINE)
+    c = np.zeros(t.size, F8)
+    cb = np.zeros(t.size, F8)
+    _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE)
     if not np.all(cg > 0):  # a root stepped over: a smaller step (module text)
-        surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, _DC_FINER)
-    return cg
+        _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER)
+    return cg, c, cb
 
 
-def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
+@njit(cache=True, nogil=True)
+def column_phase(dep, vs, minthk, t, igr=0):
+    """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
+    return column_roots(dep, vs, minthk, t, igr)[0]
+
+
+def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
     the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double).
 
-    Uses analytical Rayleigh eigenfunction kernels (sregn96 / Rodi 1975) from a single dispersion root search,
-    falling back to finite-difference _kernel_with_step if any root or kernel fails."""
-    from .dsurf_sregn import column_kernel_analytical
+    Uses analytical Rayleigh eigenfunction kernels (sregn96 / Rodi 1975) from a single dispersion root search (roots:
+    column_roots of this column, already computed for the velocities: not searched again), falling back to
+    finite-difference _kernel_with_step if any root or kernel fails."""
+    from .dsurf_sregn import column_kernel_analytical, kernels_from_roots
 
-    cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr)
+    if roots is None:
+        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr)
+    else:
+        cg = roots[0]
+        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots)
     if ok:
         return cg
     vpz, rhoz = brocher(vsz)

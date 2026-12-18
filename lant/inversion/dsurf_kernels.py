@@ -65,23 +65,27 @@ def _checked(cg, periods):
     return cg
 
 
-def _velocity(z, col, mt, t, nrc):
-    """Phase velocities of the first nrc periods, group velocities of the others (caldespersion, igr 0 / 1)."""
-    out = np.empty(t.size)
-    if nrc:
-        out[:nrc] = D.column_phase(z, col, mt, t[:nrc], 0)
-    if nrc < t.size:
-        out[nrc:] = D.column_phase(z, col, mt, t[nrc:], 1)
+def _roots(z, col, mt, t, nrc):
+    """caldespersion of one column: phase velocities of the first nrc periods, group velocities of the others (igr 0
+    / 1) -> [(igr, periods slice, dsurf_disp96.column_roots)] of the blocks with periods."""
+    blocks = ((0, slice(0, nrc)), (1, slice(nrc, t.size)))
+    return [(igr, sl, D.column_roots(z, col, mt, t[sl], igr)) for igr, sl in blocks if sl.start < sl.stop]
+
+
+def _velocity(roots, n):
+    """The velocities [n periods] of _roots."""
+    out = np.empty(n)
+    for _, sl, r in roots:
+        out[sl] = r[0]
     return out
 
 
-def _kernel(z, col, mt, t, nrc, nodes, s):
-    """Velocities and node partials (into s [periods, nz]) of one column: depthkernel with igr 0, then 1."""
+def _kernel(z, col, mt, t, nrc, nodes, s, roots=None):
+    """Velocities and node partials (into s [periods, nz]) of one column: depthkernel with igr 0, then 1; roots: its
+    _roots when already computed (the dispersion roots are then not searched again)."""
     out = np.empty(t.size)
-    if nrc:
-        out[:nrc] = D.column_kernel(z, col, mt, t[:nrc], nodes, s[:nrc], 0)
-    if nrc < t.size:
-        out[nrc:] = D.column_kernel(z, col, mt, t[nrc:], nodes, s[nrc:], 1)
+    for igr, sl, r in _roots(z, col, mt, t, nrc) if roots is None else roots:
+        out[sl] = D.column_kernel(z, col, mt, t[sl], nodes, s[sl], igr, r)
     return out
 
 
@@ -117,7 +121,7 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
         if unique[i, -1]:
             s = np.zeros((len(t), nz))
             return _checked(_kernel(z, col, mt, t, nrc, nodes, s), t), s
-        return _checked(_velocity(z, col, mt, t, nrc), t), None
+        return _checked(_velocity(_roots(z, col, mt, t, nrc), t.size), t), None
 
     results = _map(job, len(unique), workers)
     phase = np.empty((len(unique), len(t)))
@@ -138,14 +142,15 @@ class LazyKernels(Kernels):
     (dsurf_rows); everywhere else the partials are multiplied by nothing.  The forward asks for the columns its rays
     touch, block by block, so the columns no ray reaches (on the areal waveform synthetic used to develop 2.0.1
     62 % of the nodes had no data) cost no dispersion calculations, and G is the same as with every column's
-    partials.  Equal columns are solved once, across the blocks as well.  seconds: the time spent on partials."""
+    partials.  Equal columns are solved once, across the blocks as well, and the partials start from the dispersion
+    roots of the phase velocities (searched once per column).  seconds: the time spent on partials."""
 
     def __init__(self, depths, vs, periods, minthk, workers=1, nrc=None):
         self._z, self._vs, self._t, self._mt = _inputs(depths, vs, periods, minthk, workers)
         self._workers = workers
         self._nrc = self._t.size if nrc is None else int(nrc)
         nz, ny, nx = self._vs.shape
-        phase = phase_velocities(depths, vs, periods, minthk, workers, self._nrc)
+        phase, self._roots = _phase_and_roots(depths, vs, periods, minthk, workers, self._nrc)
         shape = (len(self._t), ny, nx, nz)
         super().__init__(phase, np.zeros(shape))
         self.done = np.zeros((ny, nx), bool)
@@ -169,7 +174,7 @@ class LazyKernels(Kernels):
         def job(n):
             col = np.frombuffer(todo[n], np.float32).copy()
             s = np.zeros((len(self._t), nz))
-            _checked(_kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s), self._t)
+            _checked(_kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s, self._roots[todo[n]]), self._t)
             return s
 
         if todo:
@@ -181,18 +186,21 @@ class LazyKernels(Kernels):
         self.seconds += time.perf_counter() - start
 
 
-def phase_velocities(depths, vs, periods, minthk, workers=1, nrc=None):
-    """Velocity (periods, ny, nx) only, as CalSurfG's caldespersion (synthetic data); the first nrc periods phase,
-    the others group velocities (default: all phase)."""
+def _phase_and_roots(depths, vs, periods, minthk, workers=1, nrc=None):
+    """phase_velocities and {column bytes: its _roots}."""
     z, vs, t, mt = _inputs(depths, vs, periods, minthk, workers)
     nrc = t.size if nrc is None else int(nrc)
     nz, ny, nx = vs.shape
     columns = vs.reshape(nz, -1).T
     unique, first_of, inverse = np.unique(columns.view(np.int32), axis=0, return_index=True, return_inverse=True)
     inverse = np.asarray(inverse).ravel()
+    cols = [np.ascontiguousarray(columns[i]) for i in first_of]
+    roots = _map(lambda i: _roots(z, cols[i], mt, t, nrc), len(cols), workers)
+    phase = np.array([_checked(_velocity(r, t.size), t) for r in roots])
+    return phase[inverse].T.reshape(len(t), ny, nx), {c.tobytes(): r for c, r in zip(cols, roots)}
 
-    def job(i):
-        return _checked(_velocity(z, np.ascontiguousarray(columns[first_of[i]]), mt, t, nrc), t)
 
-    phase = np.array(_map(job, len(unique), workers))
-    return phase[inverse].T.reshape(len(t), ny, nx)
+def phase_velocities(depths, vs, periods, minthk, workers=1, nrc=None):
+    """Velocity (periods, ny, nx) only, as CalSurfG's caldespersion (synthetic data); the first nrc periods phase,
+    the others group velocities (default: all phase)."""
+    return _phase_and_roots(depths, vs, periods, minthk, workers, nrc)[0]

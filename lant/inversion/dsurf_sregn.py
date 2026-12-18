@@ -611,23 +611,19 @@ def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
 
     Returns velocities (cg) and True on success, False if any dispersion root failed or derivative is non-finite.
     """
-    vpz, rhoz = D.brocher(vsz)
-    rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rrho_in := rhoz)
-    _ = rrho_in
-    kmax = t.size
-    cg = np.zeros(kmax, F8)
-    c_phase = np.zeros(kmax, F8)
-    cb_phase = np.zeros(kmax, F8)
-
-    # Solve dispersion once (with automatic finer step if any root is missed)
-    dc = D._DC_FINE
-    D._surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c_phase, cb_phase, igr, dc)
-    if not np.all(cg > 0):
-        dc = D._DC_FINER
-        D._surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c_phase, cb_phase, igr, dc)
+    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr)  # solve dispersion once
     if not np.all(cg > 0):
         return cg, False
+    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase)
 
+
+@njit(cache=True, nogil=True)
+def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase):
+    """The analytical partials sen_vs[period, node] of column_kernel_analytical from the roots (cg, c_phase,
+    cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite."""
+    vpz, rhoz = D.brocher(vsz)
+    rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
+    kmax = t.size
     zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho)
 
     # Precompute Brocher chain derivatives at the nodes
@@ -664,7 +660,7 @@ def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
             for i in range(nodes):
                 val = gb[i] + ga[i] * dvp_dvs[i] + gr[i] * drho_dvs[i]
                 if not math.isfinite(val):
-                    return cg, False
+                    return False
                 sen_vs[k, i] = val
         else:
             t1a = F8(F4(t[k] / F8(D._ONE + D._H)))
@@ -690,6 +686,6 @@ def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
                 dc1 = gb1[i] + ga1[i] * dvp_dvs[i] + gr1[i] * drho_dvs[i]
                 val = coef * (w0 * dc0 - w1 * dc1)
                 if not math.isfinite(val):
-                    return cg, False
+                    return False
                 sen_vs[k, i] = val
-    return cg, True
+    return True
