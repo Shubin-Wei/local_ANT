@@ -30,7 +30,7 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      were as accurate as the others and constrained the shallowest layers); then N is followed to the
      next frequency with the measured group delay, w_k t_k = w_(k-1) t_(k-1) + (t_g,k + t_g,k-1) / 2 (w_k - w_(k-1))
      (AFTAN), on a grid four times finer than the measurement grid; a jump of more than disp.slip_cycles of a cycle
-     ends the run;
+     ends the run, and so does a group velocity implied by c that is off the measured U (implied_u_check);
   6. error: delete-one-group jackknife over the sub-stacks of the cc step (each sub-stack left out in turn; Efron &
      Stein 1981), sigma^2 = (g - 1) / g sum (c_i - mean)^2 for groups of equal weight, the unequal-group form of
      Busing et al. (1999) otherwise (jackknife_sigma), for c and for U; it measures the repeatability over time only;
@@ -112,6 +112,7 @@ def hankel_correct(c, freqs, dist, n_iter=4):
 
 PHI0 = np.pi / 4
 FINE = 4  # phase tracked on a grid FINE times denser than the measurement grid
+IMPLIED_U_TOL = 0.3  # a run of c ends where c / (1 - d ln c / d ln f) is off the measured U by more than this fraction
 
 REASONS = {
     "no_data": 1,
@@ -617,9 +618,27 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
         if p["max_jackknife_rel"] is not None:
             bad = ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])
             out["reason"][bad] |= R["jackknife"]
+    implied_u_check(out, freqs)
     ok = np.isfinite(out["c"]) & (out["reason"] == 0)
     _one_run(ok, out["snr"], p["min_points"], out["reason"])
     return out
+
+
+def implied_u_check(out, freqs):
+    """A cycle slip within a run bends c: the group velocity it implies, c / (1 - d ln c / d ln f) (Bensen et al. 2007,
+    eq. 7), leaves the measured U.  Each run of accepted c is rejected (phase_slip) from the first frequency where the
+    two differ by more than IMPLIED_U_TOL (the consistency check of ftan-ambient-noise-picking); where U is missing
+    nothing is tested."""
+    ok = np.isfinite(out["c"]) & (out["reason"] == 0)
+    for k0, k1 in runs_of(ok):
+        if k1 - k0 >= 3:
+            c = out["c"][k0:k1]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                bad = (
+                    np.abs(c / (1 - np.gradient(np.log(c), np.log(freqs[k0:k1]))) / out["u"][k0:k1] - 1) > IMPLIED_U_TOL
+                )
+            if bad.any():
+                out["reason"][k0 + np.argmax(bad) : k1] |= REASONS["phase_slip"]
 
 
 def empty_result(nf, reason=0):

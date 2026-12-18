@@ -1031,3 +1031,16 @@ def test_unequal_delete_group_jackknife_matches_linear_mean():
     got = D.jackknife_sigma(loo, mean, sizes / sizes.sum())
     assert abs(np.mean(got**2) * sizes.sum() - 1) < 0.05
     np.testing.assert_allclose(D.jackknife_sigma(loo, mean, np.full(4, 0.25)), D.jackknife_sigma(loo, mean))
+
+
+def test_implied_group_velocity_ends_a_run_at_a_cycle_slip():
+    f = np.geomspace(1.0, 8.0, 12)
+    c = 2.0 * f**-0.2
+    u = c / (1 + 0.2)  # U = c / (1 - d ln c / d ln f)
+    c_slip = c.copy()
+    c_slip[7:] *= 1.15  # a slip between the 7th and 8th frequency
+    for cc, first in ((c, None), (c_slip, 6)):
+        out = dict(c=cc.copy(), u=u.copy(), reason=np.zeros(f.size, np.int64))
+        D.implied_u_check(out, f)
+        bad = np.flatnonzero(out["reason"])
+        assert (bad.size == 0) if first is None else (bad[0] == first and bad[-1] == f.size - 1)
