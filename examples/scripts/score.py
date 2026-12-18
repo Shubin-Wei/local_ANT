@@ -157,6 +157,85 @@ def fmt(v, spec):
     return "-" if isinstance(v, float) and np.isnan(v) else spec % v
 
 
+def ccf_bins(out, band, width, max_r=None):
+    """Distance-binned empirical mean CCF (lant cc) vs. exact diffuse-field Green's function (modes_layered.csv).
+
+    Returns (lags, bin_centres, emp [n_bin, nlag], theo [n_bin, nlag], r_pearson [n_bin]).
+    """
+    import make_ccfs
+    import modes as M
+    from scipy.signal import butter, sosfiltfilt
+    from scipy.special import j0
+
+    with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "r") as h:
+        ccf, dist = h["ccf"][:], h["dist_km"][:]
+        fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
+        fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
+
+    tab = M.read_table(os.path.join(HERE, "modes_layered.csv"))
+    (f0, c0, u0, a0), (f1, c1, u1, a1) = tab[0], tab[1]
+    half = (ccf.shape[1] - 1) // 2
+    f = np.fft.rfftfreq(2 * half, 1.0 / fs)
+    taper = make_ccfs.taper_of(f, fmin, fmax)
+    use = taper > 0
+    fu = f[use]
+    c_m = np.vstack([np.interp(fu, f0, c0), np.interp(fu, f1, c1)])
+    u_m = np.vstack([np.interp(fu, f0, u0), np.interp(fu, f1, u1)])
+    a_m = np.vstack([np.interp(fu, f0, a0), np.interp(fu, f1, a1)])
+    ok1 = (fu >= f1[0]) & (fu <= f1[-1])
+    w = np.where(np.vstack([np.ones_like(fu, bool), ok1]), a_m**2 * c_m * u_m, 0.0)
+    w_norm = w / w.sum(axis=0, keepdims=True)
+
+    sos = butter(4, band, btype="band", fs=fs, output="sos")
+    g_emp = sosfiltfilt(sos, ccf, axis=1)
+    g_emp /= np.maximum(np.abs(g_emp).max(axis=1, keepdims=True), 1e-30)
+
+    r_lim = float(dist.max()) if max_r is None else min(float(max_r), float(dist.max()))
+    edges = np.arange(0.0, r_lim + width, width)
+    lags = np.linspace(-maxlag, maxlag, ccf.shape[1])
+    u_min = float(np.interp(np.linspace(band[0], band[1], 16), f0, u0).min())
+
+    centres, emp_list, th_list, corr_list = [], [], [], []
+    for i in range(edges.size - 1):
+        k = (dist >= edges[i]) & (dist < edges[i + 1])
+        if not k.any():
+            continue
+        em = g_emp[k].mean(axis=0)
+        em /= max(float(np.abs(em).max()), 1e-30)
+        # Average theoretical J0 spectrum over exact pair distances in this bin
+        rq = dist[k][:, None]
+        spec = np.zeros(f.size)
+        s0 = w_norm[0] * j0(2 * np.pi * fu * rq / c_m[0])
+        s1 = w_norm[1] * j0(2 * np.pi * fu * rq / c_m[1])
+        spec[use] = (s0 + s1).mean(axis=0) * taper[use]
+        gt = np.fft.irfft(spec, 2 * half)
+        th_raw = np.r_[gt[-half:], gt[: half + 1]]
+        th = sosfiltfilt(sos, th_raw)
+        th /= max(float(np.abs(th).max()), 1e-30)
+
+        rc = 0.5 * (edges[i] + edges[i + 1])
+        win = np.abs(lags) <= min(maxlag, rc / u_min + 2.0 / band[0])
+        r_p = float(np.corrcoef(em[win], th[win])[0, 1])
+        centres.append(rc)
+        emp_list.append(em)
+        th_list.append(th)
+        corr_list.append(r_p)
+
+    return lags, np.array(centres), np.array(emp_list), np.array(th_list), np.array(corr_list)
+
+
+def ccf_accuracy(out, max_r_hi=3.0):
+    """Part 1 CCF waveform correlation vs. exact theory in 1-3 Hz and 4-12 Hz."""
+    with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "r") as h:
+        n_sta = len(set(h["sta1"][:].astype(str)) | set(h["sta2"][:].astype(str)))
+    width = 0.05 if n_sta >= 80 else 0.1
+    rows = []
+    for band, rlim in (((1.0, 3.0), None), ((4.0, 12.0), max_r_hi)):
+        _, _, _, _, r = ccf_bins(out, band, width, max_r=rlim)
+        rows.append((band, len(r), float(np.median(r)), float(np.percentile(r, 25)), float(np.percentile(r, 75))))
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("config", help="config.yaml of part 1 or part 2 of an example run")
@@ -166,6 +245,10 @@ def main():
     part2 = os.path.exists(os.path.join(work, "pairs_true.csv"))
     rows = dispersion(m, *(truth_structures(m, work) if part2 else truth_layered(m)))
     print("%s (%s)" % (work, "part 2, structures" if part2 else "part 1, layered model"))
+    if not part2:
+        print("ccf vs theory: band_hz, bins, med_r, p25_r, p75_r")
+        for (lo, hi), nb, med, p25, p75 in ccf_accuracy(out):
+            print("  %g-%g Hz  %4d  %.3f  %.3f  %.3f" % (lo, hi, nb, med, p25, p75))
     print("%-3s %-7s %8s %10s %10s %12s" % ("", "class", "n", "med |e| %", "p95 |e| %", "half-cycle %"))
     for key in ("c", "U"):
         for cls, (n, med, p95, half) in rows[key].items():
