@@ -51,7 +51,7 @@ Results (in `data/`): `days/YYYY-MM-DD.h5` (one array per day: station × sample
 
 ## 2. Cross-correlation: `lant cc -c my.yaml`
 
-What it does: reads the cleaned days, cuts them into segments, leaves out segments with gaps or large amplitudes, correlates every pair (cross-coherence), and stacks (methods, section 3). The stations in `data.exclude_stations` and the days outside `data.start_date` / `end_date` are left out without cleaning again.
+What it does: reads the cleaned days, cuts them into segments, leaves out segments with gaps or large amplitudes, whitens the spectra and correlates every pair, and stacks (methods, section 3). The stations in `data.exclude_stations` and the days outside `data.start_date` / `end_date` are left out without cleaning again.
 
 Check:
 

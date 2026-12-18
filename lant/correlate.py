@@ -6,9 +6,11 @@ outside data.start_date / end_date.  For every day:
      when it is flat, has a gap or its largest |amplitude| exceeds cc.max_over_std x the robust standard deviation
      (1.4826 MAD, Rousseeuw & Croux 1993; Leys et al. 2013) of the station-day (earthquakes, glitches; NoisePy's
      max_over_std, Jiang & Denolle 2020); each segment: linear trend removed, 5 % cosine taper;
-  2. cross-coherence of the two spectra, C_ij(f) = F_i*(f) F_j(f) / (|F_i(f)| |F_j(f)|): spectral whitening of both
-     records (Bensen et al. 2007), the form compared and recommended by Xu et al. (2021) for high-frequency dense
-     arrays; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
+  2. spectral whitening of both records (Bensen et al. 2007), F / max(|F|, A) with A the running mean of |F| over
+     WHITEN_SMOOTH_HZ: where |F| is above its running mean this is the cross-coherence compared and recommended by
+     Xu et al. (2021) for high-frequency dense arrays, F / |F|; weaker bins (narrow spectral holes, notches) are divided by
+     the running mean, the smoothed-spectrum whitening of Bensen et al. (2007), and so count less instead of being
+     raised to unit amplitude; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
   3. the segments of each sub-stack (cc.substack_hours) averaged in the frequency domain and transformed back to lags
      -maxlag..+maxlag.  Positive lag: energy travelling from station 1 to station 2 of the pair (names sorted).
 The stack over the sub-stacks: cc.stack_method robust (default; a Huber weight per sub-stack, which leaves out
@@ -33,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import h5py
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 
 from . import cc_kernel as K
 from . import clean, geo, resources, stations
@@ -40,7 +43,8 @@ from . import config as C
 from . import records as R
 from .step import Step, data_dir, need
 
-DAY_FORMAT = 2  # recompute earlier days: a constant float32 segment could pass the old std > 0 test
+DAY_FORMAT = 3  # recompute earlier days: the whitening divides weak bins by the running mean of the spectrum
+WHITEN_SMOOTH_HZ = 0.3  # width of the running mean of the amplitude spectrum in the whitening
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
 
@@ -80,6 +84,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     band = np.where((freqs >= opt["fmin"]) & (freqs <= opt["fmax"]))[0]
     b0, b1 = band[0], band[-1] + 1
     taper = band_taper(freqs, b0, b1)
+    nw = max(3, int(round(WHITEN_SMOOTH_HZ * n / fs)) | 1)  # odd number of frequency bins
     win = np.ones(n)
     tl = max(1, int(0.05 * n))
     w = 0.5 * (1 - np.cos(np.pi * np.arange(tl) / tl))
@@ -108,7 +113,9 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
         if good.sum() < 2:
             return gap_free, good, None
         F = np.fft.rfft(K.detrend_linear(seg[good]) * win, axis=1)[:, b0:b1]
-        return gap_free, good, (F / (np.abs(F) + 1e-30) * taper).astype(np.complex64)
+        amp = np.abs(F)
+        amp = np.maximum(amp, uniform_filter1d(amp, size=nw, axis=1, mode="nearest"))
+        return gap_free, good, (F / (amp + 1e-30) * taper).astype(np.complex64)
 
     with pool:
         for s in range(nsub):

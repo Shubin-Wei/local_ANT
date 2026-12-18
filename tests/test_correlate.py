@@ -414,3 +414,18 @@ def test_dense_pair_products_with_bounded_frequency_blocks(monkeypatch):
         K.pair_sums(spec, good, nk, i, j, acc, 2, count)
         np.testing.assert_allclose(acc, want, atol=2e-6)
         np.testing.assert_array_equal(count, both.sum(axis=0))
+
+
+def test_whitening_keeps_the_delay_with_a_spectral_hole_and_a_line():
+    from scipy.signal import butter, sosfiltfilt
+
+    from lant.correlate import day_ccf
+
+    fs, n = 20.0, 1200
+    rng = np.random.default_rng(12)
+    x = sosfiltfilt(butter(8, [3.0, 5.0], "bandstop", fs=fs, output="sos"), rng.standard_normal(12 * n))
+    x += np.sin(2 * np.pi * 6.25 * np.arange(x.size) / fs)  # the same line at both stations, no delay
+    data = np.array([x, np.roll(x, 25)], np.float32) + 0.01 * rng.standard_normal((2, x.size)).astype(np.float32)
+    opts = dict(fs=fs, segment=n / fs, maxlag=5.0, fmin=0.5, fmax=8.0, overlap=0.0, max_over_std=0.0)
+    ccf, count, *_ = day_ccf(data, np.ones(data.shape, bool), np.array([0]), np.array([1]), opts, 1)
+    assert count[0, 0] == 12 and ccf[0, 0].argmax() == int(5 * fs + 25)

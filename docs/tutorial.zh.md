@@ -51,7 +51,7 @@ lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --v
 
 ## 2. 互相关：`lant cc -c my.yaml`
 
-做什么：读清洗后的数据，分段，去掉含缺数或振幅过大的段，计算每个台对的互相干，叠加（方法第 3 节）。`data.exclude_stations` 里的台站和 `data.start_date` / `end_date` 以外的天直接不用，不必重新清洗。
+做什么：读清洗后的数据，分段，去掉含缺数或振幅过大的段，谱白化后计算每个台对的互相关，叠加（方法第 3 节）。`data.exclude_stations` 里的台站和 `data.start_date` / `end_date` 以外的天直接不用，不必重新清洗。
 
 检查：
 
