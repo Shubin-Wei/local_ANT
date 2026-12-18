@@ -448,8 +448,17 @@ def test_example_configuration_is_complete_and_valid():
     import os
 
     path = os.path.join(os.path.dirname(__file__), "..", "examples", "example.yaml")
+    import yaml
+
+    with open(path) as fh:
+        example = yaml.safe_load(fh)
+    defaults = config.defaults()
+    assert example.keys() == defaults.keys()
+    for key, values in defaults.items():
+        if isinstance(values, dict):
+            assert example[key].keys() == values.keys()
     cfg = config.load(path)
-    assert set(cfg) - {"_file"} == set(config.defaults())
+    assert set(cfg) - {"_file"} == set(defaults)
     for check in (config.check_clean, config.check_cc, config.check_disp, config.check_inv):
         check(cfg)
 
