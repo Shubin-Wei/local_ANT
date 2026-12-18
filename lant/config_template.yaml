@@ -27,6 +27,7 @@ cc:                           # step 2: cross-correlation (lant cc)
   fmax_hz: null               # REQUIRED: upper edge (Hz); at most 0.4 x clean.fs_hz (anti-alias filter)
   maxlag_s: null              # REQUIRED: lags kept, -maxlag..+maxlag (s)
   segment_s: null             # REQUIRED: length of the segments that are correlated (s); must exceed 2 x maxlag_s even in samples
+  # Whitening smooths over 11 FFT bins (approximately 11 / segment_s Hz, limited by the retained band).
   overlap: 0.5                # overlap of consecutive segments (Welch averaging, Seats et al. 2012)
   max_over_std: 15.0         # reject if the detrended peak exceeds this x the station-day median window RMS (0: off)
   stack_method: robust        # robust (a Huber weight per sub-stack: a disturbed day counts less, the waveform is not

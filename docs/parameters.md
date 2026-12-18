@@ -46,6 +46,8 @@ Every setting of the configuration file, its default and its basis. The template
 | `max_distance_km` | `null` | correlate only pairs up to this distance. Each day reads only stations of selected pairs and skips days without a selected pair |
 | `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase: `[[f_Hz, half_width_Hz], ...]`; `null`: none (lant cc lists the lines it finds in the log) |
 
+The whitening smoother is 10 FFT bins rounded up to an odd width of 11, limited by the retained number of bins. Its width in Hz is approximately 11 / `cc.segment_s` (methods, section 3).
+
 ## disp (step 3)
 
 | Key | Default | Meaning and basis |

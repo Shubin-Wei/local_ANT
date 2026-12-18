@@ -8,8 +8,9 @@ outside data.start_date / end_date.  For every day:
      cc.max_over_std times this scale (NoisePy, Jiang & Denolle 2020). Apply a 5 % cosine taper to the retained
      residuals;
   2. spectral whitening of both records (Bensen et al. 2007), F / max(|F|, A) with A the running mean of |F| over
-     WHITEN_SMOOTH_HZ: where |F| is above its running mean this is the cross-coherence compared and recommended by
-     Xu et al. (2021) for high-frequency dense arrays, F / |F|; weaker bins (narrow spectral holes, notches) are divided by
+     a centered window of frequency bins. Where |F| is above its running mean this is the cross-coherence compared
+     and recommended by Xu et al. (2021) for high-frequency dense arrays, F / |F|; weaker bins (narrow spectral
+     holes, notches) are divided by
      the running mean, the smoothed-spectrum whitening of Bensen et al. (2007), and so count less instead of being
      raised to unit amplitude; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
   3. the segments of each sub-stack (cc.substack_hours) averaged in the frequency domain and transformed back to lags
@@ -44,8 +45,8 @@ from . import config as C
 from . import records as R
 from .step import Step, data_dir, need
 
-DAY_FORMAT = 4  # recompute earlier days: quality control uses detrended window statistics
-WHITEN_SMOOTH_HZ = 0.3  # width of the running mean of the amplitude spectrum in the whitening
+DAY_FORMAT = 5  # recompute earlier days: whitening width follows the segment's frequency spacing
+WHITEN_SMOOTH_BINS = 10  # width in FFT bins, rounded up to a centered odd window (NoisePy, Seats et al. 2012)
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
 
@@ -89,7 +90,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     band = np.where((freqs >= opt["fmin"]) & (freqs <= opt["fmax"]))[0]
     b0, b1 = band[0], band[-1] + 1
     taper = band_taper(freqs, b0, b1)
-    nw = max(3, int(round(WHITEN_SMOOTH_HZ * n / fs)) | 1)  # odd number of frequency bins
+    nw = min(WHITEN_SMOOTH_BINS, band.size - 1) | 1  # odd width, no larger than the retained band
     win = np.ones(n)
     tl = max(1, int(0.05 * n))
     w = 0.5 * (1 - np.cos(np.pi * np.arange(tl) / tl))

@@ -451,3 +451,21 @@ def test_whitening_keeps_the_delay_with_a_spectral_hole_and_a_line():
     opts = dict(fs=fs, segment=n / fs, maxlag=5.0, fmin=0.5, fmax=8.0, overlap=0.0, max_over_std=0.0)
     ccf, count, *_ = day_ccf(data, np.ones(data.shape, bool), np.array([0]), np.array([1]), opts, 1)
     assert count[0, 0] == 12 and ccf[0, 0].argmax() == int(5 * fs + 25)
+
+
+def test_whitening_width_follows_the_segment_frequency_spacing():
+    from lant.correlate import day_ccf
+
+    rng = np.random.default_rng(21)
+    n, fs = 1200, 20.0
+    x = rng.standard_normal(8 * n)
+    data = np.array([x, np.roll(x, 11) + 0.2 * rng.standard_normal(x.size)], np.float32)
+    ok = np.ones_like(data, bool)
+    iu, ju = np.array([0]), np.array([1])
+    opts = dict(fs=fs, segment=n / fs, maxlag=5.0, fmin=0.53, fmax=7.9, overlap=0.5, max_over_std=0.0)
+    ccf, count, *_ = day_ccf(data, ok, iu, ju, opts, 1)
+    # Same discrete traces in a ten-times slower physical experiment.
+    slower = dict(opts, fs=fs / 10, segment=opts["segment"] * 10, maxlag=50.0, fmin=0.053, fmax=0.79)
+    slow_ccf, slow_count, *_ = day_ccf(data, ok, iu, ju, slower, 1)
+    np.testing.assert_array_equal(slow_count, count)
+    np.testing.assert_allclose(slow_ccf, ccf, atol=1e-7, rtol=1e-6)
