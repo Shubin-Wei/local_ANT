@@ -84,6 +84,7 @@
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
 | `outlier_mad` | 3 | 各周期相对残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为"非常保守"） |
 | `vs_min_kms`、`vs_max_kms` | `null` | Vs 上下限；`null`：起始模型最慢 Vs 的 0.6 倍（向下取整）和最快的 1.4 倍（向上取整）（约定） |
+| `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`lant disp` 的模型参考）；`null`：Brocher（2005），Vs 低于 0.4 km/s 时 Vp/Vs 为 3–6，相当于含水沉积；浅部是干的时设定（例如 1.8）；密度仍按 Brocher（方法，局限） |
 
 ## checker
 

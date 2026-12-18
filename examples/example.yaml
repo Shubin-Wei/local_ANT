@@ -97,6 +97,7 @@ inv:                          # step 4: 3-D inversion (lant inv)
   outlier_mad: 3.0            # travel times further than this x 1.4826 MAD from the median residual are not used
   vs_min_kms: null            # Vs bounds (null: 0.6 x the slowest and 1.4 x the fastest Vs of the start model)
   vs_max_kms: null
+  vp_vs_ratio: null           # Vp / Vs of the forward calculation (null: Brocher 2005; e.g. 1.8 for dry near-surface ground)
 
 checker:                      # resolution test (lant checker --size KM)
   amplitude: 0.1              # +-10 % of the starting model

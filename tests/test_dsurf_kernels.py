@@ -52,8 +52,8 @@ def test_identical_columns_are_solved_once_with_the_same_numbers():
     np.testing.assert_array_equal(k.vs, np.broadcast_to(one.vs, k.vs.shape))
 
 
-@pytest.mark.parametrize("igr,tol", [(0, 1e-3), (1, 1e-2)])
-def test_analytical_kernels_match_finite_difference(igr, tol):
+@pytest.mark.parametrize("igr,tol,vp_vs", [(0, 1e-3, 0.0), (1, 1e-2, 0.0), (0, 1e-3, 1.8), (1, 1e-2, 1.8)])
+def test_analytical_kernels_match_finite_difference(igr, tol, vp_vs):
     """Analytical sregn96 / Rodi kernels match finite-difference _kernel_with_step on smooth, layered, and LVZ
     profiles for both phase (igr=0) and group (igr=1) velocities."""
     from lant.inversion import dsurf_disp96 as D
@@ -67,13 +67,28 @@ def test_analytical_kernels_match_finite_difference(igr, tol):
         np.array([1.0, 0.95, 0.75, 0.85, 1.2, 1.4, 1.65, 1.9, 2.2], np.float32),
     ]
     for vs in profiles:
-        vp, rho = D.brocher(vs)
+        vp, rho = D.materials(vs, vp_vs)
         s_fd = np.zeros((len(t), len(z)))
         cg_fd = np.zeros(len(t))
-        D._kernel_with_step(z, vs, vp, rho, np.float32(3), t, len(z) - 1, s_fd, igr, D._DC_FINE, cg_fd)
+        D._kernel_with_step(z, vs, vp, rho, np.float32(3), t, len(z) - 1, s_fd, igr, D._DC_FINE, cg_fd, vp_vs)
 
         s_an = np.zeros((len(t), len(z)))
-        cg_an, ok = column_kernel_analytical(z, vs, np.float32(3), t, len(z) - 1, s_an, igr)
+        cg_an, ok = column_kernel_analytical(z, vs, np.float32(3), t, len(z) - 1, s_an, igr, vp_vs)
         assert ok
         np.testing.assert_allclose(cg_an, cg_fd, rtol=1e-6)
         assert np.abs(s_an - s_fd).max() <= tol * np.abs(s_fd).max()
+
+
+def test_a_constant_vp_vs_changes_vp_only():
+    from lant.inversion import dsurf_disp96 as D
+
+    vs = np.array([0.35, 0.8, 2.0], np.float32)
+    vp_b, rho_b = D.brocher(vs)
+    vp, rho = D.materials(vs, 1.8)
+    np.testing.assert_array_equal(vp, vs * np.float32(1.8))
+    np.testing.assert_array_equal(rho, rho_b)
+    assert np.array_equal(D.materials(vs, 0.0)[0], vp_b)
+    z = np.array([0.0, 0.1, 0.3], np.float32)
+    t = np.array([0.1, 0.2, 0.5])
+    # Brocher's Vp/Vs is 4.5 at 0.35 km/s: a dry (1.8) shallow layer is slower
+    assert np.all(D.column_phase(z, vs, np.float32(3), t, 0, 1.8) < D.column_phase(z, vs, np.float32(3), t))

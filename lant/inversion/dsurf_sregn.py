@@ -606,22 +606,23 @@ def _param_convert(dep, minthk0, rmax, rdcdm, dcdm, nodes):
 
 
 @njit(cache=True, nogil=True)
-def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0):
+def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.0):
     """Phase (igr=0) or group (igr=1) velocities and analytical Brocher-chain derivatives sen_vs[period, node].
 
     Returns velocities (cg) and True on success, False if any dispersion root failed or derivative is non-finite.
     """
-    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr)  # solve dispersion once
+    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr, vp_vs)  # solve dispersion once
     if not np.all(cg > 0):
         return cg, False
-    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase)
+    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs)
 
 
 @njit(cache=True, nogil=True)
-def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase):
+def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0):
     """The analytical partials sen_vs[period, node] of column_kernel_analytical from the roots (cg, c_phase,
     cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite."""
-    vpz, rhoz = D.brocher(vsz)
+    vpb, _ = D.brocher(vsz)  # the density follows Brocher's Vp of the node also with vp_vs
+    vpz, rhoz = D.materials(vsz, vp_vs)
     rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
     kmax = t.size
     zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho)
@@ -631,10 +632,10 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
     drho_dvs = np.empty(nodes, F8)
     for i in range(nodes):
         v = F8(vsz[i])
-        p = F8(vpz[i])
+        p = F8(vpb[i])
         dp = _B1 - 2.0 * _B2 * v + 3.0 * _B3 * v * v - 4.0 * _B4 * v * v * v
         dr = _R0 - 2.0 * _R1 * p + 3.0 * _R2 * p * p - 4.0 * _R3 * p * p * p + 5.0 * _R4 * p * p * p * p
-        dvp_dvs[i] = dp
+        dvp_dvs[i] = F8(F4(vp_vs)) if vp_vs > 0 else dp
         drho_dvs[i] = dr * dp
 
     dcda = np.empty(rmax, F8)

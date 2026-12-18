@@ -82,6 +82,16 @@ def brocher(vs):
 
 
 @njit(cache=True, nogil=True)
+def materials(vs, vp_vs=0.0):
+    """Vp and density of the node Vs: Brocher (2005); with vp_vs > 0 (inv.vp_vs_ratio) Vp = vp_vs x Vs instead, the
+    density still Brocher's of that Vs."""
+    vp, rho = brocher(vs)
+    if vp_vs > 0:
+        vp = vs * F4(vp_vs)
+    return vp, rho
+
+
+@njit(cache=True, nogil=True)
 def refine(minthk0, dep, vp, vs, rho):
     """refineGrid2LayerMdl -> (rmax, rthk, rvp, rvs, rrho), REAL arrays of length NL.  Numba does not check the
     bounds of the arrays: a model that would need more than NL layers (more than about 50 nodes, or nodes closer
@@ -557,11 +567,11 @@ def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
 
 
 @njit(cache=True, nogil=True)
-def column_roots(dep, vs, minthk, t, igr=0):
+def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0):
     """caldespersion for one column -> (cg, c, cb): the phase (igr = 0) or group (igr = 1) velocities at t of the REAL
     node model, and the flat-earth phase velocities the analytical partials start from (cb: at the second period of
-    the group-velocity difference)."""
-    vp, rho = brocher(vs)
+    the group-velocity difference); vp_vs: materials."""
+    vp, rho = materials(vs, vp_vs)
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vp, vs, rho)
     cg = np.zeros(t.size, F8)
     c = np.zeros(t.size, F8)
@@ -573,12 +583,12 @@ def column_roots(dep, vs, minthk, t, igr=0):
 
 
 @njit(cache=True, nogil=True)
-def column_phase(dep, vs, minthk, t, igr=0):
+def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
-    return column_roots(dep, vs, minthk, t, igr)[0]
+    return column_roots(dep, vs, minthk, t, igr, vp_vs)[0]
 
 
-def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None):
+def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None, vp_vs=0.0):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
     the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double).
 
@@ -588,22 +598,22 @@ def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None):
     from .dsurf_sregn import column_kernel_analytical, kernels_from_roots
 
     if roots is None:
-        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr)
+        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr, vp_vs)
     else:
         cg = roots[0]
-        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots)
+        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots, vp_vs)
     if ok:
         return cg
-    vpz, rhoz = brocher(vsz)
+    vpz, rhoz = materials(vsz, vp_vs)
     cg = np.zeros(t.size, F8)
     # one step for the column and its perturbed copies; a root stepped over: a smaller step for all (module text)
-    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg):
-        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg)
+    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg, vp_vs):
+        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg, vp_vs)
     return cg
 
 
 @njit(cache=True, nogil=True)
-def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg):
+def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg, vp_vs=0.0):
     """column_kernel with root-search step ddc; False if some velocity was not found (0)."""
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
     surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
@@ -618,7 +628,7 @@ def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, c
     for i in range(nodes):
         for sign in range(2):
             one[0] = vsz[i] - hv * vsz[i] if sign == 0 else vsz[i] + hv * vsz[i]
-            p, r = brocher(one)
+            p, r = materials(one, vp_vs)
             vsm[i], vpm[i], rhom[i] = one[0], p[0], r[0]
             rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpm, vsm, rhom)
             surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc)

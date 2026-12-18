@@ -113,7 +113,13 @@ def run(cfg, size, flip=None):
         from .run import Progress
 
         dsurf_main.run(
-            pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say), write_iterations=False
+            pdir,
+            "DSurfTomo.in",
+            n_cores,
+            dws_file="dws.txt",
+            screen=Progress(step.say),
+            write_iterations=False,
+            vp_vs=P.vp_vs(cfg),
         )
         m = model_rows(pdir, z, vs1d)
         np.savetxt(

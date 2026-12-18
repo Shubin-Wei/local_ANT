@@ -97,7 +97,9 @@ def run(cfg, weights=WEIGHTS):
             periods = dict(phase=list(c.periods_rc), group=list(c.periods_rg))
             P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods)
             step.say("weight %g:" % w)
-            dsurf_main.run(pdir, "DSurfTomo.in", n_cores, screen=Progress(step.say), write_iterations=False)
+            dsurf_main.run(
+                pdir, "DSurfTomo.in", n_cores, screen=Progress(step.say), write_iterations=False, vp_vs=P.vp_vs(cfg)
+            )
             res, kept = residuals(pdir)
             rows.append((w, res, kept, roughness(pdir)))
             step.say(

@@ -2,7 +2,7 @@
 inversion that gives the starting model of the 3-D inversion.
 
 Node model: Vs at depth nodes, linear in between, the last node a half-space (DSurfTomo's model; Fang et al. 2015);
-Vp and density from Vs by Brocher (2005), as DSurfTomo does.  The phase velocities come from DSurfTomo's own
+Vp and density from Vs by Brocher (2005), as DSurfTomo does (Vp = inv.vp_vs_ratio x Vs when that is given).  The phase velocities come from DSurfTomo's own
 surfdisp96 (lant.inversion.dsurf_disp96), so the starting model, the reference curve from a model, and the 3-D
 inversion use one forward calculation.
 """
@@ -14,9 +14,9 @@ MAX_LAYERS = 200  # NL of refineGrid2LayerMdl: every node interval becomes minth
 MINTHK = 3  # sublayers per node interval for the depth kernels (DSurfTomo's manual default; its range 2-5)
 
 
-def phase_velocity(depths, vs, periods, minthk=MINTHK, igr=0):
+def phase_velocity(depths, vs, periods, minthk=MINTHK, igr=0, vp_vs=0.0):
     """Fundamental Rayleigh phase (igr = 0) or group (igr = 1) velocity (km/s) of the node model at the periods (s),
-    in the order given; 0 where surfdisp96 finds no root."""
+    in the order given; 0 where surfdisp96 finds no root.  vp_vs: dsurf_disp96.materials (0: Brocher)."""
     from .dsurf_disp96 import column_phase
 
     z = np.asarray(depths, np.float32)
@@ -32,11 +32,11 @@ def phase_velocity(depths, vs, periods, minthk=MINTHK, igr=0):
         raise ValueError("at most %d depth nodes (DSurfTomo's layer limit)" % ((MAX_LAYERS - 1) // (minthk + 1) + 1))
     order = np.argsort(t, kind="stable")  # surfdisp96 solves the periods in increasing order
     out = np.empty(t.size)
-    out[order] = column_phase(z, v, np.float32(minthk), np.ascontiguousarray(t[order]), igr)
+    out[order] = column_phase(z, v, np.float32(minthk), np.ascontiguousarray(t[order]), igr, vp_vs)
     return out
 
 
-def velocity(depths, vs, periods, group):
+def velocity(depths, vs, periods, group, vp_vs=0.0):
     """Phase velocities where group is False, group velocities where it is True (in the order given)."""
     group = np.broadcast_to(np.asarray(group, bool), np.shape(periods))
     t = np.asarray(periods, float)
@@ -44,7 +44,7 @@ def velocity(depths, vs, periods, group):
     for igr in (0, 1):
         m = group == bool(igr)
         if m.any():
-            out[m] = phase_velocity(depths, vs, t[m], igr=igr)
+            out[m] = phase_velocity(depths, vs, t[m], igr=igr, vp_vs=vp_vs)
     return out
 
 
@@ -107,7 +107,7 @@ MAX_STEP = 0.15  # largest change of ln Vs per step
 CONVERGED = 1e-5  # stop when no step changes ln Vs by more
 
 
-def invert1d(T, d, z, log=print, group=False):
+def invert1d(T, d, z, log=print, group=False, vp_vs=0.0):
     """Gauss-Newton on m = ln Vs of the node model at depths z fitting the velocities d at periods T (phase
     velocities, or group velocities where group is True).
 
@@ -133,7 +133,7 @@ def invert1d(T, d, z, log=print, group=False):
     data_scale = 1.0 / (d * np.sqrt(len(T)))
     hist = []
     for it in range(ITERATIONS):
-        g = velocity(z, vs, T, group)
+        g = velocity(z, vs, T, group, vp_vs)
         if np.any(g <= 0):
             raise RuntimeError("1-D forward calculation failed at the periods %s" % T[g <= 0])
         r = d - g
@@ -141,7 +141,7 @@ def invert1d(T, d, z, log=print, group=False):
         for j in range(nz):
             v2 = vs.copy()
             v2[j] *= 1.01
-            g2 = velocity(z, v2, T, group)
+            g2 = velocity(z, v2, T, group, vp_vs)
             if np.any(g2 <= 0):  # a root not found: 0, which would make this column of G meaningless
                 raise RuntimeError(
                     "1-D forward calculation failed at the periods %s (Vs of node %d + 1 %%)" % (T[g2 <= 0], j)
@@ -156,7 +156,7 @@ def invert1d(T, d, z, log=print, group=False):
         hist.append(float(np.sqrt(np.mean(r**2))))
         if np.abs(dm).max() < CONVERGED:
             break
-    pred = velocity(z, vs, T, group)
+    pred = velocity(z, vs, T, group, vp_vs)
     log(
         "  1-D inversion: %d iterations, relative rms misfit %.3f %%, Vs %.3f-%.3f km/s"
         % (len(hist), 100 * np.linalg.norm(data_scale * (d - pred)), vs.min(), vs.max())

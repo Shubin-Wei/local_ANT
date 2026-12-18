@@ -88,6 +88,8 @@ inv:                          # step 4: 3-D inversion (lant inv)
   outlier_mad: 3.0            # travel times further than this x 1.4826 MAD from the median residual get Huber weights
   vs_min_kms: null            # Vs bounds (null: 0.6 x the slowest and 1.4 x the fastest Vs of the start model)
   vs_max_kms: null
+  vp_vs_ratio: null           # Vp / Vs of the forward calculation (null: Brocher 2005, Vp/Vs 3-6 below Vs 0.4 km/s as in
+                              #   water-saturated sediment; e.g. 1.8 for dry near-surface ground); density stays Brocher's
 
 checker:                      # resolution test (lant checker --size KM)
   amplitude: 0.1              # +-10 % of the starting model

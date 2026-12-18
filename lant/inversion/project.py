@@ -25,6 +25,12 @@ MAX_PERIODS = 60  # NP of DSurfTomo's CalSurfG
 KINDS = {"phase": ("c_kms", 0), "group": ("u_kms", 1)}
 
 
+def vp_vs(cfg):
+    """inv.vp_vs_ratio as the forward calculation takes it (dsurf_disp96.materials): 0 for Brocher (2005)."""
+    r = cfg["inv"]["vp_vs_ratio"]
+    return 0.0 if r is None else float(r)
+
+
 def kinds(data):
     """inv.data -> the kinds of velocity used: phase, group or both."""
     if data not in ("phase", "group", "both"):

@@ -84,6 +84,7 @@ Every setting of the configuration file, its default and its basis. The template
 | `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
 | `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the relative residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative") |
 | `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention) |
+| `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `lant disp`); `null`: Brocher (2005), which gives Vp/Vs 3–6 below Vs 0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the density stays Brocher's (methods, Limits) |
 
 ## checker
 

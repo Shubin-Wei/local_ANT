@@ -82,6 +82,7 @@ import argparse
 import math
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numba
@@ -271,11 +272,19 @@ def _set_threads(workers):
 
 
 def run(
-    directory=".", inputfile="DSurfTomo.in", workers=1, kernels=None, screen=None, dws_file=None, write_iterations=True
+    directory=".",
+    inputfile="DSurfTomo.in",
+    workers=1,
+    kernels=None,
+    screen=None,
+    dws_file=None,
+    write_iterations=True,
+    vp_vs=0.0,
 ):
     """Run DSurfTomo's inversion in ``directory``; returns per-iteration seconds of each module.
 
-    kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.
+    kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.LazyKernels.
+    vp_vs: Vp / Vs of the forward calculation (inv.vp_vs_ratio; 0: Brocher 2005 as DSurfTomo).
     dws_file: also write the DWS of every node in the last iteration to this file of ``directory``.
     The regularization is lant's (model_regularization: smoothing of the model itself, the data and model terms as
     means); the weighting is lant's (dsurf_system.huber_weights).
@@ -302,6 +311,15 @@ def run(
         depths, vs = dsurf_input.read_model(directory / "MOD", c.nx, c.ny, c.nz)
         out.say(" grid points in depth direction:(km)", *_periods(depths))
         project = dsurf_input.Project(c, m, depths, vs)
+        if kernels is None:  # partials only of the columns the rays touch (the same G)
+            kernels = partial(
+                dsurf_kernels.LazyKernels,
+                periods=c.periods_all,
+                minthk=c.minthk,
+                workers=workers,
+                nrc=len(c.periods_rc),
+                vp_vs=vp_vs,
+            )
         obst = m.observed
         true_vs = None
         if c.ifsyn == 1:
@@ -352,10 +370,7 @@ def _predict(project, obst, workers, kernels, seconds):
     (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
     c, m = project.control, project.measurements
     start = time.perf_counter()
-    if kernels is None:  # partials only of the columns the rays touch (the same G)
-        k = dsurf_kernels.LazyKernels(project.depths, project.vs, c.periods_all, c.minthk, workers, len(c.periods_rc))
-    else:
-        k = kernels(project.depths, project.vs)
+    k = kernels(project.depths, project.vs)
     seconds["senk"] = time.perf_counter() - start
     result = forward(project, REAL_FORWARD, workers, k)
     seconds["senk"] += getattr(k, "seconds", 0.0)

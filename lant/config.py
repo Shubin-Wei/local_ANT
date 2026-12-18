@@ -35,7 +35,7 @@ class ConfigError(ValueError):
 NUMBERS = [
     "clean.fs_hz", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s", "cc.max_distance_km", "disp.fmin_hz",
     "disp.fmax_hz", "disp.fj_max_distance_km", "disp.max_jackknife_rel", "inv.grid_km", "inv.vs_min_kms",
-    "inv.vs_max_kms",
+    "inv.vs_max_kms", "inv.vp_vs_ratio",
 ]  # fmt: skip
 NUMBER_LISTS = [
     "data.velocity_range_kms", "cc.notch_hz", "disp.fj_band_hz", "disp.fj_points", "inv.band_hz", "inv.depths_km",
@@ -350,6 +350,8 @@ def check_inv(cfg):
     lo, hi = v["vs_min_kms"], v["vs_max_kms"]
     if any(v is not None and float(v) <= 0 for v in (lo, hi)) or (None not in (lo, hi) and float(hi) <= float(lo)):
         raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
+    if v["vp_vs_ratio"] is not None and not float(v["vp_vs_ratio"]) >= math.sqrt(2):
+        raise ConfigError("inv.vp_vs_ratio must be at least 1.414 (a Poisson ratio >= 0), or null: Brocher (2005)")
     if not isinstance(cfg["plots"]["sections"], bool):
         raise ConfigError("plots.sections must be true or false")
 

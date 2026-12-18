@@ -153,7 +153,7 @@ def run(cfg):
             d = np.concatenate([a[:, 1] for a in avgs.values()])
             npairs = np.concatenate([a[:, 2] for a in avgs.values()])
             grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
-            vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp)
+            vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg))
             with open(step.path("start_fit.csv"), "w") as fh:
                 fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
                 for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
@@ -210,7 +210,7 @@ def run(cfg):
         n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
         if inv["grid_km"] is None and n_inner > 25000:
             step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
-        solve(pdir, n_cores, step)
+        solve(pdir, n_cores, step, P.vp_vs(cfg))
         results(pdir, step.data, z, vs, step)
         from ..plotting import inv_figures
 
@@ -252,12 +252,18 @@ def constants(step):
         step.constant(key, value, basis)
 
 
-def solve(pdir, n_cores, step):
+def solve(pdir, n_cores, step, vp_vs=0.0):
     from . import dsurf_main
 
     step.say("3-D inversion (%d threads); DSurfTomo's own log: %s/DSurfTomo.in.log" % (n_cores, PROJECT))
     timings = dsurf_main.run(
-        pdir, "DSurfTomo.in", n_cores, dws_file="dws.txt", screen=Progress(step.say), write_iterations=False
+        pdir,
+        "DSurfTomo.in",
+        n_cores,
+        dws_file="dws.txt",
+        screen=Progress(step.say),
+        write_iterations=False,
+        vp_vs=vp_vs,
     )
     step.number("iterations", len(timings))
     step.number("travel times downweighted in the last iteration", timings[-1]["downweighted"])

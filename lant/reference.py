@@ -27,6 +27,7 @@ import numpy as np
 
 from . import fj
 from .config import ConfigError
+from .inversion import project as P
 
 
 def group_velocity(freqs, c):
@@ -64,13 +65,13 @@ def rising(freqs, c, u, resolved=0.0):
     return out
 
 
-def from_model(path, freqs):
+def from_model(path, freqs, vp_vs=0.0):
     from .inversion.start_model import phase_velocity, read_node_model
 
     z, vs = read_node_model(path)
     c = np.full(len(freqs), np.nan)
     for i0 in range(0, len(freqs), 60):  # surfdisp96 takes at most 80 periods at a time
-        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60])
+        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60], vp_vs=vp_vs)
     c[c <= 0] = np.nan
     return c
 
@@ -104,13 +105,13 @@ def is_3d(path):
 def _column_phase(args):
     from .inversion.start_model import phase_velocity
 
-    z, vs, freqs = args
-    c = np.concatenate([phase_velocity(z, vs, 1.0 / freqs[i : i + 60]) for i in range(0, len(freqs), 60)])
+    z, vs, freqs, vp_vs = args
+    c = np.concatenate([phase_velocity(z, vs, 1.0 / freqs[i : i + 60], vp_vs=vp_vs) for i in range(0, len(freqs), 60)])
     c[c <= 0] = np.nan
     return c
 
 
-def pair_curves(path, coords, freqs, n_cores=1, log=print):
+def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0):
     """Each pair's reference from a 3-D model (lant inv's vs_model.csv): phase velocity maps of the columns
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
     log(
@@ -122,7 +123,7 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print):
     o = np.lexsort((a[:, 2], a[:, 1], a[:, 0]))
     V = a[o, 3].reshape(len(lon), len(lat), len(dep))
     cols, inv = np.unique(V.reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
-    jobs = [(dep, col, freqs) for col in cols]
+    jobs = [(dep, col, freqs, vp_vs) for col in cols]
     log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
     if n_cores > 1:
         from .resources import limit_threads, processes
@@ -197,6 +198,8 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
     points = d["fj_points"]
     smoothness = d["fj_smoothness"]
     picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"], smoothness)
+    vp_vs = P.vp_vs(cfg)  # the model's Vp as lant inv takes it
+    material = " (Vp/Vs %g)" % vp_vs if vp_vs else ""
     if d["reference"] == "fj":
         c = fj.smooth_curve(freqs, picks)
         if points:
@@ -207,13 +210,13 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
             how = "F-J maxima"
         source = how + (" in %g-%g Hz" % tuple(band) if band else "")
     elif d["reference"] == "model" and is_3d(d["reference_file"]):
-        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log)
+        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log, vp_vs)
         with np.errstate(all="ignore"):
             c = np.nanmedian(pair_c, axis=0)
-        source = "3-D model %s, along each pair's path" % os.path.basename(d["reference_file"])
+        source = "3-D model %s, along each pair's path%s" % (os.path.basename(d["reference_file"]), material)
     elif d["reference"] == "model":
-        c = from_model(d["reference_file"], freqs)
-        source = "1-D model %s" % os.path.basename(d["reference_file"])
+        c = from_model(d["reference_file"], freqs, vp_vs)
+        source = "1-D model %s%s" % (os.path.basename(d["reference_file"]), material)
     else:
         c = from_file(d["reference_file"], freqs)
         source = "curve %s" % os.path.basename(d["reference_file"])

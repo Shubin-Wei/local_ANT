@@ -712,7 +712,7 @@ def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
 def test_start_model_regularization_is_independent_of_velocity_scale_and_sample_count(monkeypatch):
     from lant.inversion import start_model
 
-    def velocity(z, vs, periods, group):
+    def velocity(z, vs, periods, group, vp_vs=0.0):
         sensitivity = np.exp(-z / z[-1] / periods[:, None])
         return (sensitivity @ vs) / sensitivity.sum(axis=1)
 
