@@ -1,4 +1,4 @@
-"""The two parts of a synthetic example in five figures.
+"""The two parts of a synthetic example in five figures, and the workflow figure of the README.
 
     python chain_figures.py ARRAY CONFIG_1 CONFIG_2 OUT         ARRAY: areal | line
 
@@ -17,6 +17,8 @@ CONFIG_2: part 2 after `lant checker`: the model with a basin, a fault zone and 
                      pair); part 2, measured against true c and U of every pair and frequency
 5_inversion.png      part 2: the true and the recovered Vs perturbation and the recovered 1 km checkerboard (lant
                      checker) with its input cells outlined (map slices; a line array: sections along the line)
+workflow.png         areal only: the steps of lant, one panel each with its result (docs/figures/workflow.png of
+                     the README)
 """
 
 import os
@@ -379,6 +381,99 @@ def fig_inversion(kind, out_2, out):
     plt.close(fig)
 
 
+def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
+    """The steps of lant on the example, one panel each with its own result: records (part 1) -> correlations ->
+    F-J reference -> dispersion curves -> 3-D model -> checkerboard (part 2).  Panels in a U: 1-3 left to right,
+    4-6 right to left below."""
+    import h5py
+    from matplotlib.patches import FancyArrowPatch
+
+    fig = plt.figure(figsize=(10.4, 6.6))
+    gs = fig.add_gridspec(2, 5, width_ratios=[1, 0.42, 1, 0.42, 1], wspace=0, hspace=0.62, left=0.06, right=0.97,
+                          top=0.9, bottom=0.07)  # fmt: skip
+    order = ((0, 0), (0, 2), (0, 4), (1, 4), (1, 2), (1, 0))
+    axs = [fig.add_subplot(gs[r, c]) for r, c in order]
+    steps = (("lant clean", "records cut into UTC days, decimated"),
+             ("lant cc", "whitened, correlated, stacked"),
+             ("lant disp", "F-J spectrum: reference curve"),
+             ("lant disp", "c of every pair (also U)"),
+             ("lant inv", "3-D Vs from the travel times"),
+             ("lant checker", "resolution: checkerboard"))  # fmt: skip
+    for k, (ax, (cmd, what)) in enumerate(zip(axs, steps)):
+        ax.set_box_aspect(1)  # six panels of one size: the maps are square
+        ax.text(0, 1.16, "%d  %s" % (k + 1, cmd), transform=ax.transAxes, fontsize=10.5, weight="bold")
+        ax.text(0, 1.04, what, transform=ax.transAxes, fontsize=8.5, color="0.3")
+
+    ax = axs[0]  # records: 20 s of stations along the array
+    xy, names = arrays.stations(kind)
+    near = np.argsort(np.abs(xy[:, 1] - arrays.LINE_Y))[:8]
+    for i, n in enumerate(np.array(names)[near[np.argsort(xy[near, 0])]][:6]):
+        tr = obspy.read(os.path.join(cfg_1["data"]["raw_dir"], "%s.mseed" % n))[0]
+        fs = tr.stats.sampling_rate
+        seg = tr.data[int(3600 * fs) : int(3620 * fs)].astype(float)
+        ax.plot(np.arange(seg.size) / fs, i + 0.42 * seg / np.abs(seg).max(), "k", lw=0.35)
+    ax.set(xlim=(0, 20), yticks=[], xlabel="Time (s)", ylabel="Stations")
+
+    ax = axs[1]  # correlations against distance
+    lags, r, emp, _, _ = S.ccf_bins(out_1, BANDS[0], 0.05, max_r=None)
+    img = np.clip(emp / np.percentile(np.abs(emp[emp != 0]), 98), -1, 1)
+    half = (r[1] - r[0]) / 2
+    ax.imshow(img, extent=[lags[0], lags[-1], r[-1] + half, r[0] - half], aspect="auto", cmap="bwr", vmin=-1,
+              vmax=1, interpolation="bilinear", rasterized=True)  # fmt: skip
+    ax.set(xlim=(-4, 4), ylim=(0, r[-1]), xlabel="Lag (s)", ylabel="Distance (km)")
+
+    ax = axs[2]  # F-J spectrum and the reference picked on it
+    with h5py.File(os.path.join(out_1, "3_disp", "data", "fj.h5"), "r") as h:
+        f, c, im, picks = h["freqs"][:], h["c"][:], h["image"][:], h["picks"][:]
+    im = im / np.maximum(np.nanmax(im, axis=1, keepdims=True), 1e-30)
+    ax.pcolormesh(f, c, im.T, cmap="viridis", shading="gouraud", rasterized=True)
+    ax.plot(f, picks, "w.", ms=3)
+    log_ticks(ax, f.min(), f.max())
+    ax.set(ylim=(c[0], c[-1]), xlabel="Frequency (Hz)", ylabel="c (km/s)")
+
+    ax = axs[3]  # every pair's phase velocities
+    for rows in curves(d1).values():
+        ok = np.isfinite(rows["c_kms"])
+        ax.plot(rows["frequency_hz"][ok], rows["c_kms"][ok], color="0.3", lw=0.3, alpha=0.12)
+    log_ticks(ax, d1["frequency_hz"].min(), d1["frequency_hz"].max())
+    ax.set(ylim=(0.7, 2.4), xlabel="Frequency (Hz)", ylabel="c (km/s)")
+
+    x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
+    V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
+    ck = os.path.join(out_2, "5_checker_1km", "data")
+    _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])
+    for ax, A, d, lim in ((axs[4], V, dep, 30), (axs[5], Cr, dep_c, 10)):
+        kz = int(np.argmin(np.abs(d - 0.06)))
+        m = ax.pcolormesh(x, y, A[:, :, kz].T, cmap=PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud",
+                          rasterized=True)  # fmt: skip
+        ax.plot(*xy.T, "^", ms=1.8, mfc="none", mec="k", mew=0.35)
+        ax.set(aspect="equal", xlabel="East (km)", ylabel="North (km)")
+        ax.text(0.03, 0.03, "%g km" % d[kz], transform=ax.transAxes, fontsize=8, bbox=dict(fc="w", ec="none", pad=1))
+        cax = ax.inset_axes([0.1, -0.3, 0.8, 0.045])  # below the axis label: the panel keeps its size
+        fig.colorbar(m, cax=cax, orientation="horizontal", ticks=[-lim, -lim / 2, 0, lim / 2, lim]).set_label("dVs (%)")
+
+    fig.canvas.draw()  # the panels with an equal aspect take their final size
+
+    def arrow(a, b, side):  # from panel a to panel b, in figure coordinates, through the gap between them
+        pa, pb = a.get_position(), b.get_position()
+        ym = (pa.y0 + pa.y1) / 2
+        if side == "right":
+            gap = (pa.x1, pb.x0 - 0.05)
+            p0, p1 = (gap[0] + 0.25 * (gap[1] - gap[0]), ym), (gap[0] + 0.75 * (gap[1] - gap[0]), ym)
+        elif side == "left":
+            gap = (pb.x1, pa.x0 - 0.05)
+            p0, p1 = (gap[0] + 0.75 * (gap[1] - gap[0]), ym), (gap[0] + 0.25 * (gap[1] - gap[0]), ym)
+        else:  # down
+            p0, p1 = ((pa.x0 + pa.x1) / 2, pa.y0 - 0.075), ((pb.x0 + pb.x1) / 2, pb.y1 + 0.075)
+        fig.add_artist(FancyArrowPatch(p0, p1, transform=fig.transFigure, arrowstyle="-|>", mutation_scale=14,
+                                       lw=1.6, color="0.35"))  # fmt: skip
+
+    for k, side in enumerate(("right", "right", "down", "left", "left")):
+        arrow(axs[k], axs[k + 1], side)
+    fig.savefig(os.path.join(out, "workflow.png"), dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     kind, c1, c2, out = sys.argv[1:5]
     os.makedirs(out, exist_ok=True)
@@ -389,6 +484,8 @@ def main():
     fig_ccf(out1, out2, out, kind)
     fig_dispersion(d1, d2, c1, c2, out, kind)
     fig_inversion(kind, out2, out)
+    if kind == "areal":
+        fig_workflow(kind, cfg1, out1, d1, out2, out)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ bash line/run.sh  /path/to/work_line  8
 | `3_correlations.png` | 第一部分（`lant cc`）在两个频段的互相关随台距排列（叠加真实群速度到时），以及五个代表台距的实测与理论波形逐道对比（Pearson 相关系数 `r`） |
 | `4_dispersion.png` | 实测与真值：第一部分每个台对的 `c`、`U` 与真实基阶曲线；第二部分每个台对每个频率的实测值对真值 |
 | `5_inversion.png` | 第二部分：真实与恢复的 Vs 扰动（叠加真实异常边界与 `r`、斜率）及恢复的 1 km 棋盘（细线为输入的棋盘格） |
+| `workflow.png` | 仅面阵：lant 的各步，每步一幅它的结果（主 README 的流程图） |
 
 工作文件夹里各步骤目录保留 lant 自己的图和日志（见教程）。
 

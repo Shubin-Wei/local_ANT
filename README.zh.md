@@ -12,7 +12,9 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 
 ## 步骤
 
-![local_ANT 处理流程](docs/figures/workflow.zh.svg)
+![local_ANT 处理流程](docs/figures/workflow.png)
+
+*在合成面阵示例（[examples](examples/README.zh.md)）上的各步：层状部分的记录、互相关、F-J 参考和相速度（1–4）；带构造部分 0.06 km 深的三维模型和 1 km 棋盘（5–6）。*
 
 | 命令 | 做什么 | 主要依据 | 结果 |
 |---|---|---|---|
@@ -91,7 +93,6 @@ OUT/<步骤>/data/        结果数据：
 
 ## 文档
 
-- [流程图](docs/workflow.zh.md)：处理流程、输入输出与关键参数
 - [教程](docs/tutorial.zh.md)：每一步怎样运行、检查什么
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
 - [参数](docs/parameters.zh.md)：每个设置、默认值及依据

@@ -12,7 +12,9 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 
 ## Steps
 
-![local_ANT workflow](docs/figures/workflow.svg)
+![local_ANT workflow](docs/figures/workflow.png)
+
+*The steps on the synthetic areal example ([examples](examples/README.md)): records, correlations, F-J reference and phase velocities of its layered part (1–4); the 3-D model and a 1 km checkerboard of its part with structures at 0.06 km depth (5–6).*
 
 | Command | What it does | Main references | Results |
 |---|---|---|---|
@@ -98,7 +100,6 @@ above each `lant` panel), and the recovered 1 km checkerboard at the same depths
 
 ## Documentation
 
-- [Workflow](docs/workflow.md): processing flow, inputs, outputs and key parameters
 - [Tutorial](docs/tutorial.md): how to run each step and what to check
 - [Methods](docs/methods.md): principles, formulas, sources and limits
 - [Parameters](docs/parameters.md): every setting, its default and its basis
