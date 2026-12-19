@@ -173,6 +173,9 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     )
     clean.run(cfg)
     log = (tmp_path / "out" / "1_clean" / "log.txt").read_text()
+    assert (
+        "instrument responses: not removed (data.response is empty: the same instrument is assumed everywhere)" in log
+    )
     assert "station-days read: 0 / 6" in log
     assert [
         line.split("]", 1)[1].strip() for line in log.splitlines() if "currently reading station-days:" in line

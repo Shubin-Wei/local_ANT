@@ -224,7 +224,7 @@ def run(cfg):
                 "removed (%s), pre-filter flat over cc.fmin_hz-cc.fmax_hz %s Hz"
                 % (cfg["data"]["response"], opt["prefilter_hz"])
                 if inv
-                else "not removed (data.response is empty: same instrument everywhere)"
+                else "not removed (data.response is empty: the same instrument is assumed everywhere)"
             )
         )
         raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
