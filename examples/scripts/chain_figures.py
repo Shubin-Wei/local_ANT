@@ -23,16 +23,16 @@ import os
 import sys
 
 import arrays
-import h5py
 import make_waveforms as W
 import matplotlib.pyplot as plt
 import model3d as D
 import modes as M
 import numpy as np
 import obspy
+import score as S
 import yaml
 from scipy.interpolate import RegularGridInterpolator
-from scipy.signal import butter, sosfiltfilt, welch
+from scipy.signal import welch
 
 from lant.plotting.style import PERTURBATION
 
@@ -90,7 +90,7 @@ def fig_setup(kind, out):
     ax.contour(x, x, 100 * D.anomaly(X, Y, 0.35), levels=[5], colors="#4c72b0", linewidths=1.0)
     ax.plot(*xy.T, "^", ms=4.5 if kind == "areal" else 3, mfc="k", mec="w", mew=0.4)
     box = dict(boxstyle="round,pad=0.15", fc="w", ec="none", alpha=0.8)
-    ax.text(-1.0, -2.3, "basin (-30 %)", ha="center", va="top", fontsize=7.5, bbox=box)
+    ax.text(-1.0, -2.95, "basin (-30 %)", ha="center", va="top", fontsize=7.5, bbox=box)
     ax.text(-0.75, -3.6, "fault zone (-15 %)", ha="left", fontsize=7.5, bbox=box)
     ax.text(1.2, 3.05, "buried body, 0.35 km (+10 %)", ha="center", fontsize=7.5, color="#4c72b0", bbox=box)
     ax.set(xlim=(-4, 4), ylim=(-4, 4), aspect="equal", xlabel="East (km)", ylabel="North (km)")
@@ -137,82 +137,124 @@ def fig_raw(kind, cfg, out):
     plt.close(fig)
 
 
-def section(path, band, maxdist, width):
-    """Correlations filtered in band, normalized, averaged in distance bins of width km -> lags, bin centres, image."""
-    with h5py.File(path, "r") as h:
-        ccf, dist, fs, maxlag = h["ccf"][:], h["dist_km"][:], h.attrs["fs"], h.attrs["maxlag"]
-    sos = butter(4, band, btype="band", fs=fs, output="sos")
-    g = sosfiltfilt(sos, ccf, axis=1)
-    g /= np.abs(g).max(axis=1, keepdims=True)
-    edges = np.arange(0, maxdist + width, width)
-    img = np.full((edges.size - 1, g.shape[1]), np.nan)
-    for i in range(edges.size - 1):
-        k = (dist >= edges[i]) & (dist < edges[i + 1])
-        if k.any():
-            img[i] = g[k].mean(0)
-            img[i] /= np.abs(img[i]).max()
-    return np.linspace(-maxlag, maxlag, g.shape[1]), 0.5 * (edges[1:] + edges[:-1]), img
-
-
 def fig_ccf(out_1, out_2, out, kind):
     f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
-    with h5py.File(os.path.join(out_1, "2_cc", "data", "stack.h5"), "r") as h:
-        maxdist = h["dist_km"][:].max()
-    fig, axs = plt.subplots(2, 2, figsize=(7.2, 6.6), sharey=True, gridspec_kw=dict(hspace=0.35, wspace=0.08))
-    for j, (src, what) in enumerate(((out_1, "part 1, from the records"), (out_2, "part 2, from theory"))):
-        for i, band in enumerate(BANDS):
-            ax = axs[i, j]
-            lag, r, img = section(
-                os.path.join(src, "2_cc", "data", "stack.h5"), band, maxdist, 0.05 if kind == "areal" else 0.1
-            )
-            tmax = min(lag[-1], 1.15 * maxdist / np.interp(band[0], f0, u0))
-            img = np.nan_to_num(img)
-            img = np.clip(img / np.percentile(np.abs(img[img != 0]), 98), -1, 1)
-            half = (r[1] - r[0]) / 2
-            im = ax.imshow(img, extent=[lag[0], lag[-1], r[-1] + half, r[0] - half], aspect="auto", cmap="bwr",
-                           vmin=-1, vmax=1, interpolation="bilinear", rasterized=True)  # fmt: skip
-            for fq, ls in ((band[0], "--"), (band[1], ":")):
-                u = np.interp(fq, f0, u0)
-                rr = np.array([0, maxdist])
-                ax.plot(rr / u, rr, "k", ls=ls, lw=0.9, label="r / U(%g Hz)" % fq)
-                ax.plot(-rr / u, rr, "k", ls=ls, lw=0.9)
-            ax.set(xlim=(-tmax, tmax), ylim=(maxdist, 0))
-            ax.xaxis.set_major_locator(plt.MaxNLocator(5, symmetric=True))
-            ax.invert_yaxis()
-            if j == 0:
-                ax.set_ylabel("Distance (km)")
-            if i == 1:
-                ax.set_xlabel("Lag (s)")
-            if i == 0 and j == 0:
-                ax.legend(fontsize=7, loc="lower right", framealpha=0.8)
-            title(ax, "abcd"[2 * i + j], "%s, %g–%g Hz" % (what, *band))
-    cb = fig.colorbar(im, ax=axs, fraction=0.025, pad=0.02, ticks=[-1, 0, 1])
+    width = 0.05 if kind == "areal" else 0.1
+    fig, axs = plt.subplots(2, 2, figsize=(7.6, 6.8), gridspec_kw=dict(hspace=0.38, wspace=0.22))
+    im = None
+    for i, band in enumerate(BANDS):
+        ax = axs[0, i]
+        lags, r, emp, _, _ = S.ccf_bins(out_1, band, width, max_r=None)
+        maxdist = float(r.max() + width / 2)
+        tmax = min(lags[-1], 1.15 * maxdist / np.interp(band[0], f0, u0))
+        img = np.clip(emp / np.percentile(np.abs(emp[emp != 0]), 98), -1, 1)
+        half = (r[1] - r[0]) / 2
+        im = ax.imshow(
+            img,
+            extent=[lags[0], lags[-1], r[-1] + half, r[0] - half],
+            aspect="auto",
+            cmap="bwr",
+            vmin=-1,
+            vmax=1,
+            interpolation="bilinear",
+            rasterized=True,
+        )
+        for fq, ls in ((band[0], "--"), (band[1], ":")):
+            u = np.interp(fq, f0, u0)
+            rr = np.array([0, maxdist])
+            ax.plot(rr / u, rr, "k", ls=ls, lw=0.9, label="r / U(%g Hz)" % fq)
+            ax.plot(-rr / u, rr, "k", ls=ls, lw=0.9)
+        ax.set(xlim=(-tmax, tmax), ylim=(0, maxdist), xlabel="Lag (s)")
+        ax.xaxis.set_major_locator(plt.MaxNLocator(5, symmetric=True))
+        if i == 0:
+            ax.set_ylabel("Distance (km)")
+        ax.legend(fontsize=7, loc="lower right", framealpha=0.85)
+        title(ax, "ab"[i], "part 1 (lant cc), %g–%g Hz" % band)
+    cb = fig.colorbar(im, ax=axs[0, :], fraction=0.022, pad=0.02, ticks=[-1, 0, 1])
     cb.set_label("Normalised amplitude")
-    fig.text(0.45, 0.005, "black: true group arrival of the layered model at the band edges", ha="center", fontsize=8)
-    fig.savefig(os.path.join(out, "3_correlations.png"), bbox_inches="tight", dpi=200)  # images: 200 dpi keep it small
+
+    targets = (
+        ([1.0, 2.0, 3.0, 4.0, 5.0] if kind == "areal" else [0.5, 1.5, 2.5, 3.5, 4.5]),
+        [0.5, 1.0, 1.5, 2.0, 2.5],
+    )
+    for i, (band, r_lim, tlist) in enumerate(zip(BANDS, (None, 3.0), targets)):
+        ax = axs[1, i]
+        lags, r, emp, th, corr = S.ccf_bins(out_1, band, width, max_r=r_lim)
+        tmax = min(lags[-1], 1.15 * max(tlist) / np.interp(band[0], f0, u0) + 1.5 / band[0])
+        win = np.abs(lags) <= tmax
+        yticks, ylabs = [], []
+        for k, rt in enumerate(tlist):
+            idx = int(np.argmin(np.abs(r - rt)))
+            ax.plot(lags[win], k + 0.42 * emp[idx, win], "k", lw=0.85, label="lant cc" if k == 0 else None)
+            ax.plot(lags[win], k + 0.42 * th[idx, win], "C3--", lw=0.85, label="theory" if k == 0 else None)
+            ax.text(
+                tmax * 0.97,
+                k + 0.24,
+                "r=%.2f" % corr[idx],
+                ha="right",
+                va="bottom",
+                fontsize=7,
+                color="0.25",
+                bbox=dict(boxstyle="round,pad=0.08", fc="w", ec="none", alpha=0.8),
+            )
+            yticks.append(k)
+            ylabs.append("%.2f" % r[idx])
+        ax.set(xlim=(-tmax, tmax), ylim=(-0.55, len(tlist) - 0.15), xlabel="Lag (s)")
+        ax.set_yticks(yticks, ylabs)
+        if i == 0:
+            ax.set_ylabel("Distance (km)")
+            ax.legend(fontsize=7, loc="upper left", frameon=False, ncol=2)
+        note = "r <= 3 km, " if r_lim is not None else ""
+        title(ax, "cd"[i], "vs. theory, %g–%g Hz (%smed r=%.2f)" % (*band, note, float(np.median(corr))))
+    fig.savefig(os.path.join(out, "3_correlations.png"), bbox_inches="tight", dpi=200)
     plt.close(fig)
 
 
-def fig_dispersion(d1, d2, cfg_2, out, kind):
+def fig_dispersion(d1, d2, cfg_1, cfg_2, out, kind):
     tab = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))
-    fig, axs = plt.subplots(2, 2, figsize=(7.2, 7.0), gridspec_kw=dict(hspace=0.38, wspace=0.3))
+    out_1 = os.path.join(os.path.dirname(os.path.abspath(cfg_1)), yaml.safe_load(open(cfg_1))["output_dir"])
+    out_2 = os.path.join(os.path.dirname(os.path.abspath(cfg_2)), yaml.safe_load(open(cfg_2))["output_dir"])
+    m1 = S.read_measurements(os.path.join(out_1, "3_disp", "data", "measurements.h5"))
+    s1 = S.dispersion(m1, *S.truth_layered(m1))
+    m2 = S.read_measurements(os.path.join(out_2, "3_disp", "data", "measurements.h5"))
+    s2 = S.dispersion(m2, *S.truth_structures(m2, os.path.dirname(os.path.abspath(cfg_2))))
+    ref = np.loadtxt(os.path.join(out_1, "3_disp", "data", "reference.csv"), delimiter=",", skiprows=2)
+
+    (f0, c0, u0, a0), (f1, c1, u1, a1) = tab[0], tab[1]
+    w1 = np.interp(np.log(f0), np.log(f1), a1**2 * c1 * u1, left=0.0, right=0.0)
+    l1_f = f0[(w1 >= a0**2 * c0 * u0) & (f0 >= d1["frequency_hz"].min()) & (f0 <= d1["frequency_hz"].max())]
+
+    fig, axs = plt.subplots(2, 2, figsize=(7.4, 7.0), gridspec_kw=dict(hspace=0.38, wspace=0.3))
     cv = curves(d1)
+    box = dict(boxstyle="round,pad=0.22", fc="w", ec="0.75", lw=0.6, alpha=0.9)
     for k, (col, name, ti) in enumerate((("c_kms", "c", 1), ("u_kms", "U", 2))):
         ax = axs[0, k]
+        if l1_f.size:
+            ax.axvspan(l1_f[0], l1_f[-1], color="#f3ece0", alpha=0.75, zorder=0)
+            ax.text(np.sqrt(l1_f[0] * l1_f[-1]), 3.06, "L1", ha="center", va="top", fontsize=7, color="0.4")
         n = 0
         for rows in cv.values():
             ok = np.isfinite(rows[col])
             if ok.any():
                 n += 1
-                ax.plot(rows["frequency_hz"][ok], rows[col][ok], color="0.35", lw=0.3, alpha=0.15)
+                ax.plot(rows["frequency_hz"][ok], rows[col][ok], color="0.45", lw=0.3, alpha=0.14)
         for m, ls in ((0, "-"), (1, "--")):
             ax.plot(tab[m][0], tab[m][ti], "C3", ls=ls, lw=1.3, label="true, %s" % ("fundamental", "1st higher")[m])
+        uf = np.unique(d1["frequency_hz"])
+        med = np.array([np.nanmedian(d1[col][d1["frequency_hz"] == fq]) for fq in uf])
+        ok_m = np.isfinite(med)
+        ax.plot(uf[ok_m], med[ok_m], "k", lw=1.2, label="median, measured")
+        if k == 0:
+            ax.plot(ref[:, 0], ref[:, 2], "C0:", lw=1.3, label="F-J reference")
         f = d1["frequency_hz"]
         log_ticks(ax, f.min(), f.max())
         ax.set(xlim=(f.min() / 1.1, f.max() * 1.1), ylim=(0.6, 3.2), xlabel="Frequency (Hz)",
                ylabel="%s (km/s)" % name)  # fmt: skip
-        ax.plot([], [], color="0.35", lw=0.8, label="measured, each pair")
-        ax.legend(fontsize=7, frameon=False)
+        ax.plot([], [], color="0.45", lw=0.8, label="measured, each pair")
+        ax.legend(fontsize=6.8, frameon=False, loc="upper right")
+        _, md, p95, hc = s1[name]["within"]
+        txt = "within: med %.2f%%\np95 %.2f%%" % (md, p95) + ("\nhalf-cycle %.2f%%" % hc if k == 0 else "")
+        ax.text(0.04, 0.05, txt, transform=ax.transAxes, fontsize=7, va="bottom", bbox=box)
         title(ax, "ab"[k], "part 1, %s: %d pairs, %d values" % (name, n, np.isfinite(d1[col]).sum()))
     tr = truth_3d(cfg_2)
     c_t, u_t = np.full(len(d2), np.nan), np.full(len(d2), np.nan)
@@ -227,7 +269,12 @@ def fig_dispersion(d1, d2, cfg_2, out, kind):
         ok = np.isfinite(d2[col]) & np.isfinite(true)
         ax.hist2d(true[ok], d2[col][ok], bins=120, range=((0.6, 3.2), (0.6, 3.2)), cmap="Greys", cmin=1, norm="log")
         ax.plot([0.6, 3.2], [0.6, 3.2], "C3", lw=0.8)
+        ax.plot([0.6, 3.2 / 1.1], [0.66, 3.2], "0.55", ls=":", lw=0.7)
+        ax.plot([0.6 / 0.9, 3.2], [0.6, 3.2 * 0.9], "0.55", ls=":", lw=0.7)
         ax.set(aspect="equal", xlabel="True %s (km/s)" % name, ylabel="Measured %s (km/s)" % name)
+        nw, md, p95, hc = s2[name]["within"]
+        txt = "within (%d):\nmed %.2f%%, p95 %.2f%%" % (nw, md, p95) + ("\nhalf-cycle %.2f%%" % hc if k == 0 else "")
+        ax.text(0.04, 0.95, txt, transform=ax.transAxes, fontsize=7, va="top", bbox=box)
         title(ax, "cd"[k], "part 2, %s of every pair and frequency (%d values)" % (name, ok.sum()))
     fig.suptitle("%s array: measured against true" % kind.capitalize(), fontsize=9, y=0.95)
     fig.savefig(os.path.join(out, "4_dispersion.png"), bbox_inches="tight")
@@ -265,6 +312,7 @@ def fig_inversion(kind, out_2, out):
     _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])  # without the fixed half-space of V
     _, _, _, (Ct,) = model_grid(os.path.join(ck, "model.csv"), [3], masked=False)  # input, outlined everywhere
     rec = np.loadtxt(os.path.join(ck, "recovery.csv"), delimiter=",", skiprows=1)
+    inv_scores = {round(z, 4): (cc, sl) for z, _, cc, sl in S.inversion(out_2)}
     clim = 5 * np.ceil(np.nanmax(np.abs(Ct)) / 5)
 
     def scores(k):  # one depth, or the range over the depths
@@ -299,6 +347,12 @@ def fig_inversion(kind, out_2, out):
                 ax.set(aspect="equal", xlabel="East (km)")
                 if c == 0:
                     ax.set_ylabel("North (km)")
+                if c == 1:
+                    lvls = [lv for lv in (-5, 5) if np.nanmin(t) < lv < np.nanmax(t)]
+                    if lvls:
+                        ax.contour(xf, Yf[:, 0], t, levels=lvls, colors="0.25", linestyles="--", linewidths=0.6)
+                    cc_z, sl_z = inv_scores[round(z, 4)]
+                    ax.set_title("r %.2f, slope %.2f" % (cc_z, sl_z), loc="right", fontsize=7.5)
                 if what is None:  # the checkerboard: input cells outlined
                     ct = RegularGridInterpolator((x, y), Ct[:, :, kz])(pts).reshape(Xf.shape)
                     ax.contour(xf, Yf[:, 0], np.where(inside.reshape(Xf.shape), ct, np.nan), levels=[0],
@@ -310,10 +364,11 @@ def fig_inversion(kind, out_2, out):
                 if c != 0:
                     fig.colorbar(im, cax=fig.add_subplot(gs[r, c + 1])).set_label("dVs (%)")
     else:
-        fig = plt.figure(figsize=(8.0, 7.2))
-        gs = fig.add_gridspec(3, 2, width_ratios=[1, 0.018], wspace=0.06, hspace=0.45)
+        fig = plt.figure(figsize=(8.0, 6.4))
+        gs = fig.add_gridspec(3, 2, width_ratios=[1, 0.018], wspace=0.06, hspace=0.46)
         ky = int(np.argmin(np.abs(y - arrays.LINE_Y)))
-        xf, zf = np.linspace(x[0], x[-1], 300), np.linspace(0, dep[-1], 150)
+        zmax = float(dep_c[-1])
+        xf, zf = np.linspace(x[0], x[-1], 300), np.linspace(0, zmax, 150)
         Xf, Zf = np.meshgrid(xf, zf)
         pts = np.c_[Xf.ravel(), Zf.ravel()]
 
@@ -324,10 +379,21 @@ def fig_inversion(kind, out_2, out):
         t = np.where(np.isfinite(lant), 100 * D.anomaly(Xf, np.full_like(Xf, arrays.LINE_Y), Zf), np.nan)
         lim = 5 * np.ceil(np.nanpercentile(np.abs(t), 99) / 5)
         rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr, dep_c), None, clim))
+        inv_r = [cc for cc, _ in inv_scores.values() if np.isfinite(cc)]
+        inv_s = [sl for _, sl in inv_scores.values() if np.isfinite(sl)]
+        xy_sta, _ = arrays.stations(kind)
         for r, (v, what, vl) in enumerate(rows):
             ax = fig.add_subplot(gs[r, 0])
             im = ax.pcolormesh(xf, zf, v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud", rasterized=True)
-            ax.set(ylim=(dep[-1], 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r == 2 else "")
+            ax.plot(xy_sta[:, 0], np.zeros(len(xy_sta)), "^", ms=2.2, mfc="k", mec="w", mew=0.3, clip_on=False)
+            ax.set(ylim=(zmax, 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r == 2 else "")
+            if r == 1:
+                ax.contour(xf, zf, t, levels=[-5], colors="0.25", linestyles="--", linewidths=0.6)
+                ax.set_title(
+                    "r %.2f–%.2f, slope %.2f–%.2f" % (min(inv_r), max(inv_r), min(inv_s), max(inv_s)),
+                    loc="right",
+                    fontsize=7.5,
+                )
             if what is None:
                 ax.contour(xf, zf, np.where(np.isfinite(lant), sec(Ct, dep_c), np.nan), levels=[0], colors="0.35",
                            linewidths=0.5)  # fmt: skip
@@ -350,7 +416,7 @@ def main():
     fig_setup(kind, out)
     fig_raw(kind, cfg1, out)
     fig_ccf(out1, out2, out, kind)
-    fig_dispersion(d1, d2, c2, out, kind)
+    fig_dispersion(d1, d2, c1, c2, out, kind)
     fig_inversion(kind, out2, out)
 
 

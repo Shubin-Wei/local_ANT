@@ -29,7 +29,6 @@ lant disp -c config.yaml
 # Part 2: correlations through the model with structures, for the same pairs -> disp -> inv -> checker
 python "$S/make_ccfs.py" "$W/part1/config.yaml" "$W/part2"
 cd "$W/part2"
-python "$S/set_config.py" config.yaml "$HERE/settings_part2.yaml"
 lant disp -c config.yaml
 lant inv -c config.yaml
 lant checker -c config.yaml --size 1
