@@ -437,6 +437,12 @@ def on_grid(tr, t0, min_npts):
     return tr
 
 
+def decimation(raw_fs, fs):
+    """The whole factor q = raw_fs / fs, or None: lant clean only decimates."""
+    q = int(round(raw_fs / fs))
+    return q if q >= 1 and abs(raw_fs / fs - q) <= 1e-6 else None
+
+
 def read_day(rows, t0, fs, inv=None, band=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
@@ -449,8 +455,8 @@ def read_day(rows, t0, fs, inv=None, band=None):
     from scipy.signal import butter
 
     raw_fs = rows[0]["fs"]
-    q = int(round(raw_fs / fs))
-    if q < 1 or abs(raw_fs / fs - q) > 1e-6:
+    q = decimation(raw_fs, fs)
+    if q is None:
         raise DataError("raw sampling rate %g Hz is not a whole multiple of clean.fs_hz = %g Hz" % (raw_fs, fs))
     nout = int(round(DAY * fs))
     pad, guard, extra = read_margin(raw_fs, fs, band if inv is not None else None)

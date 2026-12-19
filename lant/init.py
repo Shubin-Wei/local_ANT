@@ -70,6 +70,12 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
         for q in range(1, int(lo) + 1)
         if abs(lo / q - round(lo / q)) < 1e-6 and all(abs(r / (lo / q) - round(r / (lo / q))) < 1e-6 for r in rates)
     ]
+    if not cand and any(R.decimation(r, lo) is None for r in rates):
+        raise ValueError(
+            "the raw sampling rates %s Hz have no common rate that each reaches by a whole factor (lant clean only "
+            "decimates): leave the records of one rate out of the raw folder, or resample them first"
+            % sorted(set(rates))
+        )
     fs = float(round(max(cand))) if cand else float(lo)
     out["clean.fs_hz"] = (
         fs,

@@ -37,7 +37,7 @@ The template follows the processing steps, with data-dependent settings first in
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fs_hz` | init | sampling rate after decimation; a whole fraction of every raw rate. Suggested: the highest whole-number rate reachable from every raw rate by an integer factor. If none is found, init falls back to the lowest raw rate; verify the integer-multiple condition. The cleaned days take stations × days × 86400 × fs × 4 bytes; a lower fs (with `cc.fmax_hz` ≤ 0.4 fs) saves disk and time |
+| `fs_hz` | init | sampling rate after decimation; a whole fraction of every raw rate. Suggested: the highest whole-number rate reachable from every raw rate by an integer factor. If none is found, init takes the lowest raw rate when every rate is a whole multiple of it, and otherwise stops (leave the records of one rate out, or resample them first); lant clean names the stations whose rate is not a whole multiple of `fs_hz` before it reads any day. The cleaned days take stations × days × 86400 × fs × 4 bytes; a lower fs (with `cc.fmax_hz` ≤ 0.4 fs) saves disk and time |
 
 ## cc (step 2)
 

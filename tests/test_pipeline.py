@@ -127,6 +127,15 @@ def test_a_narrower_selection_needs_no_new_cleaning():
     assert _widened(cleaned, now) == ["data.start_date", "data.exclude_stations"]
 
 
+def test_lant_clean_names_the_stations_it_cannot_decimate_before_reading(tmp_path):
+    _records(tmp_path, ["A", "B"], [(0, 0), (1, 0)])
+    data = dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1.5, 3.5])
+    cc = dict(fmin_hz=0.2, fmax_hz=1.2, maxlag_s=20, segment_s=120)
+    with pytest.raises(ValueError, match=r"clean.fs_hz = 3 Hz .*A \(20 Hz\), .*B \(20 Hz\)"):
+        clean.run(_config(tmp_path, data=data, clean=dict(fs_hz=3), cc=cc))
+    assert not list((tmp_path / "out" / "1_clean" / "data").rglob("*.h5"))  # no day read
+
+
 def test_a_model_reference_edited_in_place_or_another_vp_vs_makes_the_measurements_out_of_date(tmp_path):
     model = tmp_path / "reference_model.csv"
     model.write_text("0 1.0\n1 2.0\n")

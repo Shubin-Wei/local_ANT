@@ -206,6 +206,13 @@ def run(cfg):
         names = sorted(recs)
         step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
         opt = settings(cfg)
+        off = ["%s (%g Hz)" % (s, recs[s][0]["fs"]) for s in names if R.decimation(recs[s][0]["fs"], opt["fs"]) is None]
+        if off:
+            raise R.DataError(
+                "sampling rates not a whole multiple of clean.fs_hz = %g Hz (lant clean only decimates): %s; set a "
+                "clean.fs_hz that divides every rate, or leave these stations out (data.exclude_stations)"
+                % (opt["fs"], ", ".join(off))
+            )
         inv = R.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         step.say(
             "instrument responses: %s"

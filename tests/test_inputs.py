@@ -422,6 +422,8 @@ def test_init_suggestions_and_written_file(tmp_path):
     odd = {k: x for k, (x, _) in init.suggest(table, [12.34], (1.0, 3.0))[0].items()}
     assert odd["cc.fmax_hz"] == 4.93  # 0.4 x 12.34 = 4.936 rounded down: within the limit of check_fs
     config.check_fs(odd["clean.fs_hz"], odd["cc.fmax_hz"])
+    with pytest.raises(ValueError, match="no common rate"):  # 12.345 Hz is no whole multiple of 10.123 Hz
+        init.suggest(table, [10.123, 12.345], (1.0, 3.0))
     with pytest.raises(ValueError, match="too narrow"):  # records too coarse for the longest pair
         init.suggest(table, [1.0], (1.0, 3.0))
     assert v["cc.segment_s"] >= 2 * v["cc.maxlag_s"] and 0 < v["cc.fmin_hz"] < v["cc.fmax_hz"]
