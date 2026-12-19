@@ -20,7 +20,7 @@ bash line/run.sh  /path/to/work_line  8
 - **第一部分，层状模型**（速度只随深度变，`scripts/models.txt`）：点源在台阵半径 3 倍的圆盘内均匀分布，模拟 24 小时垂向噪声记录（`scripts/make_waveforms.py`，另加局部噪声、毛刺、缺数和一个无记录的台），然后 `lant init`、`clean`、`cc`、`disp`。展示从原始记录到频散曲线的各步，并与真实曲线对比。
 - **第二部分，带构造的模型**（`scripts/model3d.py`：慢 30 % 的盆地、慢 15 % 的倾斜断裂带、0.35 km 深快 10 % 的隐伏体）：穿过它的记录需要三维波场模拟，因此按理论直接算出同样台对的互相关（`scripts/make_ccfs.py`，噪声来自各个方向），然后 `lant disp`、`inv`、`checker --size 1`。展示反演结果与真实模型的对比。
 
-与 `lant init` 建议值不同的设置在 `settings.yaml`（两部分共用：`disp.fj_points` 取自 `3_disp/figures/fj_reference.png` 的基阶脊线，`inv.weight: 0.5` 取自 `lant lcurve` L 曲线拐角）。
+与 `lant init` 建议值不同的设置在 `settings.yaml`（两部分共用：`disp.fj_points` 取自 `3_disp/figures/fj_reference.png` 的基阶脊线；反演用默认参数）。
 
 ## 五张图（`figures/`，由 `scripts/chain_figures.py` 画）
 

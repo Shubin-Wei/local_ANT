@@ -33,7 +33,7 @@ changes with depth alone:
   `lant disp`, `inv`, `checker --size 1`. It shows the inversion against the true model.
 
 The settings that differ from the suggestions of `lant init` are in `settings.yaml` (both parts: `disp.fj_points` on the
-fundamental ridge of `3_disp/figures/fj_reference.png`, and `inv.weight: 0.5` chosen at the knee of `lant lcurve`).
+fundamental ridge of `3_disp/figures/fj_reference.png`; the inversion uses the default settings).
 
 ## The five figures (`figures/`, written by `scripts/chain_figures.py`)
 
