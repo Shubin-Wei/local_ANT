@@ -93,8 +93,8 @@ def fig_setup(kind, out):
     ax.contour(x, x, 100 * D.anomaly(X, Y, 1.1), levels=[5], colors="#4c72b0", linewidths=1.0)
     ax.plot(*xy.T, "^", ms=4.5 if kind == "areal" else 3, mfc="k", mec="w", mew=0.4)
     box = dict(boxstyle="round,pad=0.15", fc="w", ec="none", alpha=0.8)
-    ax.text(-2.8, -5.6, "basin, 0–0.6 km (-30 %)", ha="center", va="top", fontsize=7.5, bbox=box)
-    ax.text(3.8, -6.4, "fault zone, 0–1.8 km (-20 %)", ha="center", fontsize=7.5, bbox=box)
+    ax.text(-3.5, -5.4, "basin, 0–0.6 km (-30 %)", ha="center", va="top", fontsize=7.5, bbox=box)
+    ax.text(4.0, -7.4, "fault zone, 0–1.8 km (-20 %)", ha="center", fontsize=7.5, bbox=box)
     ax.text(-1.2, 5.2, "buried pluton, 0.6–1.6 km (+15 %)", ha="center", fontsize=7.5, color="#4c72b0", bbox=box)
     ax.set(xlim=(-9, 9), ylim=(-9, 9), aspect="equal", xlabel="East (km)", ylabel="North (km)")
     title(ax, "b", "part 2: %d stations on the structures" % len(names))
@@ -327,13 +327,13 @@ def fig_inversion(kind, out_2, out):
                     if lvls:
                         ax.contour(xf, Yf[:, 0], t, levels=lvls, colors="0.25", linestyles="--", linewidths=0.6)
                     cc_z, sl_z = inv_scores[round(z, 4)]
-                    ax.set_title("r %.2f, slope %.2f" % (cc_z, sl_z), loc="right", fontsize=7.5)
+                    ax.set_title("r %.2f, slope %.2f" % (cc_z, sl_z), loc="right", fontsize=6.8)
                 if what is None:  # the checkerboard: input cells outlined
                     ct = RegularGridInterpolator((x, y), Ct[:, :, kz])(pts).reshape(Xf.shape)
                     ax.contour(xf, Yf[:, 0], np.where(inside.reshape(Xf.shape), ct, np.nan), levels=[0],
                                colors="0.35", linewidths=0.5)  # fmt: skip
                     title(ax, "abcdefghi"[3 * r + 2], "checkerboard")
-                    ax.set_title(scores(kz), loc="right", fontsize=7.5)
+                    ax.set_title(scores(kz), loc="right", fontsize=6.8)
                 else:
                     title(ax, "abcdefghi"[3 * r + c], what)
                 if c != 0:
@@ -476,6 +476,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
 
     ax.loglog(f[b], smooth(amp / np.median(amp)), color="0.55", lw=0.9, label="before whitening")
     ax.loglog(f[b], smooth(w), "k", lw=0.9, label="after")
+    log_ticks(ax, f[b[0]], f[b[-1]])
     ax.set(xlim=(f[b[0]], f[b[-1]]), ylim=(0.05, 20), xlabel="Frequency (Hz)", ylabel="Amplitude")
     ax.legend(fontsize=7.5, loc="lower left", frameon=False)
 
@@ -489,9 +490,19 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     for i, sub in enumerate(shown[:-1]):
         ax.plot(lags, 0.4 * sub / np.abs(sub).max() + i, color="0.5", lw=0.5)
     ax.plot(lags, 0.6 * shown[-1] / np.abs(shown[-1]).max() + len(subs) + 0.3, "k", lw=0.8)
-    ax.text(0.98, 0.02, "%g-%g Hz" % BANDS[0], transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5)
+    ax.text(
+        0.98,
+        0.98,
+        "%g-%g Hz" % BANDS[0],
+        transform=ax.transAxes,
+        ha="right",
+        va="top",
+        fontsize=7.5,
+        bbox=dict(fc="w", ec="none", alpha=0.8, pad=0.5),
+    )
     sub_h = int(round(cfg_1["cc"]["substack_hours"]))
-    ax.set(xlim=(-lim, lim), yticks=list(range(len(subs))) + [len(subs) + 0.3], xlabel="Lag (s)",
+    ax.set(xlim=(-lim, lim), ylim=(-0.6, len(subs) + 0.9), yticks=list(range(len(subs))) + [len(subs) + 0.3],
+           xlabel="Lag (s)",
            yticklabels=["%d-%d h" % (sub_h * i, sub_h * (i + 1)) for i in range(len(subs))] + ["stack"])  # fmt: skip
 
     ax = axs[3]  # 4: FTAN of the symmetric component, with lant's filters and the measured group velocities
