@@ -437,6 +437,38 @@ def on_grid(tr, t0, min_npts):
     return tr
 
 
+def merge_on_grid(traces, t0, raw_fs):
+    """Traces on the sample grid of the day starting at t0 -> the contiguous pieces of their samples, as Stream.merge
+    method -1 then 0: an overlap of identical samples is joined, one where any sample differs becomes a gap.  Each
+    trace is written once into one array of the day, so the time grows with the samples; Stream.merge copies the
+    growing trace at every join, which for a day cut into some 10^5 records of a few seconds takes hours."""
+    import obspy
+
+    k = [int(round((tr.stats.starttime.timestamp - t0) * raw_fs)) for tr in traces]
+    k0 = min(k)
+    n = max(a + tr.stats.npts for a, tr in zip(k, traces)) - k0
+    val = np.zeros(n)
+    have = np.zeros(n, bool)
+    bad = np.zeros(n, bool)
+    for a, tr in sorted(zip(k, traces), key=lambda t: t[0]):
+        s = slice(a - k0, a - k0 + tr.stats.npts)
+        d = np.asarray(tr.data, np.float64)
+        old = have[s]
+        if old.any() and not np.array_equal(val[s][old], d[old]):
+            bad[s] |= old
+        val[s] = np.where(old, val[s], d)
+        have[s] = True
+    good = np.r_[False, have & ~bad, False]
+    edges = np.flatnonzero(np.diff(good.astype(np.int8)))
+    head = {key: traces[0].stats[key] for key in ("network", "station", "location", "channel")}
+    return [
+        obspy.Trace(
+            val[a:b].copy(), dict(head, sampling_rate=raw_fs, starttime=obspy.UTCDateTime(t0 + (k0 + a) / raw_fs))
+        )
+        for a, b in zip(edges[::2], edges[1::2])
+    ]
+
+
 def decimation(raw_fs, fs):
     """The whole factor q = raw_fs / fs, or None: lant clean only decimates."""
     q = int(round(raw_fs / fs))
@@ -481,11 +513,8 @@ def read_day(rows, t0, fs, inv=None, band=None):
                         p.data = np.ma.masked_invalid(p.data)
                         parts = p.split()
                     st.extend([x for x in (on_grid(x, t0, 2 * guard + 1) for x in parts) if x is not None])
-    if len(st) > 1:
-        st.merge(method=-1)  # identical overlaps joined; differing overlaps become gaps below
-        st.merge(method=0, fill_value=None)
     pieces = []
-    for tr in st.split():
+    for tr in merge_on_grid(st, t0, raw_fs) if len(st) else []:
         for p in [tr] if inv is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
                 continue

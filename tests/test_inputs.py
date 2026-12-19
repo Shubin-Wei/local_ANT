@@ -1055,3 +1055,23 @@ def test_progress_past_the_99th_iteration():
         p.write("computing sensitivity matrix...\n")
     p.write("**th iteration...\n mean,std_devs and rms of residual after weighting:   1.0  2.0  3.0\n")
     assert said[-1].startswith("  iteration 100: residuals")
+
+
+def test_a_day_cut_into_many_overlapping_records_merges_in_one_pass():
+    """Identical overlaps are joined and differing ones become gaps, as Stream.merge; 20 000 records of 1 s take
+    well under a second (Stream.merge copies the growing trace at every join: minutes)."""
+    import time
+
+    import obspy
+
+    fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
+    x = np.arange(20000 * 20 + 40, dtype=np.float64)
+    head = dict(network="XX", station="A", location="", channel="DPZ", sampling_rate=fs)
+    traces = [obspy.Trace(x[20 * i : 20 * i + 22].copy(), dict(head, starttime=obspy.UTCDateTime(t0 + i))) for i in
+              range(20000)]  # fmt: skip
+    traces[100].data[-1] += 1  # a disagreeing sample in the overlap of records 100 and 101
+    start = time.time()
+    pieces = records.merge_on_grid(traces, t0, fs)
+    assert time.time() - start < 5
+    assert [(round(p.stats.starttime.timestamp - t0, 3), p.stats.npts) for p in pieces] == [(0, 2020), (101.1, 397980)]
+    assert np.array_equal(pieces[1].data, x[2022:400002])
