@@ -22,7 +22,7 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 | `lant cc` | 分段（去掉含缺数的段，以及去趋势后峰值超过台站日各段 RMS 中位数 `cc.max_over_std` 倍的段）、谱白化（互相干，弱频点除以 11 个频点的滑动平均）、每个台对的互相关、稳健叠加；噪声方向图 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021)；Stehly et al. (2006) | `2_cc` |
 | `lant disp` | 参考曲线（台阵 F-J 谱、一维模型或曲线文件）；对称分量（`disp.branch: stronger` 时为每个台对较强的一支）的两台法相速度和群速度、刀切误差和质量控制 | Wang et al. (2019)；Levshin & Ritzwoller (2001)；Lin et al. (2008) | `3_disp` |
 | `lant inv` | 一维起始模型；基于射线追踪的相速度和/或群速度走时三维直接反演 | Fang et al. (2015)（DSurfTomo 的方法） | `4_inv` |
-| `lant checker` | 棋盘分辨率检验 | Rawlinson & Spakman (2016) | `5_checker_*` |
+| `lant checker` | 棋盘分辨率检验 | Rawlinson & Spakman (2016) | `5_checker_<size>km` |
 
 ## 安装
 
@@ -70,10 +70,10 @@ OUT/<步骤>/data/        结果数据：
   2_cc      stack.h5, days/*.h5（子叠加）
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker model.csv, recovery.csv
+  5_checker_<size>km  model.csv, recovery.csv
 ```
 
-大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
+使用 `--flip-depth` 时，棋盘目录名另加 `_flip<depth>km` 后缀。大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
 
 ## 示例
 

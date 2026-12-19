@@ -213,6 +213,32 @@ def test_path_too_long_for_the_cycle_count_is_not_measured():
     assert ((r["reason"] & D.REASONS["cycle_ambiguous"]) > 0).any()
 
 
+def test_rejection_figure_counts_only_the_first_reason(tmp_path, monkeypatch):
+    from matplotlib.axes import Axes
+
+    from lant.plotting import disp_figures
+
+    r = D.REASONS
+    phase = np.array([[0, 0], [r["path_short"] | r["snr"], 0], [r["snr"], r["snr"]], [r["no_data"]] * 2])
+    group = np.array(
+        [[0, 0], [r["no_reference"] | r["jackknife"], 0], [r["jackknife"], r["jackknife"]], [r["no_data"]] * 2]
+    )
+    layers = []
+    monkeypatch.setattr(Axes, "stackplot", lambda ax, f, share, **kwargs: layers.append(share))
+    disp_figures.rejections(
+        dict(reason=phase, reason_u=group),
+        phase == 0,
+        group == 0,
+        np.array([1.0, 2.0]),
+        str(tmp_path / "rejections"),
+        50,
+    )
+    assert len(layers) == 2
+    for share in layers:
+        np.testing.assert_allclose(share, 100 * np.array([[1, 2], [1, 0], [1, 1]]) / 3)
+        np.testing.assert_allclose(share.sum(axis=0), 100)
+
+
 def test_jackknife_of_identical_substacks_is_zero_and_rejection_works():
     dist = np.array([4.0])
     freqs = grid_freqs(1.0, 8.0)

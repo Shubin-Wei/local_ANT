@@ -469,3 +469,32 @@ def test_whitening_width_follows_the_segment_frequency_spacing():
     slow_ccf, slow_count, *_ = day_ccf(data, ok, iu, ju, slower, 1)
     np.testing.assert_array_equal(slow_count, count)
     np.testing.assert_allclose(slow_ccf, ccf, atol=1e-7, rtol=1e-6)
+
+
+def test_ccf_time_figure_signal_and_noise_windows(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import h5py
+    from matplotlib.axes import Axes
+
+    from lant.plotting import cc_figures
+
+    fs, maxlag = 10.0, 10.0
+    x = np.random.default_rng(0).standard_normal((2, 201))
+    step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name))
+    with h5py.File(step.path("stack.h5"), "w") as h:
+        h.attrs["notches_hz"] = "[]"
+    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x, np.ones(2), ["day 1", "day 2"]))
+    spans = []
+    axvspan = Axes.axvspan
+
+    def span(ax, a, b, **kwargs):
+        spans.append((a, b, kwargs["color"]))
+        return axvspan(ax, a, b, **kwargs)
+
+    monkeypatch.setattr(Axes, "axvspan", span)
+    cc_figures.sub_stacks(
+        step, 0, "A_B", 4.0, np.array([[100.0, 30.0], [100.04, 30.0]]), fs, maxlag, (1.0, 2.0), (4.0, 2.0), 50
+    )
+    assert spans == [(-1, -2, "0.8"), (-4, -6, "#cfe3f5"), (1, 2, "0.8"), (4, 6, "#cfe3f5")]
+    assert (tmp_path / "ccf_time_A_B.png").exists()

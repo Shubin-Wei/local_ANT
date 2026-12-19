@@ -22,7 +22,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 | `lant cc` | segments (those with gaps, or with a detrended peak above `cc.max_over_std` × the median segment RMS of the station-day, left out), spectral whitening (cross-coherence, weak bins by the running mean over 11 frequency bins), correlation of every station pair, robust stack; noise-direction figure | Bensen et al. (2007); Seats et al. (2012); Xu et al. (2021); Stehly et al. (2006) | `2_cc` |
 | `lant disp` | reference curve (array F-J spectrum, a 1-D model or a curve file); two-station phase and group velocities of the symmetric component (or, with `disp.branch: stronger`, of each pair's stronger branch) with jackknife errors and quality control | Wang et al. (2019); Levshin & Ritzwoller (2001); Lin et al. (2008) | `3_disp` |
 | `lant inv` | 1-D starting model; direct 3-D inversion of the phase and/or group travel times with ray tracing | Fang et al. (2015) (the method of DSurfTomo) | `4_inv` |
-| `lant checker` | checkerboard resolution test | Rawlinson & Spakman (2016) | `5_checker_*` |
+| `lant checker` | checkerboard resolution test | Rawlinson & Spakman (2016) | `5_checker_<size>km` |
 
 ## Install
 
@@ -70,10 +70,10 @@ OUT/<step>/data/      the results:
   2_cc      stack.h5, days/*.h5 (sub-stacks)
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_checker model.csv, recovery.csv
+  5_checker_<size>km  model.csv, recovery.csv
 ```
 
-Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.
+With `--flip-depth`, the checkerboard folder has an additional `_flip<depth>km` suffix. Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked correlations as SAC files. `4_inv/data/dsurftomo/` is a project in DSurfTomo's format.
 
 ## Examples
 

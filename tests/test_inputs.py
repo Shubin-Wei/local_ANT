@@ -727,6 +727,8 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
     from lant.inversion import checker
     from lant.inversion import project as P
 
+    assert checker.folder(1.5, None) == "5_checker_1.5km"
+    assert checker.folder(1.5, 0.3) == "5_checker_1.5km_flip0.3km"
     g = P.grid([(30.0, 100.0), (30.02, 100.02)], 0.25)
     z = np.array([0.0, 0.2, 0.5, 1.0])
     with pytest.raises(config.ConfigError, match="at least twice the grid spacing"):

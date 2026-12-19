@@ -81,6 +81,8 @@ def test_vs_model_keeps_the_fixed_half_space_below_the_inverted_nodes(tmp_path):
     full, dws_full = with_half_space(folder, a, dws)
     assert np.allclose(np.unique(full[:, 2]), p.depths)  # every depth node, the last one too
     n = (p.control.nx - 2) * (p.control.ny - 2)
+    assert full.shape[0] == n * p.control.nz
+    assert (np.unique(full[:, 2], return_counts=True)[1] == n).all()
     assert np.array_equal(full[-n:, :2], a[:n, :2]) and np.allclose(full[-n:, 3], p.vs[-1, 1:-1, 1:-1].ravel())
     assert np.array_equal(dws_full[-n:], np.zeros(n))
 
