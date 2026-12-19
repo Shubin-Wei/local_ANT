@@ -471,7 +471,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
 
     from lant.step import Step
 
-    cfg = {"output_dir": str(tmp_path), "_file": "my.yaml", "data": {}}
+    cfg = {"output_dir": str(tmp_path), "_file": "my.yaml", "data": {}, "disp": {"reference": "fj"}}
     with pytest.raises(ValueError) as e:
         with Step(cfg, "3_disp", ["data"]):
             print("a warning", file=sys.stderr)

@@ -280,6 +280,12 @@ def check_velocity_range(cfg):
         raise ConfigError("data.velocity_range_kms must be [slowest, fastest] in km/s")
 
 
+def check_vp_vs(cfg):
+    r = cfg["inv"]["vp_vs_ratio"]
+    if r is not None and not float(r) >= math.sqrt(2):
+        raise ConfigError("inv.vp_vs_ratio must be at least 1.414 (a Poisson ratio >= 0), or null: Brocher (2005)")
+
+
 def check_disp(cfg):
     require(cfg, "output_dir", "data.velocity_range_kms")
     check_velocity_range(cfg)
@@ -298,6 +304,14 @@ def check_disp(cfg):
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
     if d["reference"] != "fj" and not os.path.isfile(d["reference_file"]):
         raise ConfigError("disp.reference_file not found: %s" % d["reference_file"])
+    out = os.path.realpath(cfg["output_dir"]) + os.sep
+    if d["reference"] != "fj" and os.path.realpath(d["reference_file"]).startswith(out):
+        raise ConfigError(
+            "disp.reference_file is inside output_dir, where later runs rewrite it (lant inv: vs_model.csv): "
+            "use a copy beside the configuration"
+        )
+    if d["reference"] == "model":  # the phase velocities of the reference model
+        check_vp_vs(cfg)
     if d["fj_smoothness"] < 0:
         raise ConfigError("disp.fj_smoothness must be non-negative")
     band = d["fj_band_hz"]
@@ -350,8 +364,7 @@ def check_inv(cfg):
     lo, hi = v["vs_min_kms"], v["vs_max_kms"]
     if any(v is not None and float(v) <= 0 for v in (lo, hi)) or (None not in (lo, hi) and float(hi) <= float(lo)):
         raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
-    if v["vp_vs_ratio"] is not None and not float(v["vp_vs_ratio"]) >= math.sqrt(2):
-        raise ConfigError("inv.vp_vs_ratio must be at least 1.414 (a Poisson ratio >= 0), or null: Brocher (2005)")
+    check_vp_vs(cfg)
     if not isinstance(cfg["plots"]["sections"], bool):
         raise ConfigError("plots.sections must be true or false")
 

@@ -127,6 +127,27 @@ def test_a_narrower_selection_needs_no_new_cleaning():
     assert _widened(cleaned, now) == ["data.start_date", "data.exclude_stations"]
 
 
+def test_a_model_reference_edited_in_place_or_another_vp_vs_makes_the_measurements_out_of_date(tmp_path):
+    model = tmp_path / "reference_model.csv"
+    model.write_text("0 1.0\n1 2.0\n")
+    data, disp = dict(velocity_range_kms=[1.0, 3.0]), dict(reference="model", reference_file="reference_model.csv")
+    cfg = _config(tmp_path, data=data, disp=disp)
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc"), ("3_disp", "disp")):
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    need(cfg, "3_disp")
+    with pytest.raises(StepError, match=r"inv.vp_vs_ratio changed since `lant disp`"):
+        need(_config(tmp_path, data=data, disp=disp, inv=dict(vp_vs_ratio=1.8)), "3_disp")
+    model.write_text("0 1.1\n1 2.0\n")
+    with pytest.raises(StepError, match=r"disp.reference_file \(its contents\) changed since `lant disp`"):
+        need(cfg, "3_disp")
+    inside = tmp_path / "out" / "4_inv" / "data" / "vs_model.csv"
+    inside.parent.mkdir(parents=True)
+    inside.write_text("0 1.0\n")  # rewritten by every lant inv: a reference only as a copy
+    with pytest.raises(config.ConfigError, match="inside output_dir"):
+        config.check_disp(_config(tmp_path, data=data, disp=dict(disp, reference_file=str(inside))))
+
+
 def test_sac_files_start_at_the_lag_of_their_first_sample(tmp_path):
     """b was -maxlag from the settings: with maxlag x fs not whole (2.1 s at 4 Hz: 8 samples, 2.0 s) zero lag fell
     0.1 s off its sample."""

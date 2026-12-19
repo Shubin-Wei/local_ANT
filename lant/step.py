@@ -66,6 +66,15 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
 }
 
 
+def step_inputs(cfg, folder):
+    """INPUTS[folder]; lant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
+    velocities)."""
+    out = dict(INPUTS.get(folder, {}))
+    if folder == "3_disp" and cfg["disp"]["reference"] == "model":
+        out["inv"] = ["vp_vs_ratio"]
+    return out
+
+
 class StepError(RuntimeError):
     pass
 
@@ -79,13 +88,18 @@ def files_sha1(files):
     return h.hexdigest()
 
 
-def input_files(cfg):
-    """SHA-1 of the station table and of the response files: edited in place under the same name, they make the
-    results of lant clean (and its station coordinates, which the later steps use) out of date."""
+def input_files(cfg, folder="1_clean"):
+    """SHA-1 of the files a step reads besides the configuration: edited in place under the same name, they make its
+    results out of date.  lant clean: the station table and the response files (its station coordinates are used by
+    the later steps); lant disp: a model or curve reference."""
     from .records import response_files
 
     d = cfg["data"]
     out = {}
+    if folder == "3_disp" and cfg["disp"]["reference"] != "fj":
+        out["disp.reference_file"] = files_sha1([cfg["disp"]["reference_file"]])
+    if folder != "1_clean":
+        return out
     if d["station_file"]:  # (the later steps do not need the settings of lant clean)
         out["data.station_file"] = files_sha1([d["station_file"]])
     if d["response"]:
@@ -153,7 +167,8 @@ class Step:
         self.environment = _environment()
         before = list(STEPS)[: list(STEPS).index(folder)] if folder in STEPS else list(STEPS)  # 5_checker: all
         self.upstream = {f: _finished(cfg, f) for f in before}
-        self.files = input_files(cfg) if folder == "1_clean" else None
+        self.folder = folder
+        self.files = input_files(cfg, folder)
 
     def __enter__(self):
         os.makedirs(self.figures, exist_ok=True)
@@ -218,6 +233,9 @@ class Step:
 
     def _write_params(self):
         out = {s: self.cfg[s] for s in self.sections}
+        for sec, keys in step_inputs(self.cfg, self.folder).items():
+            if keys and sec not in out:  # single keys of another section (lant disp: inv.vp_vs_ratio)
+                out[sec] = {k: self.cfg[sec][k] for k in keys}
         out["derived"] = self.derived
         if self.constants:
             out["constants"] = self.constants
@@ -283,14 +301,14 @@ def need(cfg, folder, *parts):
             raise StepError("the last `lant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
         changed = [
             "%s.%s" % (sec, k)
-            for sec, keys in INPUTS[f].items()
+            for sec, keys in step_inputs(cfg, f).items()
             for k in (keys or cfg[sec])
             if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
         ]
         if f == "1_clean":
             changed += _widened(rec.get("data", {}), _plain(cfg["data"]))
-            was = rec.get("input_files_sha1", {})  # (not recorded before lant 3.4.2)
-            changed += ["%s (its contents)" % k for k, v in input_files(cfg).items() if k in was and was[k] != v]
+        was = rec.get("input_files_sha1", {})  # (not recorded before lant 3.4.2, for lant disp before 3.6.0)
+        changed += ["%s (its contents)" % k for k, v in input_files(cfg, f).items() if k in was and was[k] != v]
         if changed:
             raise StepError("%s changed since `lant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
         if started is not None and rec["finished"] > started:

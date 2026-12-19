@@ -62,7 +62,7 @@
 |---|---|---|
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带；`null`：互相关频带向内收，使端点滤波器的半增益点在带内，f_c (1 ∓ √(ln 2/α))，取落入该范围的首尾 1-2-5 网格频点。测量频率取带内的 1-2-5 网格：在 1–2、2–5、5–10 × 10^k Hz 各段内以该段下端的十分之一为步长（1.0、1.1、… 1.9、2.0、2.2、… 4.8、5.0、5.5、… 9.5、10 Hz），相邻相差 4–10 %，接近 AFTAN 和 EGFAnalysisTimeFreq 对数等间隔网格的相对间距，取整齐的数；反演每隔五个取一个（1、1.5、2、3、4、5、7.5 × 10^k Hz），并按方法第 6 节的规则保留远离网格的端点 |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维 Vs 模型）、`file`（一条曲线），见方法第 4 节 |
-| `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv`（三维：每个台对取模型沿其直线路径的慢度平均后倒数得到相速度，Levshin & Ritzwoller 2001）；`file`：`frequency_Hz c_km/s` |
+| `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv` 放在 `output_dir` 之外的副本（三维：每个台对取模型沿其直线路径的慢度平均后倒数得到相速度，Levshin & Ritzwoller 2001；模型的相速度按 `inv.vp_vs_ratio` 计算）；`file`：`frequency_Hz c_km/s`。改动该文件，或模型参考时改动 `inv.vp_vs_ratio`，已有测量即过期 |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取） |
 | `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
 | `fj_points` | `null` | 从 `fj_reference.png` 读取基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`。所有引导点共同约束一条 F-J 脊。脊连续时可以只给一个点 |
