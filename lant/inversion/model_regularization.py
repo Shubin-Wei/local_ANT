@@ -10,11 +10,15 @@ on the relative perturbation u = (m - m0) / m0 of the model itself ("jumping", S
 
 where du = dv / m0, W2 = sum(W^2), w is the dimensionless smoothing weight, z_ratio scales vertical smoothing
 relative to horizontal, and d is the damping towards the starting model m0. D_h takes horizontal first differences
-and B is diagonal. Both use the square root of the node's depth support divided by the median inverted interval,
+times (lambda / 3) / h, lambda the median wavelength of the data and h the grid spacing: the change of the perturbation
+over a third of a wavelength, so that a smooth model costs the same on any grid (the discrete form of the gradient
+of Constable et al. 1987); B is diagonal. Both use the square root of the node's depth support divided by the median inverted interval,
 capped at one. D_z penalizes changes in vertical slope, with reflecting boundaries on the inverted interval.
 """
 
 import numpy as np
+
+from .project import KM_PER_DEG
 
 F = np.float32
 VERTICAL_RATIO = 0.5
@@ -41,11 +45,23 @@ def _vertical_stencils(depths):
     return centre, boundary
 
 
-def smoothing_operator(nvx, nvz, nzu, z_ratio=1.0, *, depths=None):
-    """Horizontal first differences and vertical slope changes in sparse row form."""
+def smoothing_scale(project):
+    """(median wavelength of the travel times / 3) / grid spacing: the horizontal first differences of neighbouring
+    nodes grow with their spacing; times this, they are the change over a third of a wavelength."""
+    c, m = project.control, project.measurements
+    period = np.zeros(m.observed.size)
+    for (k, s, _), (_, _, row) in m.receivers.items():
+        period[int(row)] = c.periods_all[m.period[k, s] - 1]
+    used = period > 0  # the rows the data file assigned to a source line
+    wavelength = np.asarray(m.distance, np.float64)[used] / np.asarray(m.observed, np.float64)[used] * period[used]
+    return float(np.median(wavelength) / 3 / (float(c.dvxd) * KM_PER_DEG))
+
+
+def smoothing_operator(nvx, nvz, nzu, z_ratio=1.0, *, depths=None, h_scale=1.0):
+    """Horizontal first differences (times h_scale, smoothing_scale) and vertical slope changes in sparse row form."""
     node = np.arange(nzu * nvz * nvx).reshape(nzu, nvz, nvx)
     pair = np.array([1.0, -1.0])
-    horizontal = np.ones(nzu) if depths is None else depth_weights(depths)
+    horizontal = h_scale * (np.ones(nzu) if depths is None else depth_weights(depths))
     horizontal_weights = horizontal[:, None, None, None] * pair
     stencils = [
         (np.stack((node[:, :, :-1], node[:, :, 1:]), axis=-1), horizontal_weights),
@@ -77,10 +93,10 @@ def smoothing_operator(nvx, nvz, nzu, z_ratio=1.0, *, depths=None):
 class Regularization:
     """Relative-perturbation smoothing and damping for one 3-D inversion."""
 
-    def __init__(self, nvx, nvz, nzu, m0, weight, damping=0.0, z_ratio=VERTICAL_RATIO, *, depths=None):
+    def __init__(self, nvx, nvz, nzu, m0, weight, damping=0.0, z_ratio=VERTICAL_RATIO, *, depths=None, h_scale=1.0):
         self.n = nvx * nvz * nzu
         self.s_rows, self.s_cols, self.s_vals, self.n_smooth = smoothing_operator(
-            nvx, nvz, nzu, z_ratio=z_ratio, depths=depths
+            nvx, nvz, nzu, z_ratio=z_ratio, depths=depths, h_scale=h_scale
         )
         self.m0 = np.asarray(m0, np.float64).ravel()
         self.inv_m0 = 1.0 / np.maximum(self.m0, 1e-6)

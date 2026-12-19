@@ -87,7 +87,7 @@ inv:
   grid_km: null                 # horizontal node spacing (km); null: median wavelength / 3, rounded down
   depths_km: null               # depth nodes (km), starting at 0; null: derive from median dispersion
   start_model_file: null        # depth_km Vs_km/s; null: invert median dispersion curves
-  weight: 0.2                   # dimensionless smoothing weight; inspect misfit and use a smoothing-weight sweep
+  weight: 0.15                  # dimensionless smoothing weight (independent of the grid spacing); inspect misfit and use a smoothing-weight sweep
 
   # ADVANCED — solver and model bounds
   iterations: 6                 # number of 3-D inversion iterations

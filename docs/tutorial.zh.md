@@ -120,7 +120,7 @@ lant inv -c my.yaml
 lant lcurve -c my.yaml
 ```
 
-检查 `output/5_lcurve/figures/lcurve.png`。折中曲线拐角处（红圈）的权重为 `inv.weight`（默认 0.2）的候选值；灰色点的残差和粗糙度都大于另一权重，没有收敛，不参与找拐角。检查对应残差，设置权重后重新反演。每个权重需运行一次反演。
+检查 `output/5_lcurve/figures/lcurve.png`。折中曲线拐角处（红圈）的权重为 `inv.weight`（默认 0.15）的候选值；灰色点的残差和粗糙度都大于另一权重，没有收敛，不参与找拐角。检查对应残差，设置权重后重新反演。每个权重需运行一次反演。
 
 ## 5. 测试空间分辨率
 

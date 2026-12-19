@@ -92,7 +92,7 @@ from . import dsurf_format as fmt
 from . import dsurf_input, dsurf_kernels, dsurf_system
 from .dsurf_forward import SYNTHETIC_DICING, forward
 from .least_squares import solve
-from .model_regularization import Regularization
+from .model_regularization import Regularization, smoothing_scale
 
 F = np.float32
 # main.f90 lines 521-526: largest velocity change per iteration, km/s.
@@ -327,8 +327,17 @@ def run(
             true_vs = dsurf_input.read_true_model(directory / "MOD.true", c.nx, c.ny, c.nz)
             noise_file = directory / NOISE_FILE if (directory / NOISE_FILE).exists() else None
             obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file)
+        h_scale = smoothing_scale(project)
+        out.say(" horizontal smoothing over a third of the median wavelength: grid differences x %.3f" % h_scale)
         reg = Regularization(
-            c.nx - 2, c.ny - 2, c.nz - 1, project.vs[:-1, 1:-1, 1:-1].copy(), c.weight, c.damp, depths=depths
+            c.nx - 2,
+            c.ny - 2,
+            c.nz - 1,
+            project.vs[:-1, 1:-1, 1:-1].copy(),
+            c.weight,
+            c.damp,
+            depths=depths,
+            h_scale=h_scale,
         )
         timings = [
             _iteration(

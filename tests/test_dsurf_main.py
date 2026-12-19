@@ -161,6 +161,16 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
 
 
+def test_the_smoothing_scale_follows_the_grid_spacing(tmp_path):
+    from lant.inversion import dsurf_input
+    from lant.inversion.model_regularization import smoothing_scale
+
+    pr = dsurf_input.read_project(project(tmp_path))
+    s = smoothing_scale(pr)
+    pr.control.dvxd = pr.control.dvxd * 2  # a grid twice as coarse: half the scale
+    assert s > 0 and np.isclose(smoothing_scale(pr), s / 2, rtol=1e-6)
+
+
 def test_the_corner_of_an_l_curve():
     from lant.inversion.lcurve import corner, dominated
 

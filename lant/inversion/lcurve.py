@@ -24,12 +24,12 @@ from .. import resources
 from ..step import Step, data_dir, need
 from . import dsurf_input
 from . import project as P
-from .model_regularization import VERTICAL_RATIO, smoothing_operator
+from .model_regularization import VERTICAL_RATIO, smoothing_operator, smoothing_scale
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
 FOLDER = "5_lcurve"
-WEIGHTS = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0)  # a factor of 2-2.5 apart over two decades around the default 0.2
+WEIGHTS = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0)  # a factor of 2-2.5 apart over two decades around the default 0.15
 
 
 def roughness(pdir):
@@ -39,7 +39,7 @@ def roughness(pdir):
     m0 = np.asarray(pr.vs[:-1, 1:-1, 1:-1], np.float64).ravel()
     m = np.loadtxt(os.path.join(pdir, "DSurfTomo.inMeasure.dat"), ndmin=2)[:, 3]  # the same node order
     rows, cols, vals, n_smooth = smoothing_operator(
-        c.nx - 2, c.ny - 2, c.nz - 1, z_ratio=VERTICAL_RATIO, depths=pr.depths
+        c.nx - 2, c.ny - 2, c.nz - 1, z_ratio=VERTICAL_RATIO, depths=pr.depths, h_scale=smoothing_scale(pr)
     )
     u = (m - m0) / np.maximum(m0, 1e-6)
     du = np.zeros(n_smooth)

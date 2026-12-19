@@ -120,7 +120,7 @@ If the model is too rough or overly smooth, run a smoothing-weight sweep:
 lant lcurve -c my.yaml
 ```
 
-Inspect `output/5_lcurve/figures/lcurve.png`. The corner of the trade-off curve (red circle) is a candidate value for `inv.weight` (default 0.2); grey points, whose residual and roughness are both larger than another weight's, did not converge and are left out. Review the corresponding residuals, set the weight and rerun inversion. Each trial costs an inversion.
+Inspect `output/5_lcurve/figures/lcurve.png`. The corner of the trade-off curve (red circle) is a candidate value for `inv.weight` (default 0.15); grey points, whose residual and roughness are both larger than another weight's, did not converge and are left out. Review the corresponding residuals, set the weight and rerun inversion. Each trial costs an inversion.
 
 ## 5. Test spatial resolution
 

@@ -78,3 +78,15 @@ def test_damping_rows_pull_towards_the_starting_model():
     np.add.at(A, (rows, cols), vals)
     dv = np.linalg.lstsq(A[12:], rhs[12:], rcond=None)[0]
     assert np.allclose(m.ravel() + dv, 2.0, atol=1e-6)
+
+
+def test_a_smooth_model_costs_the_same_horizontal_smoothing_on_any_grid():
+    wavelength = 0.6  # km: the differences are taken over a third of it, whatever the spacing h
+    cost = []
+    for h, nx in ((0.1, 21), (0.2, 11)):
+        u = 0.1 * np.arange(nx) * h  # +10 % per km along x
+        rows, cols, vals, n = model_regularization.smoothing_operator(nx, 1, 1, h_scale=wavelength / 3 / h)
+        du = np.zeros(n)
+        np.add.at(du, rows, vals * u[cols])
+        cost.append(np.mean(du**2))
+    assert np.isclose(cost[0], cost[1]) and np.isclose(cost[0], (0.1 * wavelength / 3) ** 2)
