@@ -230,11 +230,15 @@ def rlowess(x, y, span=0.3, robust=5):
     """Robust locally weighted linear regression (lowess, Cleveland 1979), as MATLAB's smooth(x, y, span, 'rlowess'):
     each value is a straight line fitted by weighted least squares to its nearest ceil(span n) points, at least MIN_NEAR, with tricube
     weights of the distance; then `robust` refits with bisquare weights of the residuals (zero beyond 6 median
-    absolute residuals), which takes isolated outliers out."""
+    absolute residuals), which takes isolated outliers out.  As Cleveland's lowest (the lowess of R): a value whose
+    neighbours all weigh nothing keeps its own, and where the weighted neighbours are too close in x for a line
+    (spread below 0.001 of the range of x) their weighted mean is taken.  The median residual is that of all values,
+    so a robust refit can weigh every neighbour of a scattered end of an otherwise smooth curve down to zero."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     n = len(x)
     k = min(n, max(MIN_NEAR, int(np.ceil(span * n))))
     near = np.argsort(np.abs(x[:, None] - x[None, :]), axis=1, kind="stable")[:, :k]
+    tiny = 1e-3 * (x.max() - x.min())
     rw = np.ones(n)
     out = np.empty(n)
     for it in range(robust + 1):
@@ -242,12 +246,20 @@ def rlowess(x, y, span=0.3, robust=5):
             j = near[i]
             d = np.abs(x[j] - x[i])
             w = (1 - (d / d.max()) ** 3) ** 3 * rw[j] if d.max() > 0 else rw[j]
-            sw = np.sqrt(w)
-            A = np.vander(x[j] - x[i], 2) * sw[:, None]
-            out[i] = np.linalg.lstsq(A, y[j] * sw, rcond=None)[0][-1]
+            if w.sum() <= 0:
+                out[i] = y[i]
+                continue
+            w = w / w.sum()
+            dx = x[j] - x[i]
+            mean = np.sum(w * dx)
+            spread = np.sum(w * (dx - mean) ** 2)
+            fit = np.sum(w * y[j])  # the weighted mean, or the line at x[i] below
+            if np.sqrt(spread) > tiny:
+                fit += np.sum(w * (dx - mean) * y[j]) / spread * (0.0 - mean)
+            out[i] = fit
         r = y - out
         mad = np.median(np.abs(r))
-        if mad == 0:
+        if 6 * mad < 1e-7 * np.mean(np.abs(y)):  # a fit to rounding error (lowest of R): no outlier to weigh down
             break
         u = r / (6 * mad)
         rw = np.where(np.abs(u) < 1, (1 - u**2) ** 2, 0.0)

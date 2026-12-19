@@ -361,19 +361,31 @@ def test_guided_ridge_uses_the_later_guide_across_a_gap():
     np.testing.assert_allclose(traced[12:], slow[12:], atol=0.012)
 
 
+def test_rlowess_stays_within_the_values_at_a_scattered_end_of_a_smooth_curve():
+    """A smooth curve whose few long-period values scatter: the median residual of all values is tiny, the robust
+    refit weighs every neighbour of the scattered end down to zero, and a line through what is left was undetermined
+    (the least-squares minimum-norm intercept fell towards 0: 2.6 km/s became 0.8)."""
+    x = np.r_[np.linspace(0.2, 2.0, 40), [2.27, 2.4, 2.6, 2.8, 3.0, 3.1]]  # periods (s)
+    y = np.r_[1.0 + 0.7 * np.linspace(0, 1, 40), [2.6, 2.88, 2.44, 2.48, 3.22, 2.53]]
+    out = fj.rlowess(x, y)
+    assert out[-6:].min() > 2.3 and out[-6:].max() < 3.3
+
+
 def test_rlowess_keeps_a_line_and_drops_an_outlier():
-    """Local linear regression reproduces a line; the robust refits take an isolated outlier out, also at the end of
-    a short band (11 frequencies)."""
+    """Local linear regression reproduces a line; on picks with small scatter, the robust refits take an isolated
+    outlier out, also at the end of a short band (11 frequencies).  (On an exact line the residuals are rounding error
+    and the refits stop, as in the lowess of R.)"""
     x = np.linspace(0.1, 1.2, 40)
     y = 3.0 - 0.8 * x
     assert np.allclose(fj.rlowess(x, y), y, atol=1e-9)
-    short = y[:11].copy()
+    noisy = y + np.random.default_rng(0).normal(0, 0.005, x.size)
+    short = noisy[:11].copy()
     short[0] *= 1.3
-    assert abs(fj.rlowess(x[:11], short)[0] - y[0]) < 1e-6
-    bad = y.copy()
+    assert abs(fj.rlowess(x[:11], short)[0] - y[0]) < 0.005
+    bad = noisy.copy()
     bad[20] *= 1.5
     out = fj.rlowess(x, bad)
-    assert np.max(np.abs(np.delete(out - y, 20))) < 1e-6 and abs(out[20] - y[20]) < 1e-6
+    assert abs(out[20] - y[20]) < 0.005 and np.max(np.abs(np.delete(out - y, 20))) < 0.01
 
 
 def test_smooth_curve_interpolates_inside_and_does_not_extrapolate():
