@@ -17,8 +17,8 @@ CONFIG_2: part 2 after `lant checker`: the model with a basin, a fault zone and 
                      pair); part 2, measured against true c and U of every pair and frequency
 5_inversion.png      part 2: the true and the recovered Vs perturbation and the recovered 1 km checkerboard (lant
                      checker) with its input cells outlined (map slices; a line array: sections along the line)
-workflow.png         areal only: the steps of lant, one panel each with its result (docs/figures/workflow.png of
-                     the README)
+workflow.png         areal only: what each step does: one station pair from its records to its dispersion curves,
+                     then all pairs to the model and the checkerboard (docs/figures/workflow.png of the README)
 """
 
 import os
@@ -381,95 +381,193 @@ def fig_inversion(kind, out_2, out):
     plt.close(fig)
 
 
+def _pick_pair(out_1, d1):
+    """The pair followed through the workflow: about 3 km apart, the most c and U within 3 % of the true curves of
+    the layered model less those further off (a typical good pair, not a chosen failure)."""
+    import h5py
+
+    with h5py.File(os.path.join(out_1, "2_cc", "data", "stack.h5"), "r") as h:
+        dist = h["dist_km"][:]
+        names = np.char.add(np.char.add(h["sta1"][:].astype(str), "|"), h["sta2"][:].astype(str))
+    f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
+    key = np.char.add(np.char.add(d1["sta1"].astype(str), "|"), d1["sta2"].astype(str))
+    near = np.flatnonzero(np.abs(dist - 3.0) < 0.5)
+    score = []
+    for k in near:
+        rows = d1[key == names[k]]
+        n = 0
+        for col, true in (("c_kms", c0), ("u_kms", u0)):
+            ok = np.isfinite(rows[col])
+            e = np.abs(rows[col][ok] / np.interp(rows["frequency_hz"][ok], f0, true) - 1)
+            n += int((e < 0.03).sum()) - int((e >= 0.03).sum())
+        score.append(n)
+    return int(near[int(np.argmax(score))])
+
+
 def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
-    """The steps of lant on the example, one panel each with its own result: records (part 1) -> correlations ->
-    F-J reference -> dispersion curves -> 3-D model -> checkerboard (part 2).  Panels in a U: 1-3 left to right,
-    4-6 right to left below."""
+    """What each step does to the data: one station pair through clean, cc and disp (top row), then all pairs to the
+    3-D model and its checkerboard (bottom row); the operation on every arrow."""
     import h5py
     from matplotlib.patches import FancyArrowPatch
+    from scipy.ndimage import uniform_filter1d
 
-    fig = plt.figure(figsize=(10.4, 6.6))
-    gs = fig.add_gridspec(2, 5, width_ratios=[1, 0.42, 1, 0.42, 1], wspace=0, hspace=0.62, left=0.06, right=0.97,
-                          top=0.9, bottom=0.07)  # fmt: skip
-    order = ((0, 0), (0, 2), (0, 4), (1, 4), (1, 2), (1, 0))
-    axs = [fig.add_subplot(gs[r, c]) for r, c in order]
-    steps = (("lant clean", "records cut into UTC days, decimated"),
-             ("lant cc", "whitened, correlated, stacked"),
-             ("lant disp", "F-J spectrum: reference curve"),
-             ("lant disp", "c of every pair (also U)"),
-             ("lant inv", "3-D Vs from the travel times"),
-             ("lant checker", "resolution: checkerboard"))  # fmt: skip
-    for k, (ax, (cmd, what)) in enumerate(zip(axs, steps)):
-        ax.set_box_aspect(1)  # six panels of one size: the maps are square
-        ax.text(0, 1.16, "%d  %s" % (k + 1, cmd), transform=ax.transAxes, fontsize=10.5, weight="bold")
-        ax.text(0, 1.04, what, transform=ax.transAxes, fontsize=8.5, color="0.3")
+    from lant import correlate, dispersion, signal
 
-    ax = axs[0]  # records: 20 s of stations along the array
-    xy, names = arrays.stations(kind)
-    near = np.argsort(np.abs(xy[:, 1] - arrays.LINE_Y))[:8]
-    for i, n in enumerate(np.array(names)[near[np.argsort(xy[near, 0])]][:6]):
-        tr = obspy.read(os.path.join(cfg_1["data"]["raw_dir"], "%s.mseed" % n))[0]
-        fs = tr.stats.sampling_rate
-        seg = tr.data[int(3600 * fs) : int(3620 * fs)].astype(float)
-        ax.plot(np.arange(seg.size) / fs, i + 0.42 * seg / np.abs(seg).max(), "k", lw=0.35)
-    ax.set(xlim=(0, 20), yticks=[], xlabel="Time (s)", ylabel="Stations")
+    k = _pick_pair(out_1, d1)
+    with h5py.File(os.path.join(out_1, "2_cc", "data", "stack.h5"), "r") as h:
+        a = dict(h.attrs)
+        fs, dist = float(a["fs"]), float(h["dist_km"][k])
+        sta = [h["sta1"][k].decode(), h["sta2"][k].decode()]
+        stack = h["ccf"][k].astype(float)
+        day = h["days"][0].decode()
+    with h5py.File(os.path.join(out_1, "2_cc", "data", "days", day), "r") as h:
+        subs = h["ccf"][:, k].astype(float)
+    lags = (np.arange(stack.size) - stack.size // 2) / fs
 
-    ax = axs[1]  # correlations against distance
-    lags, r, emp, _, _ = S.ccf_bins(out_1, BANDS[0], 0.05, max_r=None)
+    fig = plt.figure(figsize=(15.0, 6.6))
+    gs = fig.add_gridspec(2, 9, width_ratios=[1, 0.6] * 4 + [1], wspace=0, hspace=0.7, left=0.06, right=0.985,
+                          top=0.88, bottom=0.1)  # fmt: skip
+    axs = [fig.add_subplot(gs[r, c]) for r in (0, 1) for c in (0, 2, 4, 6, 8)]
+    heads = (("lant clean", "records of stations A and B"),
+             ("lant cc", "a segment's spectrum"),
+             ("lant cc", "correlation of A and B"),
+             ("lant disp", "FTAN of the pair"),
+             ("lant disp", "dispersion of the pair"),
+             ("lant cc", "every pair against distance"),
+             ("lant disp", "F-J spectrum of all pairs"),
+             ("lant disp", "c of every pair"),
+             ("lant inv", "3-D Vs model"),
+             ("lant checker", "resolution"))  # fmt: skip
+    for n, (ax, (cmd, what)) in enumerate(zip(axs, heads)):
+        ax.set_box_aspect(1)
+        ax.text(0, 1.17, "%d  %s" % (n + 1, cmd), transform=ax.transAxes, fontsize=10.5, weight="bold")
+        ax.text(0, 1.05, what, transform=ax.transAxes, fontsize=8.5, color="0.3")
+    fig.text(0.012, 0.69, "one station pair", rotation=90, va="center", fontsize=10, color="0.35")
+    fig.text(0.012, 0.27, "all pairs", rotation=90, va="center", fontsize=10, color="0.35")
+
+    ax = axs[0]  # 1: the raw records of A and B
+    raw = [obspy.read(os.path.join(cfg_1["data"]["raw_dir"], "%s.mseed" % n.split(".")[-1]))[0] for n in sta]
+    fs_raw = raw[0].stats.sampling_rate
+    t0, seg_s = 3600.0, float(cfg_1["cc"]["segment_s"])
+    for i, tr in enumerate(raw):
+        x = tr.data[int(t0 * fs_raw) : int((t0 + 10) * fs_raw)].astype(float)
+        ax.plot(np.arange(x.size) / fs_raw, i + 0.4 * x / np.abs(x).max(), "k", lw=0.4)
+    ax.set(yticks=[0, 1], yticklabels=["A", "B"], xlim=(0, 10), ylim=(-0.6, 1.6), xlabel="Time (s)")
+
+    ax = axs[1]  # 2: the spectrum of A's first segment, before and after whitening
+    x = raw[0].data[int(t0 * fs_raw) : int((t0 + seg_s) * fs_raw)].astype(float)
+    x = x - np.polyval(np.polyfit(np.arange(x.size), x, 1), np.arange(x.size))
+    F = np.fft.rfft(x * np.hanning(x.size))
+    f = np.fft.rfftfreq(x.size, 1 / fs_raw)
+    b = np.flatnonzero((f >= cfg_1["cc"]["fmin_hz"]) & (f <= cfg_1["cc"]["fmax_hz"]))
+    amp = np.abs(F[b])
+    w = amp / np.maximum(amp, uniform_filter1d(amp, correlate.WHITEN_SMOOTH_BINS + 1, mode="nearest"))
+    w *= correlate.band_taper(f, b[0], b[-1] + 1)
+
+    def smooth(v):  # for the eye: a running mean over 1/20 of a decade
+        return 10 ** uniform_filter1d(np.log10(np.maximum(v, 1e-6)), 15, mode="nearest")
+
+    ax.loglog(f[b], smooth(amp / np.median(amp)), color="0.55", lw=0.9, label="before whitening")
+    ax.loglog(f[b], smooth(w), "k", lw=0.9, label="after")
+    ax.set(xlim=(f[b[0]], f[b[-1]]), ylim=(0.05, 20), xlabel="Frequency (Hz)", ylabel="Amplitude")
+    ax.legend(fontsize=7.5, loc="lower left", frameon=False)
+
+    ax = axs[2]  # 3: sub-stacks and the stack of the pair, in the band of panel 6 for the eye
+    from scipy.signal import butter, sosfiltfilt
+
+    sos = butter(4, BANDS[0], "bandpass", fs=fs, output="sos")
+    shown, lim = sosfiltfilt(sos, np.vstack([subs, stack]), axis=1), 4.0
+    for i, sub in enumerate(shown[:-1]):
+        ax.plot(lags, 0.4 * sub / np.abs(sub).max() + i, color="0.5", lw=0.5)
+    ax.plot(lags, 0.6 * shown[-1] / np.abs(shown[-1]).max() + len(subs) + 0.3, "k", lw=0.8)
+    ax.text(0.98, 0.02, "%g-%g Hz" % BANDS[0], transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5)
+    ax.set(xlim=(-lim, lim), yticks=list(range(len(subs))) + [len(subs) + 0.3], xlabel="Lag (s)",
+           yticklabels=["%d-%d h" % (8 * i, 8 * i + 8) for i in range(len(subs))] + ["stack"])  # fmt: skip
+
+    ax = axs[3]  # 4: FTAN of the symmetric component, with lant's filters and the measured group velocities
+    mid = stack.size // 2
+    sym = 0.5 * (stack[mid:] + stack[mid::-1])
+    ff = np.exp(np.linspace(np.log(1.2), np.log(14.0), 80))
+    f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
+    alpha = dispersion.alpha_for_freqs(dist, ff, np.interp(ff, f0, c0))
+    env = np.abs(signal.analytic_bank(sym[None], fs, ff, alpha)[0])
+    t = np.arange(env.shape[1]) / fs
+    vel = np.linspace(0.5, 3.0, 200)
+    img = np.array([np.interp(dist / vel, t, e) for e in env])
+    img /= img.max(axis=1, keepdims=True)
+    ax.pcolormesh(ff, vel, img.T, cmap="viridis", shading="gouraud", rasterized=True)
+    key = (d1["sta1"].astype(str) == sta[0]) & (d1["sta2"].astype(str) == sta[1])
+    rows = d1[key]
+    ax.plot(rows["frequency_hz"], rows["u_kms"], "w.", ms=3.5)
+    log_ticks(ax, ff[0], ff[-1])
+    ax.set(ylim=(vel[0], vel[-1]), xlabel="Frequency (Hz)", ylabel="Group velocity (km/s)")
+
+    ax = axs[4]  # 5: the pair's c and U with their jackknife errors, against the true curves
+    for col, err, name, true, colr in (("c_kms", "sigma_kms", "c", c0, "k"), ("u_kms", "u_sigma_kms", "U", u0, "C0")):
+        ok = np.isfinite(rows[col])
+        ax.plot(f0, true, color="C3", lw=0.9)
+        ax.errorbar(rows["frequency_hz"][ok], rows[col][ok], yerr=rows[err][ok], fmt=".", ms=3, color=colr,
+                    elinewidth=0.6, label="measured %s" % name)  # fmt: skip
+    ax.plot([], [], color="C3", lw=0.9, label="true")
+    log_ticks(ax, ff[0], ff[-1])
+    ax.set(xlim=(ff[0], ff[-1]), ylim=(0.5, 2.6), xlabel="Frequency (Hz)", ylabel="Velocity (km/s)")
+    ax.legend(fontsize=7.5, loc="upper right", frameon=False)
+
+    ax = axs[5]  # 6: all correlations against distance, the pair marked
+    lg, r, emp, _, _ = S.ccf_bins(out_1, BANDS[0], 0.05, max_r=None)
     img = np.clip(emp / np.percentile(np.abs(emp[emp != 0]), 98), -1, 1)
     half = (r[1] - r[0]) / 2
-    ax.imshow(img, extent=[lags[0], lags[-1], r[-1] + half, r[0] - half], aspect="auto", cmap="bwr", vmin=-1,
-              vmax=1, interpolation="bilinear", rasterized=True)  # fmt: skip
+    ax.imshow(img, extent=[lg[0], lg[-1], r[-1] + half, r[0] - half], aspect="auto", cmap="bwr", vmin=-1, vmax=1,
+              interpolation="bilinear", rasterized=True)  # fmt: skip
+    ax.axhline(dist, color="k", lw=0.6, ls="--")
+    ax.text(3.9, dist + 0.1, "A-B", ha="right", va="bottom", fontsize=7.5)
     ax.set(xlim=(-4, 4), ylim=(0, r[-1]), xlabel="Lag (s)", ylabel="Distance (km)")
 
-    ax = axs[2]  # F-J spectrum and the reference picked on it
+    ax = axs[6]  # 7: F-J spectrum and the reference picked on it
     with h5py.File(os.path.join(out_1, "3_disp", "data", "fj.h5"), "r") as h:
-        f, c, im, picks = h["freqs"][:], h["c"][:], h["image"][:], h["picks"][:]
+        fj_f, fj_c, im, picks = h["freqs"][:], h["c"][:], h["image"][:], h["picks"][:]
     im = im / np.maximum(np.nanmax(im, axis=1, keepdims=True), 1e-30)
-    ax.pcolormesh(f, c, im.T, cmap="viridis", shading="gouraud", rasterized=True)
-    ax.plot(f, picks, "w.", ms=3)
-    log_ticks(ax, f.min(), f.max())
-    ax.set(ylim=(c[0], c[-1]), xlabel="Frequency (Hz)", ylabel="c (km/s)")
+    ax.pcolormesh(fj_f, fj_c, im.T, cmap="viridis", shading="gouraud", rasterized=True)
+    ax.plot(fj_f, picks, "w.", ms=3)
+    log_ticks(ax, fj_f.min(), fj_f.max())
+    ax.set(ylim=(fj_c[0], fj_c[-1]), xlabel="Frequency (Hz)", ylabel="c (km/s)")
 
-    ax = axs[3]  # every pair's phase velocities
-    for rows in curves(d1).values():
-        ok = np.isfinite(rows["c_kms"])
-        ax.plot(rows["frequency_hz"][ok], rows["c_kms"][ok], color="0.3", lw=0.3, alpha=0.12)
+    ax = axs[7]  # 8: every pair's phase velocities
+    for cv in curves(d1).values():
+        ok = np.isfinite(cv["c_kms"])
+        ax.plot(cv["frequency_hz"][ok], cv["c_kms"][ok], color="0.3", lw=0.3, alpha=0.12)
     log_ticks(ax, d1["frequency_hz"].min(), d1["frequency_hz"].max())
     ax.set(ylim=(0.7, 2.4), xlabel="Frequency (Hz)", ylabel="c (km/s)")
 
+    xy, _ = arrays.stations(kind)
     x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
     V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
     ck = os.path.join(out_2, "5_checker_1km", "data")
     _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])
-    for ax, A, d, lim in ((axs[4], V, dep, 30), (axs[5], Cr, dep_c, 10)):
+    for ax, A, d, lim in ((axs[8], V, dep, 30), (axs[9], Cr, dep_c, 10)):  # 9, 10: model and checkerboard
         kz = int(np.argmin(np.abs(d - 0.06)))
         m = ax.pcolormesh(x, y, A[:, :, kz].T, cmap=PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud",
                           rasterized=True)  # fmt: skip
-        ax.plot(*xy.T, "^", ms=1.8, mfc="none", mec="k", mew=0.35)
+        ax.plot(*xy.T, "^", ms=1.6, mfc="none", mec="k", mew=0.3)
         ax.set(aspect="equal", xlabel="East (km)", ylabel="North (km)")
         ax.text(0.03, 0.03, "%g km" % d[kz], transform=ax.transAxes, fontsize=8, bbox=dict(fc="w", ec="none", pad=1))
-        cax = ax.inset_axes([0.1, -0.3, 0.8, 0.045])  # below the axis label: the panel keeps its size
+        cax = ax.inset_axes([0.1, -0.33, 0.8, 0.045])
         fig.colorbar(m, cax=cax, orientation="horizontal", ticks=[-lim, -lim / 2, 0, lim / 2, lim]).set_label("dVs (%)")
 
     fig.canvas.draw()  # the panels with an equal aspect take their final size
-
-    def arrow(a, b, side):  # from panel a to panel b, in figure coordinates, through the gap between them
-        pa, pb = a.get_position(), b.get_position()
+    steps = ("days,\nsegments", "whiten,\ncorrelate,\nstack", "Gaussian\nfilters", "pick U, c,\njackknife\nerrors",
+             None, "F-J\nspectrum", "measure\nevery pair", "ray tracing,\ndepth kernels,\ninversion",
+             "synthetic\ncheckerboard")  # fmt: skip
+    for n, label in enumerate(steps):
+        if label is None:
+            continue
+        pa, pb = axs[n].get_position(), axs[n + 1].get_position()
+        x0, x1 = pa.x1 + 0.008, pb.x0 - 0.04
         ym = (pa.y0 + pa.y1) / 2
-        if side == "right":
-            gap = (pa.x1, pb.x0 - 0.05)
-            p0, p1 = (gap[0] + 0.25 * (gap[1] - gap[0]), ym), (gap[0] + 0.75 * (gap[1] - gap[0]), ym)
-        elif side == "left":
-            gap = (pb.x1, pa.x0 - 0.05)
-            p0, p1 = (gap[0] + 0.75 * (gap[1] - gap[0]), ym), (gap[0] + 0.25 * (gap[1] - gap[0]), ym)
-        else:  # down
-            p0, p1 = ((pa.x0 + pa.x1) / 2, pa.y0 - 0.075), ((pb.x0 + pb.x1) / 2, pb.y1 + 0.075)
-        fig.add_artist(FancyArrowPatch(p0, p1, transform=fig.transFigure, arrowstyle="-|>", mutation_scale=14,
-                                       lw=1.6, color="0.35"))  # fmt: skip
-
-    for k, side in enumerate(("right", "right", "down", "left", "left")):
-        arrow(axs[k], axs[k + 1], side)
+        fig.add_artist(FancyArrowPatch((x0, ym), (x1, ym), transform=fig.transFigure, arrowstyle="-|>",
+                                       mutation_scale=13, lw=1.4, color="0.35"))  # fmt: skip
+        fig.text((x0 + x1) / 2, ym + 0.02, label, ha="center", va="bottom", fontsize=7.5, color="0.2",
+                 linespacing=1.1)  # fmt: skip
     fig.savefig(os.path.join(out, "workflow.png"), dpi=200, bbox_inches="tight")
     plt.close(fig)
 
