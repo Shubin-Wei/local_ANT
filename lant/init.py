@@ -268,6 +268,9 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None
     recs = within(recs, first, last)
     names = sorted(recs)
     common, per_day = common_hours(recs, names)
+    print("selected deployment: stations with records per UTC day (estimated from record headers)")
+    for d in range(first, last + 1):
+        print("  %s: %d / %d stations" % (R.day_name(d * R.DAY), per_day[d], len(names)))
     rates = sorted({r[0]["fs"] for r in recs.values()})
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
     sug["data.start_date"] = (

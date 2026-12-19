@@ -31,7 +31,9 @@ lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0
 - **REVIEW（需核对）：** 核对通道、台阵形式、日期和仪器响应。不同仪器混用时提供响应文件。检查清洗数据量估计和目标频带。降低 `clean.fs_hz` 时，须保证所有原始采样率是其整数倍，且 `cc.fmax_hz` 不超过其 0.4 倍。建议的频率上限是采样限制。检查 `cc.maxlag_s`、`cc.segment_s` 和 `cc.substack_hours`：每个台对需至少三个有效子叠加才能估计刀切误差。
 - **ADVANCED（高级）：** 首次运行保留处理默认值。检查后续结果时再考虑调整参考曲线、反演频带、Vp/Vs 和模型网格。`--cores 2` 同时将后续步骤使用的 `cores: 2` 写入配置。省略 `--cores` 时配置保持 `cores: auto`。将 `cores` 设为适合本机的值；不需要在线地形时可设 `plots.relief: null`。
 
-init 日志列出选中的布设时间（台站日数最多的连续日期）、各建议值及其计算规则。子叠加可用性表是根据记录头估计的，尚未经过质控。完整生成的配置见 [example.yaml](../examples/example.yaml)，各字段解释见[参数](parameters.zh.md)。
+init 日志列出选中的布设时间（台站日数最多的连续日期）、每个 UTC 日有记录的台站数、各建议值及其计算规则。每日台站数和子叠加可用性均根据记录头估计，尚未经过质控；仅有部分日记录的台站也计入当天。
+
+若只用连续 N 个 UTC 日，从逐日台站数中选出连续 N 天、缺台较少的一段，在 `my.yaml` 中修改 `data.start_date` 和 `data.end_date`。起止日期均包含在内，结束日为开始日之后 N − 1 天。例如 `2026-01-10` 至 `2026-01-14` 为五天。缩短日期范围后重新核对 `cc.substack_hours`，确保有足够的重叠记录使每个台对至少有三个有效子叠加。清洗后检查 `availability.csv` 中实际有效的记录时长。完整生成的配置见 [example.yaml](../examples/example.yaml)，各字段解释见[参数](parameters.zh.md)。
 
 ## 1. 清洗记录
 

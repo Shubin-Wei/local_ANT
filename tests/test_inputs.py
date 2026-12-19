@@ -475,6 +475,33 @@ def test_init_cli_writes_requested_cores(tmp_path, monkeypatch, cores):
     assert config.load(str(path))["cores"] == expected
 
 
+def test_init_reports_daily_station_counts_for_the_selected_deployment(tmp_path, monkeypatch, capsys):
+    table = tmp_path / "stations.csv"
+    table.write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\nXX,C,100,30.1\n")
+    day = records.DAY
+    rows = [
+        _row("XX", "A", start=0.0, end=day),  # an isolated day outside the deployment
+        _row("XX", "A", start=3 * day, end=6 * day),
+        _row("XX", "A", start=3 * day, end=4 * day),  # overlap: count A only once
+        _row("XX", "B", start=3 * day, end=5 * day),
+        _row("XX", "C", start=3 * day, end=3 * day + 3600),  # a partial day
+        _row("XX", "C", cha="DPN", start=4 * day, end=6 * day),  # not a vertical record
+        _row("XX", "D", start=3 * day, end=6 * day),  # not in the station table
+    ]
+    monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    path = tmp_path / "c.yaml"
+    init.run(str(path), str(tmp_path), str(table), str(tmp_path / "out"), (1.0, 3.0), n_cores=1)
+    output = capsys.readouterr().out
+    assert "selected deployment: stations with records per UTC day (estimated from record headers)" in output
+    assert [line.strip() for line in output.splitlines() if " / " in line and line.endswith("stations")] == [
+        "1970-01-04: 3 / 3 stations",
+        "1970-01-05: 2 / 3 stations",
+        "1970-01-06: 1 / 3 stations",
+    ]
+    cfg = config.load(str(path))
+    assert str(cfg["data"]["start_date"]) == "1970-01-04" and str(cfg["data"]["end_date"]) == "1970-01-06"
+
+
 def test_init_refuses_an_existing_file_and_a_wrong_velocity_range_before_reading(tmp_path):
     table = tmp_path / "stations.txt"
     table.write_text("XX.A 100 30\nXX.B 100.1 30\n")
