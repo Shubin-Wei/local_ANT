@@ -127,6 +127,59 @@ def test_a_narrower_selection_needs_no_new_cleaning():
     assert _widened(cleaned, now) == ["data.start_date", "data.exclude_stations"]
 
 
+def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypatch):
+    from multiprocessing import Barrier, Event
+
+    from lant import records
+    from lant.plotting import clean_figures
+    from tests.test_inputs import _row
+
+    (tmp_path / "stations.csv").write_text(
+        "network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\nXX,C,100,30.1\n"
+    )
+    rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + 2 * records.DAY) for s in ("A", "B", "C")]
+    monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    monkeypatch.setattr(clean_figures, "make", lambda *args: None)
+    monkeypatch.setattr(clean.resources, "parallel", lambda *args: 2)  # two days, two readers each
+    arrived = Barrier(5)
+    resume = Event()
+
+    def read_day(rows, *args):
+        if rows[0]["station"] != "C":
+            arrived.wait(timeout=10)
+            assert resume.wait(timeout=10)
+        return np.zeros(int(records.DAY), np.float32), np.ones(int(records.DAY), bool)
+
+    monkeypatch.setattr(records, "read_day", read_day)
+    wait = clean.wait
+    first = True
+
+    def poll(pending, **kwargs):
+        nonlocal first
+        if first:
+            first = False
+            arrived.wait(timeout=10)  # all four readers have started; no station-day has finished
+            return set(), pending  # simulate a progress timeout without waiting a minute
+        resume.set()
+        return wait(pending, **kwargs)
+
+    monkeypatch.setattr(clean, "wait", poll)
+    cfg = _config(
+        tmp_path,
+        cores=4,
+        data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
+        clean=dict(fs_hz=1),
+        cc=dict(fmin_hz=0.1, fmax_hz=0.4),
+    )
+    clean.run(cfg)
+    log = (tmp_path / "out" / "1_clean" / "log.txt").read_text()
+    assert "station-days read: 0 / 6" in log
+    assert [
+        line.split("]", 1)[1].strip() for line in log.splitlines() if "currently reading station-days:" in line
+    ] == ["currently reading station-days: 2024-01-01 XX.A, 2024-01-01 XX.B, 2024-01-02 XX.A, 2024-01-02 XX.B"]
+    assert "day 2024-01-01: 3 stations" in log and "day 2024-01-02: 3 stations" in log
+
+
 def test_lant_clean_names_the_stations_it_cannot_decimate_before_reading(tmp_path):
     _records(tmp_path, ["A", "B"], [(0, 0), (1, 0)])
     data = dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1.5, 3.5])

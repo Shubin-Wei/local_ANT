@@ -46,7 +46,7 @@ lant clean -c my.yaml
 | 检查 `output/1_clean/` 中的文件 | 判断方法及处理 |
 |---|---|
 | `figures/stations.png` | 台站应在预期位置。台站缺失或错位时检查坐标、代码及通道。 |
-| `data/availability.csv`、`log.txt` | 检查有效记录小时数和匹配情况。排查缺天、时钟、无法读取的文件或多个传感器。按需调整日期或排除持续异常的台站。 |
+| `data/availability.csv`、`log.txt` | 检查有效记录小时数和匹配情况。若一分钟内没有新的台站日读完，日志列出正在读取的 UTC 日期和台站。排查缺天、时钟、无法读取的文件或多个传感器。按需调整日期或排除持续异常的台站。 |
 
 `data/days/` 中的每日 HDF5 数组及 `data/stations_used.csv` 是互相关的输入。
 
