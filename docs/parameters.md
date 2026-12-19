@@ -112,4 +112,4 @@ Whitening uses F / max(|F|, A), where A is a running mean of |F| over 11 FFT bin
 | `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
 | `plots.slice_depths_km` | `null` | depths of the map slices (`null`: every inverted depth node, at most 12) |
 | `plots.dpi` | 300 | resolution of the PNG figures |
-| `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a number |
+| `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a positive integer. `lant init --cores N` uses N for indexing and writes it into the configuration for later steps. Omitting `--cores` keeps `auto` |

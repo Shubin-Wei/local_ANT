@@ -112,4 +112,4 @@
 | `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张切片有各自的色标 |
 | `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：反演的每个深度节点，最多 12 个） |
 | `plots.dpi` | 300 | PNG 图的分辨率 |
-| `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或给数字 |
+| `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或正整数。`lant init --cores N` 用 N 建索引，并写入配置供后续步骤使用；省略 `--cores` 时保持 `auto` |

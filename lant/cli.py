@@ -59,7 +59,7 @@ def main(argv=None):
         help="array layout: areal (default) or line",
     )
     i.add_argument(
-        "--cores", type=int, default=None, help="cores for reading the record headers (default: 80 %% of the idle CPUs)"
+        "--cores", type=int, default=None, help="cores for reading the record headers and later steps (default: auto)"
     )
     for name, text in (
         ("clean", "step 1: clean the records"),
@@ -110,7 +110,7 @@ def _run(a):
     if getattr(a, "cores", None) is not None and a.cores < 1:
         raise ValueError("--cores must be at least 1")
     if a.cmd == "init":
-        from . import init, resources
+        from . import init
 
         init.run(
             a.config,
@@ -119,7 +119,7 @@ def _run(a):
             a.out,
             a.velocity,
             a.channel,
-            a.cores or resources.cores()[0],
+            a.cores,
             array=a.array,
         )
         return 0

@@ -29,7 +29,7 @@ lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0
 
 - **REQUIRED（必填）：** 核对输入输出路径及速度范围，示例命令已提供这些值。
 - **REVIEW（需核对）：** 核对通道、台阵形式、日期和仪器响应。不同仪器混用时提供响应文件。检查清洗数据量估计和目标频带。降低 `clean.fs_hz` 时，须保证所有原始采样率是其整数倍，且 `cc.fmax_hz` 不超过其 0.4 倍。建议的频率上限是采样限制。检查 `cc.maxlag_s`、`cc.segment_s` 和 `cc.substack_hours`：每个台对需至少三个有效子叠加才能估计刀切误差。
-- **ADVANCED（高级）：** 首次运行保留处理默认值。检查后续结果时再考虑调整参考曲线、反演频带、Vp/Vs 和模型网格。将 `cores` 设为适合本机的值（如 2）；不需要在线地形时可设 `plots.relief: null`。
+- **ADVANCED（高级）：** 首次运行保留处理默认值。检查后续结果时再考虑调整参考曲线、反演频带、Vp/Vs 和模型网格。`--cores 2` 同时将后续步骤使用的 `cores: 2` 写入配置。省略 `--cores` 时配置保持 `cores: auto`。将 `cores` 设为适合本机的值；不需要在线地形时可设 `plots.relief: null`。
 
 init 日志列出选中的布设时间（台站日数最多的连续日期）、各建议值及其计算规则。子叠加可用性表是根据记录头估计的，尚未经过质控。完整生成的配置见 [example.yaml](../examples/example.yaml)，各字段解释见[参数](parameters.zh.md)。
 

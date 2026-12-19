@@ -436,6 +436,45 @@ def test_init_suggestions_and_written_file(tmp_path):
     assert "lant init:" in path.read_text() and set(cfg) - {"_file"} == set(config.defaults())
 
 
+@pytest.mark.parametrize("cores", [None, 3])
+def test_init_cli_writes_requested_cores(tmp_path, monkeypatch, cores):
+    import yaml
+
+    from lant import cli, resources
+
+    table = tmp_path / "stations.csv"
+    table.write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
+    path = tmp_path / "c.yaml"
+    monkeypatch.setattr(resources, "usable_cpus", lambda: 4)
+    monkeypatch.setattr(resources.os, "getloadavg", lambda: (1.0, 1.0, 1.0))
+
+    def index(raw_dir, index_csv, n_cores, **kwargs):
+        assert n_cores == (2 if cores is None else cores)
+        return [_row("XX", s, end=4 * 3600.0) for s in ("A", "B")], []
+
+    monkeypatch.setattr(records, "build_index", index)
+    args = [
+        "init",
+        "-o",
+        str(path),
+        "--raw",
+        str(tmp_path),
+        "--stations",
+        str(table),
+        "--out",
+        str(tmp_path / "out"),
+        "--velocity",
+        "1",
+        "3",
+    ]
+    if cores is not None:
+        args += ["--cores", str(cores)]
+    assert cli.main(args) == 0
+    expected = "auto" if cores is None else cores
+    assert yaml.safe_load(path.read_text())["cores"] == expected
+    assert config.load(str(path))["cores"] == expected
+
+
 def test_init_refuses_an_existing_file_and_a_wrong_velocity_range_before_reading(tmp_path):
     table = tmp_path / "stations.txt"
     table.write_text("XX.A 100 30\nXX.B 100.1 30\n")

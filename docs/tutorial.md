@@ -29,7 +29,7 @@ Open `my.yaml` before proceeding.
 
 - **REQUIRED:** confirm input/output paths and velocity range. The example command supplies these.
 - **REVIEW:** verify channel and array geometry, dates and instrument response. Supply response metadata for mixed instruments. Check the estimated cleaned data size and target frequency band. If you reduce `clean.fs_hz`, keep every raw rate an integer multiple of it and `cc.fmax_hz` at most 0.4 times it. The suggested upper frequency is a sampling limit. Check `cc.maxlag_s`, `cc.segment_s` and `cc.substack_hours`: jackknife errors require at least three usable sub-stacks per pair.
-- **ADVANCED:** keep the processing defaults for a first run. Revisit the reference, inversion band, Vp/Vs and model grid when inspecting subsequent results. Set `cores` to a suitable value for your machine (e.g. 2); set `plots.relief: null` for maps without online relief.
+- **ADVANCED:** keep the processing defaults for a first run. Revisit the reference, inversion band, Vp/Vs and model grid when inspecting subsequent results. `--cores 2` also writes `cores: 2` into the configuration for later steps. Without `--cores`, the file keeps `cores: auto`. Set `cores` to a suitable value for your machine; set `plots.relief: null` for maps without online relief.
 
 The init log shows the selected deployment (the consecutive days with the most station-days), the suggested values and the rule for each. Its table of sub-stack availability is an estimate from record headers, before quality screening. For a complete generated configuration see [example.yaml](../examples/example.yaml). [Parameters](parameters.md) explains each field.
 

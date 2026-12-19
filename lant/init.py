@@ -30,7 +30,7 @@ from collections import defaultdict
 import numpy as np
 
 from . import config as C
-from . import geo, stations
+from . import geo, resources, stations
 from . import records as R
 
 SUBSTACKS = (24, 12, 8, 6, 4, 3, 2, 1)  # whole divisors of a day: the sub-stacks of every day line up
@@ -234,7 +234,7 @@ def _yaml(v):
     return yaml.safe_dump(v, default_flow_style=True).strip().replace("\n...", "")
 
 
-def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, array="areal"):
+def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None, array="areal"):
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
     if not 0 < vrange[0] < vrange[1]:
@@ -244,8 +244,13 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
 
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
+    cores = "auto" if n_cores is None else n_cores
     rows, bad = R.build_index(
-        raw_dir, os.path.join(out_dir, "1_clean", "data", "record_index.csv"), n_cores, table=table, channel=channel
+        raw_dir,
+        os.path.join(out_dir, "1_clean", "data", "record_index.csv"),
+        resources.cores(cores)[0],
+        table=table,
+        channel=channel,
     )
     if 0 < len(bad) <= 5:
         for f, why in bad:
@@ -275,6 +280,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=1, a
     sug["cc.substack_hours"] = (sub, rule)
     values = {
         "output_dir": os.path.abspath(out_dir),
+        "cores": cores,
         "data.raw_dir": os.path.abspath(raw_dir),
         "data.station_file": os.path.abspath(station_file),
         "data.array": array,
