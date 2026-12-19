@@ -14,7 +14,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 
 ![local_ANT workflow](docs/figures/workflow.png)
 
-*What each step does, on the synthetic areal example ([examples](examples/README.md)). Top: one station pair from its records to its dispersion curves (true curves red). Bottom: all pairs to the 3-D model and a 1 km checkerboard (0.06 km depth; the model is the example's part with structures).*
+*What each step does, on the synthetic areal example ([examples](examples/README.md)). Top: one station pair from its records to its dispersion curves (true curves red). Bottom: all pairs to the 3-D model and a 2.5 km checkerboard (1 km depth; the model is the example's part with structures).*
 
 | Command | What it does | Main references | Results |
 |---|---|---|---|
@@ -78,9 +78,9 @@ Large arrays are HDF5, everything else CSV; `lant export-sac` writes the stacked
 ## Examples
 
 Two synthetic examples, an areal array and a line, each run by one command from data with a known answer
-([examples](examples/README.md)): part 1 simulates 24 h of noise records over a layered model and runs
+([examples](examples/README.md)): part 1 simulates 48 h of noise records over a layered model and runs
 `clean → cc → disp`; part 2 computes the correlations through a model with a basin, a dipping fault zone and a buried
-body and runs `disp → inv → checker`. The accuracy on these and one more synthetic set, value by value against the
+pluton and runs `disp → inv → checker`. The accuracy on these and one more synthetic set, value by value against the
 truth: [methods, section 9](docs/methods.md#9-accuracy-on-synthetic-data).
 
 ![Correlations of the areal example](examples/areal/figures/3_correlations.png)
@@ -95,8 +95,8 @@ and L1 band; part 2 every pair and frequency with `±10 %` lines).*
 
 ![True and recovered model](examples/areal/figures/5_inversion.png)
 
-*Areal example, part 2: true and recovered Vs perturbation at two depths (true anomaly outlines dashed; `r` and slope
-above each `lant` panel), and the recovered 1 km checkerboard at the same depths (input cells outlined).*
+*Areal example, part 2: true and recovered Vs perturbation at three depths (true anomaly outlines dashed; `r` and slope
+above each `lant` panel), and the recovered 2.5 km checkerboard at the same depths (input cells outlined).*
 
 ## Documentation
 
