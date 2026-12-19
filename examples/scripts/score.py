@@ -224,13 +224,13 @@ def ccf_bins(out, band, width, max_r=None):
     return lags, np.array(centres), np.array(emp_list), np.array(th_list), np.array(corr_list)
 
 
-def ccf_accuracy(out, max_r_hi=3.0):
-    """Part 1 CCF waveform correlation vs. exact theory in 1-3 Hz and 4-12 Hz."""
+def ccf_accuracy(out, max_r_hi=8.0):
+    """Part 1 CCF waveform correlation vs. exact theory in 0.4-1.2 Hz and 1.5-4.5 Hz."""
     with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "r") as h:
         n_sta = len(set(h["sta1"][:].astype(str)) | set(h["sta2"][:].astype(str)))
-    width = 0.05 if n_sta >= 80 else 0.1
+    width = 0.15 if n_sta >= 90 else 0.2
     rows = []
-    for band, rlim in (((1.0, 3.0), None), ((4.0, 12.0), max_r_hi)):
+    for band, rlim in (((0.4, 1.2), None), ((1.5, 4.5), max_r_hi)):
         _, _, _, _, r = ccf_bins(out, band, width, max_r=rlim)
         rows.append((band, len(r), float(np.median(r)), float(np.percentile(r, 25)), float(np.percentile(r, 75))))
     return rows

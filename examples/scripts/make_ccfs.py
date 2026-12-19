@@ -151,13 +151,18 @@ def build(config_1d, out_dir, maps, noise, seed):
     shutil.copy(os.path.join(src, "1_clean", "data", "stations_used.csv"), os.path.join(out, "1_clean", "data"))
     for step in ("1_clean", "2_cc"):  # the settings and status of part 1's steps, which lant disp checks
         shutil.copy(os.path.join(src, step, "params.yaml"), os.path.join(out, step))
+    day = sorted(glob.glob(os.path.join(src, "2_cc", "data", "days", "*.h5")))[0]
     with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "w") as h:
         h["ccf"] = subs.mean(axis=0)
         h["count"] = np.full(len(dist), SUBSTACKS * SEGMENTS, np.int64)
         for k, v in meta.items():
-            h[k] = v
+            if k == "days":
+                h[k] = np.array([os.path.basename(day).encode()])
+            elif k == "weights":
+                h[k] = np.full((SUBSTACKS, len(dist)), SEGMENTS, np.float32)
+            else:
+                h[k] = v
         h.attrs.update(attrs)
-    day = sorted(glob.glob(os.path.join(src, "2_cc", "data", "days", "*.h5")))[0]
     with (
         h5py.File(day, "r") as s_,
         h5py.File(os.path.join(out, "2_cc", "data", "days", os.path.basename(day)), "w") as h,

@@ -158,9 +158,9 @@ The two [examples](../examples/README.md) (`areal` and `line`, each in two parts
 against their known answers by `examples/scripts/score.py`:
 
 - **Cross-correlation (`lant cc`, part 1)**: against the exact diffuse-field Green's function of the layered model, the
-  distance-binned waveform correlation has median `r = 0.70` (IQR `0.65–0.75`, 129 bins) on the areal array and `0.68`
-  (`0.63–0.75`, 60 bins) on the line at 1–3 Hz (affected by near-field sources inside the disk), rising to `0.98`
-  (`0.95–0.99`, 55 bins) and `0.95` (`0.90–0.99`, 29 bins) at 4–12 Hz (`r <= 3 km`).
+  distance-binned waveform correlation has median `r = 0.66` (IQR `0.61–0.72`, 116 bins) on the areal array and `0.65`
+  (`0.59–0.72`, 80 bins) on the line at 0.4–1.2 Hz (affected by near-field sources inside the disk), rising to `0.995`
+  (`0.99–1.00`, 49 bins) and `0.98` (`0.95–0.99`, 39 bins) at 1.5–4.5 Hz (`r <= 8 km`).
 - **Dispersion (`lant disp`)**: only accepted values count. Error: `|measured / true − 1|`; off by half a cycle:
   `|r / c − r / c_true| f >= 1/2`. The values are split by where the method holds:
   - **within the premises**: the rest;
@@ -172,16 +172,16 @@ against their known answers by `examples/scripts/score.py`:
 
 | Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
 |---|---|---|---|---|
-| areal, layered (example part 1) | 35 332, 0.32 % / 1.57 %, 0.00 % | 27 568, 1.50 % / 5.17 % | 1 660, 2.42 %, 0.00 % | 0 |
-| line, layered (example part 1) | 17 004, 0.46 % / 1.42 %, 0.00 % | 12 570, 1.91 % / 6.23 % | 485, 2.43 %, 0.00 % | 0 |
-| areal, structures (example part 2) | 77 503, 0.24 % / 2.47 %, 1.25 % | 75 830, 0.71 % / 4.76 % | 22 109, 1.65 %, 0.94 % | 1 183, 1.21 %, 22.32 % |
-| line, structures (example part 2) | 8 581, 0.48 % / 2.95 %, 0.41 % | 5 016, 1.87 % / 7.26 % | 2 859, 1.94 %, 0.35 % | 803, 0.46 %, 5.35 % |
+| areal, layered (example part 1) | 42 897, 0.21 % / 1.18 %, 0.00 % | 41 293, 1.03 % / 2.98 % | 970, 2.07 %, 0.00 % | 0 |
+| line, layered (example part 1) | 36 742, 0.34 % / 0.95 %, 0.00 % | 31 635, 1.36 % / 3.78 % | 364, 1.92 %, 0.00 % | 0 |
+| areal, structures (example part 2) | 97 098, 0.20 % / 1.71 %, 0.92 % | 104 748, 0.57 % / 2.56 % | 15 986, 1.50 %, 1.06 % | 3 589, 0.25 %, 14.99 % |
+| line, structures (example part 2) | 5 638, 1.15 % / 4.40 %, 0.30 % | 370, 1.49 % / 9.23 % | 3 888, 2.66 %, 0.05 % | 1 003, 0.29 %, 1.50 % |
 
-- **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 0.5`, the corner of `lant lcurve`,
-  at the nodes with data): the correlation of the recovered with the true Vs perturbation is 0.92–0.95 at 0–0.04 km,
-  0.83 at 0.06 km and 0.50–0.73 at 0.08–0.5 km on the areal array; on the line it is 0.88–0.91 at 0–0.04 km, 0.78 at
-  0.06 km, 0.39–0.64 at 0.08–0.2 km and 0.31–0.37 at 0.3–0.5 km. The 1 km checkerboard is recovered with a correlation of
-  0.72–0.98 (areal) and 0.68–0.95 (line), its amplitude by 23–87 % and 28–78 %.
+- **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 1.0` on the areal array and `0.1`
+  on the line, each at the corner of `lant lcurve`, at the nodes with data): the correlation of the recovered with the
+  true Vs perturbation is 0.87–0.92 at 0–0.2 km, 0.70–0.83 at 0.3–0.5 km, 0.72–0.74 at 0.75–1.0 km and 0.63 at 1.5 km
+  on the areal array; on the line it is 0.65–0.71 at 0–0.4 km and -0.04–0.08 at 0.6–1.5 km. The 2.5 km checkerboard is
+  recovered with a correlation of 0.63–0.98 (areal) and 0.61–0.88 (line), its amplitude by 11–82 % and 17–68 %.
 
 ## References
 

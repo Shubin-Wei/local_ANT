@@ -2,8 +2,7 @@
 plots:
   relief: null          # synthetic coordinates: no terrain
 disp:
-  fj_points: [[1, 2.5], [7, 1.1]] # two points on the fundamental-mode ridge of figures/fj_reference.png (3_disp);
-                                   # below ~3 Hz the first higher mode is stronger (column ar of
-                                   # scripts/modes_layered.csv), and a single 7 Hz point can drift below 4 Hz
+  fj_points: [[0.45, 2.6], [2.0, 1.4]] # two points on the fundamental-mode ridge of figures/fj_reference.png
+                                       # (3_disp); below ~0.7 Hz the unguided picker drops onto a low-velocity lobe
 inv:
-  weight: 0.5           # the corner of the L-curve (lant lcurve, 5_lcurve/figures/lcurve.png)
+  weight: 0.1           # the corner of the L-curve (lant lcurve, 5_lcurve/figures/lcurve.png)

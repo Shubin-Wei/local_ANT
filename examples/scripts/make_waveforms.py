@@ -1,16 +1,16 @@
 """Continuous vertical-component noise records of the areal or line array over the layered 1-D model.
 
-    python make_waveforms.py ARRAY OUT [--hours 24] [--cores 8]     ARRAY: areal | line (arrays.py)
+    python make_waveforms.py ARRAY OUT [--hours 48] [--cores 8]     ARRAY: areal | line (arrays.py)
 
-Writes OUT/raw/<station>.mseed (one file per station, 50 Hz, float32), OUT/stations.txt and OUT/info.txt.
+Writes OUT/raw/<station>.mseed (one file per station, 20 Hz, float32), OUT/stations.txt and OUT/info.txt.
 
 The wavefield (after the noise simulations of the literature, e.g. Herrmann's CPS tutorial on high-frequency noise,
 Tsai 2009, Yao & van der Hilst 2009): point sources with white random source time functions, uniformly distributed
-over a disk three times the array radius around its centre (inside the array too, but not within 25 m of a station),
-60 new sources every 100 s.  Each source's
+over a disk three times the array radius around its centre (inside the array too, but not within 50 m of a station),
+60 new sources every 120 s.  Each source's
 vertical force gives at a station at distance r the sum over the Rayleigh modes of the model (modes_layered.csv,
 fundamental and higher modes with their excitation AR):  u(f) = sum_m AR_m H0^(2)(k_m r) exp(-pi f r / (Q U_m)),
-k_m = 2 pi f / c_m, Q = 50.  On every record: independent local noise (half the rms of the wavefield), a few
+k_m = 2 pi f / c_m, Q = 80.  On every record: independent local noise (half the rms of the wavefield), a few
 amplitude glitches, two gaps; one station of the table has no records.  These are the things lant clean and lant cc
 have to cope with.
 """
@@ -25,13 +25,13 @@ import modes as M
 import numpy as np
 from scipy.special import hankel2
 
-FS = 50.0
-NFFT = 8192  # 163.84 s: a 100 s source window plus the longest delay that still carries energy
-CHUNK_S = 100.0
+FS = 20.0
+NFFT = 4096  # 204.8 s: a 120 s source window plus the longest delay that still carries energy
+CHUNK_S = 120.0
 SOURCES = 60  # per chunk
-DMIN = 0.025  # km: no source closer to a station (as in Herrmann's CPS tutorial)
-Q = 50.0
-BAND = (0.2, 22.0)
+DMIN = 0.05  # km: no source closer to a station (as in Herrmann's CPS tutorial)
+Q = 80.0
+BAND = (0.12, 9.5)
 START = "2024-01-01T00:00:00"
 SEED = 7
 
@@ -67,8 +67,8 @@ def _init(table, xy, seed):
     f = np.fft.rfftfreq(NFFT, 1 / FS)
     band = np.where((f >= BAND[0]) & (f <= BAND[1]))[0]
     G.update(f=f, band=band, modes=mode_spectra(table, f[band]), xy=xy, seed=seed)
-    lo = np.clip((f[band] - BAND[0]) / 0.1, 0, 1)  # cosine tapers over 0.1 Hz and 2 Hz at the band edges
-    hi = np.clip((BAND[1] - f[band]) / 2.0, 0, 1)
+    lo = np.clip((f[band] - BAND[0]) / 0.04, 0, 1)  # cosine tapers over 0.04 Hz and 1 Hz at the band edges
+    hi = np.clip((BAND[1] - f[band]) / 1.0, 0, 1)
     G["taper"] = 0.5 * (1 - np.cos(np.pi * lo)) * 0.5 * (1 - np.cos(np.pi * hi))
 
 
@@ -110,7 +110,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("array", choices=("areal", "line"))
     ap.add_argument("out")
-    ap.add_argument("--hours", type=float, default=24.0)
+    ap.add_argument("--hours", type=float, default=48.0)
     ap.add_argument("--cores", type=int, default=os.cpu_count())
     ap.add_argument("--seed", type=int, default=SEED)
     a = ap.parse_args()
@@ -132,7 +132,7 @@ def main():
                 print("  %d of %d source windows (%.0f s)" % (k + 1, nchunk + 2, time.time() - t0), flush=True)
     data = data[:, :npts]
     rng = np.random.default_rng(a.seed + 1)
-    rms = np.sqrt(np.mean(data[:, ::50].astype(np.float64) ** 2, axis=1))
+    rms = np.sqrt(np.mean(data[:, ::20].astype(np.float64) ** 2, axis=1))
     from scipy.signal import butter, sosfiltfilt
 
     sos = butter(4, BAND, btype="band", fs=FS, output="sos")

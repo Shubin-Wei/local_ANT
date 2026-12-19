@@ -19,7 +19,7 @@ import tempfile
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FMIN, FMAX, NFREQ, NMOD = 0.15, 25.0, 400, 20
+FMIN, FMAX, NFREQ, NMOD = 0.10, 12.0, 400, 20
 
 
 def read_models(path=os.path.join(HERE, "models.txt")):

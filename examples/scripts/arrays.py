@@ -1,27 +1,27 @@
 """Station layouts of the synthetic examples, in km east and north of the array centre (LON0, LAT0).
 
-areal  100 stations: 10 x 10 nodes 0.55 km apart, each moved at random by up to a third of the spacing (5 x 5 km)
-line   61 stations 0.1 km apart along y = -0.6 km from x = -3 to 3 km, each moved at random by up to 10 m across
+areal  100 stations: 10 x 10 nodes 1.5 km apart, each moved at random by up to 0.45 km (~14 x 14 km)
+line   81 stations 0.20 km apart along y = -1.5 km from x = -8.0 to 8.0 km, each moved at random by up to 20 m across
        the line; in the 3-D model it crosses the sedimentary basin and the fault zone (model3d.py)
 """
 
 import numpy as np
 
 LON0, LAT0, KM = 105.0, 35.0, 111.195
-LINE_Y = -0.6
+LINE_Y = -1.5
 
 
 def stations(kind):
     """-> (xy [n, 2] km, names)."""
     if kind == "areal":
         rng = np.random.default_rng(1)
-        g = (np.arange(10) - 4.5) * 0.55
+        g = (np.arange(10) - 4.5) * 1.5
         X, Y = np.meshgrid(g, g)
-        xy = np.c_[X.ravel(), Y.ravel()] + rng.uniform(-0.18, 0.18, (100, 2))
+        xy = np.c_[X.ravel(), Y.ravel()] + rng.uniform(-0.45, 0.45, (100, 2))
         return xy, ["S%03d" % (k + 1) for k in range(len(xy))]
     rng = np.random.default_rng(5)
-    x = (np.arange(61) - 30) * 0.1
-    return np.c_[x, LINE_Y + rng.uniform(-0.01, 0.01, x.size)], ["L%03d" % (k + 1) for k in range(x.size)]
+    x = (np.arange(81) - 40) * 0.20
+    return np.c_[x, LINE_Y + rng.uniform(-0.02, 0.02, x.size)], ["L%03d" % (k + 1) for k in range(x.size)]
 
 
 def to_lonlat(xy):
