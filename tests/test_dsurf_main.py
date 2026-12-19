@@ -162,11 +162,16 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
 
 
 def test_the_corner_of_an_l_curve():
-    from lant.inversion.lcurve import corner
+    from lant.inversion.lcurve import corner, dominated
 
     misfit = np.array([1.0, 1.02, 1.08, 1.5, 4.0, 10.0])  # the weights increasing: misfit up, roughness down
     rough = np.array([10.0, 4.0, 1.6, 1.15, 1.04, 1.0])
     assert corner(misfit, rough) == 2
+    # the synthetic areal example (weights 0.02 ... 2): at 0.02 the residual rises above that of 0.05 (not converged)
+    misfit = np.array([0.0204, 0.0168, 0.0170, 0.0179, 0.0193, 0.0213, 0.0254])
+    rough = np.array([0.143, 0.0824, 0.0455, 0.0230, 0.0115, 0.00776, 0.00473])
+    assert dominated(misfit, rough).tolist() == [True] + [False] * 6
+    assert corner(misfit, rough) == 4  # 0.5; with the dominated point the sharp turn at 0.05 was taken
 
 
 def test_velmap_of_a_western_and_southern_grid(tmp_path):

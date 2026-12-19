@@ -189,16 +189,22 @@ def start_model(step, dpi):
     style.save(fig, step.fig("start_model"), dpi)
 
 
-def lcurve(a, k, out, dpi):
+def lcurve(a, k, off, out, dpi):
     """The L-curve: rms roughness against rms residual (rows of lcurve.csv: weight, residual, roughness, kept) on
-    logarithmic axes, each point labelled with its weight, the corner k marked."""
+    logarithmic axes, each point labelled with its weight, the corner k marked, the points off the trade-off (off:
+    left out of the corner search) grey."""
     fig, ax = plt.subplots(figsize=(5.5, 4.5))
-    ax.loglog(100 * a[:, 1], 100 * a[:, 2], "-o", color="k", ms=5, lw=1.2)
+    ax.loglog(100 * a[:, 1], 100 * a[:, 2], "-", color="0.6", lw=1.0)
+    ax.loglog(100 * a[~off, 1], 100 * a[~off, 2], "-o", color="k", ms=5, lw=1.2)
+    if off.any():
+        ax.loglog(100 * a[off, 1], 100 * a[off, 2], "o", color="0.6", ms=5, label="not converged (left out)")
     for w, x, y in zip(a[:, 0], 100 * a[:, 1], 100 * a[:, 2]):
         ax.annotate("%g" % w, (x, y), xytext=(6, 4), textcoords="offset points", fontsize=11)
     if k is not None:
         ax.loglog(100 * a[k, 1], 100 * a[k, 2], "o", ms=11, mfc="none", mec=style.RED, mew=1.8, label="corner")
-        ax.legend(loc="upper right")
+    if k is not None or off.any():
+        ax.legend(loc="lower left")  # below the corner: the empty side of an L
+    ax.margins(0.1)  # the labels of the end points inside the frame
     style.plain_log(ax.xaxis)
     style.plain_log(ax.yaxis)
     ax.set_xlabel("rms relative travel-time residual of the final model (%)")

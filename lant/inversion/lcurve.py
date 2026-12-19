@@ -6,7 +6,8 @@ of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n
 in the inversion), are written and drawn on logarithmic axes. The residual uses all travel times. A weight too small
 fits the noise with a rough model, one too large smooths away what the data require; the corner of the curve between the two branches is the
 usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
-the polyline through the weights given).  Both terms are relative, so the weight does not depend on the size of
+the polyline through the weights given, leaving out a weight whose residual and roughness are both larger than
+another's: it did not reach its regularized solution).  Both terms are relative, so the weight does not depend on the size of
 the array, but the noise of the data still sets it.
 
 Results in OUTPUT/5_lcurve/data (the figure in its figures/):
@@ -52,10 +53,20 @@ def residuals(pdir):
     return (last[:, 2] - last[:, 1]) / np.maximum(last[:, 2], 1e-6), last[:, 5] > 0
 
 
+def dominated(x, y):
+    """Points with both a larger misfit x and a larger roughness y than another point.  The regularized solutions
+    trade one for the other, the misfit rising and the roughness falling with the weight (Hansen 1992); a dominated
+    point is an inversion that did not reach its regularized solution (at a small weight the iterations of the
+    nonlinear problem fit the noise and the ray paths it bends)."""
+    return np.array([np.any((x < x[i]) & (y < y[i])) for i in range(len(x))])
+
+
 def corner(x, y):
-    """Index of the largest curvature of the polyline (log x, log y): the curvature of the circle through each
-    point and its neighbours, its sign that of an L's corner (Hansen & O'Leary 1993)."""
-    p = np.c_[np.log10(x), np.log10(y)]
+    """Index of the largest curvature of the polyline (log x, log y) through the points that are not dominated: the
+    curvature of the circle through each point and its neighbours, its sign that of an L's corner (Hansen & O'Leary
+    1993)."""
+    on = np.flatnonzero(~dominated(x, y))
+    p = np.c_[np.log10(x[on]), np.log10(y[on])]
     best, kappa = None, -np.inf
     for i in range(1, len(p) - 1):
         a, b, c = p[i - 1], p[i], p[i + 1]
@@ -63,7 +74,7 @@ def corner(x, y):
         k = 2 * cross / (np.linalg.norm(b - a) * np.linalg.norm(c - b) * np.linalg.norm(c - a))
         if k > kappa:
             best, kappa = i, k
-    return best
+    return None if best is None else int(on[best])
 
 
 def run(cfg, weights=WEIGHTS):
@@ -119,9 +130,15 @@ def run(cfg, weights=WEIGHTS):
             comments="",
         )
         k = corner(a[:, 1], a[:, 2])  # x the misfit, y the roughness, the weights increasing: an L turning left
+        off = dominated(a[:, 1], a[:, 2])
+        if off.any():
+            step.say(
+                "left out of the corner search (a larger residual and roughness than another weight: not converged "
+                "to its regularized solution): weight %s" % ", ".join("%g" % w for w in a[off, 0])
+            )
         if k is not None:
             step.say("corner of the L-curve (largest curvature): weight %g" % a[k, 0])
             step.number("weight at the corner", float(a[k, 0]))
         from ..plotting import inv_figures
 
-        inv_figures.lcurve(a, k, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
+        inv_figures.lcurve(a, k, off, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
