@@ -8,15 +8,15 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-W, H = 940, 924
-CARD_X, CARD_W = 20, 704
+W, H = 1120, 924
+CARD_X, CARD_W = 20, 862
 COL1_W = 162
-COL2_W = 286
-COL3_W = CARD_W - COL1_W - COL2_W  # 256
-SIDE_X = CARD_X + CARD_W + 18  # 742
-SIDE_W = W - SIDE_X - 20  # 178
+COL2_W = 340
+COL3_W = CARD_W - COL1_W - COL2_W  # 360
+SIDE_X = CARD_X + CARD_W + 18  # 900
+SIDE_W = W - SIDE_X - 20  # 200
 
-FONT_SANS = "Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif"
+FONT_SANS = "Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif"
 FONT_MONO = "DejaVu Sans Mono, Menlo, Consolas, monospace"
 
 
@@ -364,14 +364,14 @@ def build_svg(lang):
         f'<text x="24" y="32" font-family="{esc(FONT_SANS)}" font-size="16.5" font-weight="700" fill="#1f2328">{esc(title)}</text>',
         f'<text x="24" y="50" font-family="{esc(FONT_SANS)}" font-size="11.5" fill="#57606a">{esc(subtitle)}</text>',
         # Inputs box (left) & lant init box (right)
-        '<rect x="20" y="64" width="338" height="72" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>',
+        '<rect x="20" y="64" width="417" height="72" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>',
         f'<text x="34" y="83" font-family="{esc(FONT_SANS)}" font-size="12" font-weight="700" fill="#1f2328">{esc(in_title)}</text>',
         render_text_lines(in_lines, 34, 99, 14.5, size=10.5, fill="#24292f"),
-        '<line x1="358" y1="100" x2="380" y2="100" stroke="#6e7781" stroke-width="1.6"/>',
-        '<polygon points="379,95.5 379,104.5 386,100" fill="#6e7781"/>',
-        '<rect x="386" y="64" width="338" height="72" rx="8" fill="#f6f8fa" stroke="#0969da" stroke-opacity="0.5" stroke-width="1.2"/>',
-        f'<text x="400" y="83" font-family="{esc(FONT_MONO)}" font-size="12" font-weight="700" fill="#0969da">{esc(init_title)}</text>',
-        render_text_lines(init_lines, 400, 99, 14.5, size=10.5, fill="#24292f"),
+        '<line x1="437" y1="100" x2="459" y2="100" stroke="#6e7781" stroke-width="1.6"/>',
+        '<polygon points="458,95.5 458,104.5 465,100" fill="#6e7781"/>',
+        '<rect x="465" y="64" width="417" height="72" rx="8" fill="#f6f8fa" stroke="#0969da" stroke-opacity="0.5" stroke-width="1.2"/>',
+        f'<text x="479" y="83" font-family="{esc(FONT_MONO)}" font-size="12" font-weight="700" fill="#0969da">{esc(init_title)}</text>',
+        render_text_lines(init_lines, 479, 99, 14.5, size=10.5, fill="#24292f"),
     ]
 
     # Down arrow from lant init to Step 1, and between steps
@@ -394,7 +394,7 @@ def build_svg(lang):
     for y1, y2 in ((262, 282), (402, 422), (558, 578), (714, 734)):
         svg_parts.append(down_arrow(CARD_X + COL1_W // 2, y1, y2))
 
-    # Side utilities & feedback loops (x = 742..920)
+    # Side utilities & feedback loops (x = SIDE_X..SIDE_X + SIDE_W)
     # 1. lant export-sac next to Step 2 (y=314..372)
     sac_title = "导出 SAC (可选)" if zh else "Export SAC (opt.)"
     sac_lines = ["lant export-sac", "→ *.sac 文件" if zh else "→ *.sac files"]

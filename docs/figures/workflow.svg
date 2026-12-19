@@ -1,167 +1,167 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="924" viewBox="0 0 940 924">
-<rect x="1" y="1" width="938" height="922" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
-<text x="24" y="32" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#1f2328">local_ANT (lant) Workflow: From Continuous Records to a 3-D Vs Model</text>
-<text x="24" y="50" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#57606a">Run steps sequentially; each writes params.yaml (settings + derived rules), log.txt, data/ and figures/ to inspect</text>
-<rect x="20" y="64" width="338" height="72" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="34" y="83" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#1f2328">Inputs</text>
-<text x="34" y="99.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Vertical continuous records (ObsPy-readable)</text>
-<text x="34" y="113.5" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Station table (or StationXML) + --velocity SLOW FAST</text>
-<text x="34" y="128.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Optional: instrument response (StationXML / RESP)</text>
-<line x1="358" y1="100" x2="380" y2="100" stroke="#6e7781" stroke-width="1.6"/>
-<polygon points="379,95.5 379,104.5 386,100" fill="#6e7781"/>
-<rect x="386" y="64" width="338" height="72" rx="8" fill="#f6f8fa" stroke="#0969da" stroke-opacity="0.5" stroke-width="1.2"/>
-<text x="400" y="83" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#0969da">lant init  →  config.yaml</text>
-<text x="400" y="99.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">Scans headers; suggests values &amp; rules from array:</text>
-<text x="400" y="113.5" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">clean.fs_hz, cc.fmin_hz/fmax_hz, maxlag_s,</text>
-<text x="400" y="128.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">segment_s, substack_hours, start_date/end_date</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="924" viewBox="0 0 1120 924">
+<rect x="1" y="1" width="1118" height="922" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="24" y="32" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#1f2328">local_ANT (lant) Workflow: From Continuous Records to a 3-D Vs Model</text>
+<text x="24" y="50" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#57606a">Run steps sequentially; each writes params.yaml (settings + derived rules), log.txt, data/ and figures/ to inspect</text>
+<rect x="20" y="64" width="417" height="72" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="34" y="83" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#1f2328">Inputs</text>
+<text x="34" y="99.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Vertical continuous records (ObsPy-readable)</text>
+<text x="34" y="113.5" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Station table (or StationXML) + --velocity SLOW FAST</text>
+<text x="34" y="128.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">• Optional: instrument response (StationXML / RESP)</text>
+<line x1="437" y1="100" x2="459" y2="100" stroke="#6e7781" stroke-width="1.6"/>
+<polygon points="458,95.5 458,104.5 465,100" fill="#6e7781"/>
+<rect x="465" y="64" width="417" height="72" rx="8" fill="#f6f8fa" stroke="#0969da" stroke-opacity="0.5" stroke-width="1.2"/>
+<text x="479" y="83" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#0969da">lant init  →  config.yaml</text>
+<text x="479" y="99.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">Scans headers; suggests values &amp; rules from array:</text>
+<text x="479" y="113.5" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">clean.fs_hz, cc.fmin_hz/fmax_hz, maxlag_s,</text>
+<text x="479" y="128.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">segment_s, substack_hours, start_date/end_date</text>
 <line x1="101" y1="136" x2="101" y2="151" stroke="#6e7781" stroke-width="1.6"/><polygon points="96.5,150 105.5,150 101,156" fill="#6e7781"/>
-<rect x="20" y="156" width="704" height="106" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="20" y="156" width="862" height="106" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
 <path d="M 28 156 H 182 V 262 H 28 A 8 8 0 0 1 20 254 V 164 A 8 8 0 0 1 28 156 Z" fill="#f0f6ff"/>
 <rect x="20" y="156" width="5" height="106" rx="2.5" fill="#0969da"/>
 <line x1="182" y1="156" x2="182" y2="262" stroke="#d8dee4" stroke-width="1"/>
-<line x1="468" y1="156" x2="468" y2="262" stroke="#eaeef2" stroke-width="1"/>
+<line x1="522" y1="156" x2="522" y2="262" stroke="#eaeef2" stroke-width="1"/>
 <rect x="34" y="168" width="22" height="18" rx="4" fill="#0969da"/>
-<text x="45" y="181" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="45" y="181" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
 <text x="62" y="181" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#1f2328">lant clean</text>
 <rect x="34" y="194" width="136" height="21" rx="4" fill="#ffffff" stroke="#0969da" stroke-opacity="0.4" stroke-width="1"/>
 <text x="41" y="208" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" fill="#0969da" font-weight="600">1_clean/</text>
-<text x="194" y="178" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0969da">Pre-processing</text>
-<text x="194" y="196" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Cut records into UTC station-days; remove median;</text>
-<text x="194" y="212" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Remove instrument response if given (flat over cc band);</text>
-<text x="194" y="228" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Anti-alias low-pass filter and decimate to clean.fs_hz</text>
-<text x="480" y="177" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
-<text x="536" y="177" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">days/*.h5, stations_used.csv</text>
-<text x="536" y="193" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">availability.csv, record_index.csv</text>
-<text x="480" y="209" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
-<text x="536" y="209" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stations.png, availability.png</text>
-<text x="480" y="225" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
-<text x="536" y="225" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">clean.fs_hz, data.channel,</text>
-<text x="536" y="241" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">data.response, start/end_date</text>
-<rect x="20" y="282" width="704" height="120" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="194" y="178" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0969da">Pre-processing</text>
+<text x="194" y="196" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Cut records into UTC station-days; remove median;</text>
+<text x="194" y="212" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Remove instrument response if given (flat over cc band);</text>
+<text x="194" y="228" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Anti-alias low-pass filter and decimate to clean.fs_hz</text>
+<text x="534" y="177" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
+<text x="590" y="177" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">days/*.h5, stations_used.csv</text>
+<text x="590" y="193" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">availability.csv, record_index.csv</text>
+<text x="534" y="209" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
+<text x="590" y="209" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stations.png, availability.png</text>
+<text x="534" y="225" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
+<text x="590" y="225" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">clean.fs_hz, data.channel,</text>
+<text x="590" y="241" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">data.response, start/end_date</text>
+<rect x="20" y="282" width="862" height="120" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
 <path d="M 28 282 H 182 V 402 H 28 A 8 8 0 0 1 20 394 V 290 A 8 8 0 0 1 28 282 Z" fill="#f0fff4"/>
 <rect x="20" y="282" width="5" height="120" rx="2.5" fill="#1a7f37"/>
 <line x1="182" y1="282" x2="182" y2="402" stroke="#d8dee4" stroke-width="1"/>
-<line x1="468" y1="282" x2="468" y2="402" stroke="#eaeef2" stroke-width="1"/>
+<line x1="522" y1="282" x2="522" y2="402" stroke="#eaeef2" stroke-width="1"/>
 <rect x="34" y="294" width="22" height="18" rx="4" fill="#1a7f37"/>
-<text x="45" y="307" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="45" y="307" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
 <text x="62" y="307" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#1f2328">lant cc</text>
 <rect x="34" y="320" width="136" height="21" rx="4" fill="#ffffff" stroke="#1a7f37" stroke-opacity="0.4" stroke-width="1"/>
 <text x="41" y="334" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" fill="#1a7f37" font-weight="600">2_cc/</text>
-<text x="194" y="304" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1a7f37">Cross-correlation &amp; Stack</text>
-<text x="194" y="322" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Split overlapping segments; reject gaps &amp; spikes</text>
-<text x="194" y="338" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">(detrended peak &gt; max_over_std × day median RMS);</text>
-<text x="194" y="354" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Optional notch; 11-bin running-mean whitening;</text>
-<text x="194" y="370" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">All-pair correlation; robust Huber or linear stack</text>
-<text x="480" y="303" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
-<text x="536" y="303" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stack.h5, days/*.h5 (sub-stacks)</text>
-<text x="480" y="319" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
-<text x="536" y="319" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">ccf_sections.png, ccf_time_*.png,</text>
-<text x="536" y="335" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">noise_direction.png</text>
-<text x="480" y="351" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
-<text x="536" y="351" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">fmin_hz/fmax_hz, maxlag_s,</text>
-<text x="536" y="367" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">segment_s, max_over_std (20),</text>
-<text x="536" y="383" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stack_method, substack_hours</text>
-<rect x="20" y="422" width="704" height="136" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="194" y="304" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1a7f37">Cross-correlation &amp; Stack</text>
+<text x="194" y="322" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Split overlapping segments; reject gaps &amp; spikes</text>
+<text x="194" y="338" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">(detrended peak &gt; max_over_std × day median RMS);</text>
+<text x="194" y="354" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Optional notch; 11-bin running-mean whitening;</text>
+<text x="194" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">All-pair correlation; robust Huber or linear stack</text>
+<text x="534" y="303" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
+<text x="590" y="303" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stack.h5, days/*.h5 (sub-stacks)</text>
+<text x="534" y="319" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
+<text x="590" y="319" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">ccf_sections.png, ccf_time_*.png,</text>
+<text x="590" y="335" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">noise_direction.png</text>
+<text x="534" y="351" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
+<text x="590" y="351" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">fmin_hz/fmax_hz, maxlag_s,</text>
+<text x="590" y="367" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">segment_s, max_over_std (20),</text>
+<text x="590" y="383" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">stack_method, substack_hours</text>
+<rect x="20" y="422" width="862" height="136" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
 <path d="M 28 422 H 182 V 558 H 28 A 8 8 0 0 1 20 550 V 430 A 8 8 0 0 1 28 422 Z" fill="#f8f5ff"/>
 <rect x="20" y="422" width="5" height="136" rx="2.5" fill="#8250df"/>
 <line x1="182" y1="422" x2="182" y2="558" stroke="#d8dee4" stroke-width="1"/>
-<line x1="468" y1="422" x2="468" y2="558" stroke="#eaeef2" stroke-width="1"/>
+<line x1="522" y1="422" x2="522" y2="558" stroke="#eaeef2" stroke-width="1"/>
 <rect x="34" y="434" width="22" height="18" rx="4" fill="#8250df"/>
-<text x="45" y="447" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="45" y="447" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
 <text x="62" y="447" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#1f2328">lant disp</text>
 <rect x="34" y="460" width="136" height="21" rx="4" fill="#ffffff" stroke="#8250df" stroke-opacity="0.4" stroke-width="1"/>
 <text x="41" y="474" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" fill="#8250df" font-weight="600">3_disp/</text>
-<text x="194" y="444" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8250df">Dispersion Measurement</text>
-<text x="194" y="462" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Reference curve (mF-J / F-J, 1-D/3-D model, or file);</text>
-<text x="194" y="478" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Symmetric or stronger branch; two-pass isolation;</text>
-<text x="194" y="494" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Measure U(f) &amp; c(f) on 1-2-5 grid; phase tracking</text>
-<text x="194" y="510" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">with implied-group-velocity cutoff;</text>
-<text x="194" y="526" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Unequal-group jackknife errors &amp; quality control</text>
-<text x="480" y="443" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
-<text x="536" y="443" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">dispersion.csv, measurements.h5,</text>
-<text x="536" y="459" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">reference.csv, fj.h5</text>
-<text x="480" y="475" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
-<text x="536" y="475" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">fj_reference.png (key check),</text>
-<text x="536" y="491" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">phase_curves.png, group_curves.png,</text>
-<text x="536" y="507" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">rejections.png, pair_*.png</text>
-<text x="480" y="523" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
-<text x="536" y="523" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">reference, fj_points, fj_method,</text>
-<text x="536" y="539" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">branch, snr_min, max_jackknife_rel</text>
-<rect x="20" y="578" width="704" height="136" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="194" y="444" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8250df">Dispersion Measurement</text>
+<text x="194" y="462" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Reference curve (mF-J / F-J, 1-D/3-D model, or file);</text>
+<text x="194" y="478" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Symmetric or stronger branch; two-pass isolation;</text>
+<text x="194" y="494" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Measure U(f) &amp; c(f) on 1-2-5 grid; phase tracking</text>
+<text x="194" y="510" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">with implied-group-velocity cutoff;</text>
+<text x="194" y="526" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Unequal-group jackknife errors &amp; quality control</text>
+<text x="534" y="443" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
+<text x="590" y="443" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">dispersion.csv, measurements.h5,</text>
+<text x="590" y="459" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">reference.csv, fj.h5</text>
+<text x="534" y="475" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
+<text x="590" y="475" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">fj_reference.png (key check),</text>
+<text x="590" y="491" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">phase_curves.png, group_curves.png,</text>
+<text x="590" y="507" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">rejections.png, pair_*.png</text>
+<text x="534" y="523" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
+<text x="590" y="523" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">reference, fj_points, fj_method,</text>
+<text x="590" y="539" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">branch, snr_min, max_jackknife_rel</text>
+<rect x="20" y="578" width="862" height="136" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
 <path d="M 28 578 H 182 V 714 H 28 A 8 8 0 0 1 20 706 V 586 A 8 8 0 0 1 28 578 Z" fill="#fffbeb"/>
 <rect x="20" y="578" width="5" height="136" rx="2.5" fill="#bf8700"/>
 <line x1="182" y1="578" x2="182" y2="714" stroke="#d8dee4" stroke-width="1"/>
-<line x1="468" y1="578" x2="468" y2="714" stroke="#eaeef2" stroke-width="1"/>
+<line x1="522" y1="578" x2="522" y2="714" stroke="#eaeef2" stroke-width="1"/>
 <rect x="34" y="590" width="22" height="18" rx="4" fill="#bf8700"/>
-<text x="45" y="603" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="45" y="603" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
 <text x="62" y="603" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#1f2328">lant inv</text>
 <rect x="34" y="616" width="136" height="21" rx="4" fill="#ffffff" stroke="#bf8700" stroke-opacity="0.4" stroke-width="1"/>
 <text x="41" y="630" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" fill="#bf8700" font-weight="600">4_inv/</text>
-<text x="194" y="600" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#bf8700">3-D Direct Inversion</text>
-<text x="194" y="618" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Subsample 1/5 periods &amp; median curve; 1-D starting</text>
-<text x="194" y="634" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">model (Brocher or fixed inv.vp_vs_ratio);</text>
-<text x="194" y="650" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">3-D ray-tracing inversion (FMM + depth kernels with</text>
-<text x="194" y="666" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">FD fallback in strong LVZ + Huber IRLS +</text>
-<text x="194" y="682" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">depth-weighted Occam regularization &amp; LSMR)</text>
-<text x="480" y="599" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
-<text x="536" y="599" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">vs_model.csv, start_model.csv,</text>
-<text x="536" y="615" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">residuals.csv, dsurftomo/</text>
-<text x="480" y="631" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
-<text x="536" y="631" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">start_model.png, residuals.png,</text>
-<text x="536" y="647" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">paths.png, slices.png, sections.png</text>
-<text x="480" y="663" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
-<text x="536" y="663" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">inv.data, inv.weight (0.2),</text>
-<text x="536" y="679" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">inv.damping (0.03), grid_km,</text>
-<text x="536" y="695" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">depths_km, vp_vs_ratio</text>
-<rect x="20" y="734" width="704" height="108" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="194" y="600" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#bf8700">3-D Direct Inversion</text>
+<text x="194" y="618" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Subsample 1/5 periods &amp; median curve; 1-D starting</text>
+<text x="194" y="634" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">model (Brocher or fixed inv.vp_vs_ratio);</text>
+<text x="194" y="650" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">3-D ray-tracing inversion (FMM + depth kernels with</text>
+<text x="194" y="666" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">FD fallback in strong LVZ + Huber IRLS +</text>
+<text x="194" y="682" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">depth-weighted Occam regularization &amp; LSMR)</text>
+<text x="534" y="599" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
+<text x="590" y="599" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">vs_model.csv, start_model.csv,</text>
+<text x="590" y="615" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">residuals.csv, dsurftomo/</text>
+<text x="534" y="631" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
+<text x="590" y="631" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">start_model.png, residuals.png,</text>
+<text x="590" y="647" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">paths.png, slices.png, sections.png</text>
+<text x="534" y="663" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
+<text x="590" y="663" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">inv.data, inv.weight (0.2),</text>
+<text x="590" y="679" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">inv.damping (0.03), grid_km,</text>
+<text x="590" y="695" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">depths_km, vp_vs_ratio</text>
+<rect x="20" y="734" width="862" height="108" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
 <path d="M 28 734 H 182 V 842 H 28 A 8 8 0 0 1 20 834 V 742 A 8 8 0 0 1 28 734 Z" fill="#fff5f5"/>
 <rect x="20" y="734" width="5" height="108" rx="2.5" fill="#cf222e"/>
 <line x1="182" y1="734" x2="182" y2="842" stroke="#d8dee4" stroke-width="1"/>
-<line x1="468" y1="734" x2="468" y2="842" stroke="#eaeef2" stroke-width="1"/>
+<line x1="522" y1="734" x2="522" y2="842" stroke="#eaeef2" stroke-width="1"/>
 <rect x="34" y="746" width="22" height="18" rx="4" fill="#cf222e"/>
-<text x="45" y="759" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="45" y="759" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
 <text x="62" y="759" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#1f2328">lant checker</text>
 <rect x="34" y="772" width="136" height="21" rx="4" fill="#ffffff" stroke="#cf222e" stroke-opacity="0.4" stroke-width="1"/>
 <text x="41" y="786" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" fill="#cf222e" font-weight="600">5_checker_&lt;size&gt;km/</text>
-<text x="194" y="756" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#cf222e">Checkerboard Test</text>
-<text x="194" y="774" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Add ±a sinusoidal pattern to starting model;</text>
-<text x="194" y="790" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Forward-trace travel times + data-level noise;</text>
-<text x="194" y="806" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Invert with same settings; score r &amp; slope per depth</text>
-<text x="480" y="755" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
-<text x="536" y="755" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">model.csv, recovery.csv</text>
-<text x="480" y="771" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
-<text x="536" y="771" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.png</text>
-<text x="480" y="787" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
-<text x="536" y="787" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">--size, --flip-depth,</text>
-<text x="536" y="803" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.amplitude (0.1),</text>
-<text x="536" y="819" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.noise (auto)</text>
+<text x="194" y="756" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#cf222e">Checkerboard Test</text>
+<text x="194" y="774" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Add ±a sinusoidal pattern to starting model;</text>
+<text x="194" y="790" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Forward-trace travel times + data-level noise;</text>
+<text x="194" y="806" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.0" font-weight="normal" fill="#24292f" text-anchor="start">Invert with same settings; score r &amp; slope per depth</text>
+<text x="534" y="755" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Data:</text>
+<text x="590" y="755" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">model.csv, recovery.csv</text>
+<text x="534" y="771" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Figs:</text>
+<text x="590" y="771" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.png</text>
+<text x="534" y="787" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#57606a">Params:</text>
+<text x="590" y="787" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">--size, --flip-depth,</text>
+<text x="590" y="803" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.amplitude (0.1),</text>
+<text x="590" y="819" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.2" fill="#1f2328">checker.noise (auto)</text>
 <line x1="101" y1="262" x2="101" y2="277" stroke="#6e7781" stroke-width="1.6"/><polygon points="96.5,276 105.5,276 101,282" fill="#6e7781"/>
 <line x1="101" y1="402" x2="101" y2="417" stroke="#6e7781" stroke-width="1.6"/><polygon points="96.5,416 105.5,416 101,422" fill="#6e7781"/>
 <line x1="101" y1="558" x2="101" y2="573" stroke="#6e7781" stroke-width="1.6"/><polygon points="96.5,572 105.5,572 101,578" fill="#6e7781"/>
 <line x1="101" y1="714" x2="101" y2="729" stroke="#6e7781" stroke-width="1.6"/><polygon points="96.5,728 105.5,728 101,734" fill="#6e7781"/>
-<line x1="724" y1="342" x2="737" y2="342" stroke="#1a7f37" stroke-width="1.3" stroke-dasharray="4 3"/>
-<polygon points="736,338 736,346 742,342" fill="#1a7f37"/>
-<rect x="742" y="314" width="178" height="56" rx="7" fill="#f6f8fa" stroke="#1a7f37" stroke-opacity="0.5" stroke-width="1.1"/>
-<text x="754" y="332" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#1a7f37">Export SAC (opt.)</text>
-<text x="754" y="348" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">lant export-sac</text>
-<text x="754" y="362" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">→ *.sac files</text>
-<path d="M 724 602 H 758 V 538" fill="none" stroke="#8250df" stroke-width="1.4" stroke-dasharray="4 3"/>
-<rect x="742" y="468" width="178" height="70" rx="7" fill="#f8f5ff" stroke="#8250df" stroke-opacity="0.6" stroke-width="1.1"/>
-<text x="752" y="486" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="700" fill="#8250df">3-D Reference (once, opt.)</text>
-<text x="752" y="502" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">For strong lateral contrast:</text>
-<text x="752" y="516" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">disp.reference: model</text>
-<text x="752" y="530" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">using 4_inv/vs_model.csv</text>
-<path d="M 742 492 H 730" fill="none" stroke="#8250df" stroke-width="1.4" stroke-dasharray="4 3"/>
-<polygon points="731,488 731,496 725,492" fill="#8250df"/>
-<line x1="724" y1="644" x2="737" y2="644" stroke="#bf8700" stroke-width="1.5"/>
-<polygon points="736,640 736,648 742,644" fill="#bf8700"/>
-<rect x="742" y="622" width="178" height="74" rx="7" fill="#fffbeb" stroke="#bf8700" stroke-opacity="0.7" stroke-width="1.2"/>
-<text x="752" y="640" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a6700">Tune inv.weight</text>
-<text x="752" y="656.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">lant lcurve → 5_lcurve/</text>
-<text x="752" y="670.5" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">pick corner of lcurve.png</text>
-<text x="752" y="685.0" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">set inv.weight &amp; rerun inv</text>
-<path d="M 742 682 H 730" fill="none" stroke="#bf8700" stroke-width="1.5"/>
-<polygon points="731,678 731,686 725,682" fill="#bf8700"/>
-<rect x="20" y="860" width="900" height="42" rx="7" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
-<text x="470" y="885" font-family="Noto Sans CJK HK, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#57606a" text-anchor="middle">Provenance layout: every OUT/&lt;step&gt;/ saves params.yaml (settings + derived rules), log.txt (full log + summary), data/ (HDF5/CSV) and figures/</text>
+<line x1="882" y1="342" x2="895" y2="342" stroke="#1a7f37" stroke-width="1.3" stroke-dasharray="4 3"/>
+<polygon points="894,338 894,346 900,342" fill="#1a7f37"/>
+<rect x="900" y="314" width="200" height="56" rx="7" fill="#f6f8fa" stroke="#1a7f37" stroke-opacity="0.5" stroke-width="1.1"/>
+<text x="912" y="332" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#1a7f37">Export SAC (opt.)</text>
+<text x="912" y="348" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">lant export-sac</text>
+<text x="912" y="362" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" font-weight="normal" fill="#24292f" text-anchor="start">→ *.sac files</text>
+<path d="M 882 602 H 916 V 538" fill="none" stroke="#8250df" stroke-width="1.4" stroke-dasharray="4 3"/>
+<rect x="900" y="468" width="200" height="70" rx="7" fill="#f8f5ff" stroke="#8250df" stroke-opacity="0.6" stroke-width="1.1"/>
+<text x="910" y="486" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="700" fill="#8250df">3-D Reference (once, opt.)</text>
+<text x="910" y="502" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">For strong lateral contrast:</text>
+<text x="910" y="516" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">disp.reference: model</text>
+<text x="910" y="530" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.0" font-weight="normal" fill="#24292f" text-anchor="start">using 4_inv/vs_model.csv</text>
+<path d="M 900 492 H 888" fill="none" stroke="#8250df" stroke-width="1.4" stroke-dasharray="4 3"/>
+<polygon points="889,488 889,496 883,492" fill="#8250df"/>
+<line x1="882" y1="644" x2="895" y2="644" stroke="#bf8700" stroke-width="1.5"/>
+<polygon points="894,640 894,648 900,644" fill="#bf8700"/>
+<rect x="900" y="622" width="200" height="74" rx="7" fill="#fffbeb" stroke="#bf8700" stroke-opacity="0.7" stroke-width="1.2"/>
+<text x="910" y="640" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a6700">Tune inv.weight</text>
+<text x="910" y="656.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">lant lcurve → 5_lcurve/</text>
+<text x="910" y="670.5" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">pick corner of lcurve.png</text>
+<text x="910" y="685.0" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#24292f" text-anchor="start">set inv.weight &amp; rerun inv</text>
+<path d="M 900 682 H 888" fill="none" stroke="#bf8700" stroke-width="1.5"/>
+<polygon points="889,678 889,686 883,682" fill="#bf8700"/>
+<rect x="20" y="860" width="1080" height="42" rx="7" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
+<text x="560" y="885" font-family="Noto Sans CJK SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#57606a" text-anchor="middle">Provenance layout: every OUT/&lt;step&gt;/ saves params.yaml (settings + derived rules), log.txt (full log + summary), data/ (HDF5/CSV) and figures/</text>
 </svg>
