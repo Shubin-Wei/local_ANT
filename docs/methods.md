@@ -177,11 +177,11 @@ against their known answers by `examples/scripts/score.py`:
 | areal, structures (example part 2) | 77 503, 0.24 % / 2.47 %, 1.25 % | 75 830, 0.71 % / 4.76 % | 22 109, 1.65 %, 0.94 % | 1 183, 1.21 %, 22.32 % |
 | line, structures (example part 2) | 8 581, 0.48 % / 2.95 %, 0.41 % | 5 016, 1.87 % / 7.26 % | 2 859, 1.94 %, 0.35 % | 803, 0.46 %, 5.35 % |
 
-- **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (default settings, at the nodes with data): the
-  correlation of the recovered with the true Vs perturbation is 0.91–0.95 at 0–0.04 km, 0.78 at 0.06 km and 0.37–0.69 at
-  0.08–0.5 km on the areal array; on the line it is 0.79–0.87 at 0–0.04 km, 0.66 at 0.06 km, 0.31–0.50 at 0.08–0.2 km
-  and 0.08–0.16 at 0.3–0.5 km. The 1 km checkerboard is recovered with a correlation of 0.74–0.98 (areal) and 0.82–0.97
-  (line), its amplitude by 41–93 % and 45–88 %.
+- **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 0.5`, the corner of `lant lcurve`,
+  at the nodes with data): the correlation of the recovered with the true Vs perturbation is 0.92–0.95 at 0–0.04 km,
+  0.83 at 0.06 km and 0.50–0.73 at 0.08–0.5 km on the areal array; on the line it is 0.88–0.91 at 0–0.04 km, 0.78 at
+  0.06 km, 0.39–0.64 at 0.08–0.2 km and 0.31–0.37 at 0.3–0.5 km. The 1 km checkerboard is recovered with a correlation of
+  0.72–0.98 (areal) and 0.68–0.95 (line), its amplitude by 23–87 % and 28–78 %.
 
 ## References
 

@@ -5,3 +5,5 @@ disp:
   fj_points: [[7, 1.1]] # a point on the fundamental-mode ridge of figures/fj_reference.png (3_disp), where the ridge
                         # is clear; below about 3 Hz the first higher mode is stronger (column ar of
                         # scripts/modes_layered.csv)
+inv:
+  weight: 0.5           # the corner of the L-curve (lant lcurve, 5_lcurve/figures/lcurve.png)
