@@ -1,12 +1,12 @@
 #!/bin/bash
-# Areal array: 100 stations, a 10 x 10 grid 0.55 km apart with each node moved at random.  The synthetic example in
+# Areal array: 100 stations, a 10 x 10 grid 1.5 km apart with each node moved at random.  The synthetic example in
 # two parts, then its five figures (README.md):
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 2 GB); CORES: default 8
 #
-# Part 1, the layered model (velocity changing with depth only): 24 h of noise records from point sources
+# Part 1, the layered model (velocity changing with depth only): 48 h of noise records from point sources
 #         (scripts/make_waveforms.py) -> lant init, clean, cc, disp
-# Part 2, the model with a basin, a fault zone and a buried body: the correlations of the same pairs computed from
+# Part 2, the model with a basin, a fault zone and a buried pluton: the correlations of the same pairs computed from
 #         theory (scripts/make_ccfs.py; raw records through this model would need a 3-D wavefield simulation)
 #         -> lant disp, inv, checker
 # Figures: WORK/figures (scripts/chain_figures.py); the step folders keep lant's own figures.  Accuracy against the
@@ -21,7 +21,7 @@ N=${2:-8}
 # Part 1: records -> lant init (suggested settings) -> clean -> cc -> disp
 python "$S/make_waveforms.py" areal "$W/part1" --cores $N
 cd "$W/part1"
-lant init -o config.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.0
+lant init -o config.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4
 python "$S/set_config.py" config.yaml "$HERE/settings.yaml" cores=$N
 lant clean -c config.yaml
 lant cc -c config.yaml
@@ -32,7 +32,7 @@ python "$S/make_ccfs.py" "$W/part1/config.yaml" "$W/part2"
 cd "$W/part2"
 lant disp -c config.yaml
 lant inv -c config.yaml
-lant checker -c config.yaml --size 1
+lant checker -c config.yaml --size 2.5
 
 python "$S/chain_figures.py" areal "$W/part1/config.yaml" "$W/part2/config.yaml" "$W/figures"
 python "$S/score.py" "$W/part1/config.yaml" > "$W/score.txt"  # the accuracy against the known answer
