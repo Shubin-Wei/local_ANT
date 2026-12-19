@@ -42,7 +42,7 @@ fundamental ridge of `3_disp/figures/fj_reference.png`; the inversion uses the d
 | `1_setup.png` | (a) the noise sources of the first hour of part 1 and the disk they come from; (b) the stations on the structures of part 2 |
 | `2_raw_records.png` | part 1: one day of a raw record, 20 s of stations along the array, amplitude spectra |
 | `3_correlations.png` | part 1 (`lant cc`) against distance in two bands with the true group arrival, and empirical vs. theoretical waveforms at five distances (Pearson `r`) |
-| `4_dispersion.png` | measured against true: part 1 `c` and `U` with the true curves, pair median, F-J reference and L1 band; part 2 every pair and frequency (`±10 %` lines) |
+| `4_dispersion.png` | measured against true: part 1 every pair's `c` and `U` with the true fundamental mode; part 2 the measured against the true value of every pair and frequency |
 | `5_inversion.png` | part 2: true and recovered Vs perturbation (with true anomaly outlines and `r`, slope) and the recovered 1 km checkerboard with its input cells outlined |
 
 The step folders in the work folder keep lant's own figures and logs (tutorial).

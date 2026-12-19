@@ -211,51 +211,27 @@ def fig_ccf(out_1, out_2, out, kind):
 
 
 def fig_dispersion(d1, d2, cfg_1, cfg_2, out, kind):
-    tab = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))
-    out_1 = os.path.join(os.path.dirname(os.path.abspath(cfg_1)), yaml.safe_load(open(cfg_1))["output_dir"])
-    out_2 = os.path.join(os.path.dirname(os.path.abspath(cfg_2)), yaml.safe_load(open(cfg_2))["output_dir"])
-    m1 = S.read_measurements(os.path.join(out_1, "3_disp", "data", "measurements.h5"))
-    s1 = S.dispersion(m1, *S.truth_layered(m1))
-    m2 = S.read_measurements(os.path.join(out_2, "3_disp", "data", "measurements.h5"))
-    s2 = S.dispersion(m2, *S.truth_structures(m2, os.path.dirname(os.path.abspath(cfg_2))))
-    ref = np.loadtxt(os.path.join(out_1, "3_disp", "data", "reference.csv"), delimiter=",", skiprows=2)
-
-    (f0, c0, u0, a0), (f1, c1, u1, a1) = tab[0], tab[1]
-    w1 = np.interp(np.log(f0), np.log(f1), a1**2 * c1 * u1, left=0.0, right=0.0)
-    l1_f = f0[(w1 >= a0**2 * c0 * u0) & (f0 >= d1["frequency_hz"].min()) & (f0 <= d1["frequency_hz"].max())]
-
+    """Measured against true: part 1 the curves of every pair over the true fundamental mode, part 2 every value
+    against its true value (the accuracy numbers: score.py, methods section 9)."""
+    f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
     fig, axs = plt.subplots(2, 2, figsize=(7.4, 7.0), gridspec_kw=dict(hspace=0.38, wspace=0.3))
     cv = curves(d1)
-    box = dict(boxstyle="round,pad=0.22", fc="w", ec="0.75", lw=0.6, alpha=0.9)
-    for k, (col, name, ti) in enumerate((("c_kms", "c", 1), ("u_kms", "U", 2))):
+    for k, (col, name, true) in enumerate((("c_kms", "c", c0), ("u_kms", "U", u0))):
         ax = axs[0, k]
-        if l1_f.size:
-            ax.axvspan(l1_f[0], l1_f[-1], color="#f3ece0", alpha=0.75, zorder=0)
-            ax.text(np.sqrt(l1_f[0] * l1_f[-1]), 3.06, "L1", ha="center", va="top", fontsize=7, color="0.4")
         n = 0
         for rows in cv.values():
             ok = np.isfinite(rows[col])
             if ok.any():
                 n += 1
                 ax.plot(rows["frequency_hz"][ok], rows[col][ok], color="0.45", lw=0.3, alpha=0.14)
-        for m, ls in ((0, "-"), (1, "--")):
-            ax.plot(tab[m][0], tab[m][ti], "C3", ls=ls, lw=1.3, label="true, %s" % ("fundamental", "1st higher")[m])
-        uf = np.unique(d1["frequency_hz"])
-        med = np.array([np.nanmedian(d1[col][d1["frequency_hz"] == fq]) for fq in uf])
-        ok_m = np.isfinite(med)
-        ax.plot(uf[ok_m], med[ok_m], "k", lw=1.2, label="median, measured")
-        if k == 0:
-            ax.plot(ref[:, 0], ref[:, 2], "C0:", lw=1.3, label="F-J reference")
+        ax.plot(f0, true, "C3", lw=1.4, label="true (fundamental mode)")
+        ax.plot([], [], color="0.45", lw=0.8, label="measured, each pair")
         f = d1["frequency_hz"]
         log_ticks(ax, f.min(), f.max())
-        ax.set(xlim=(f.min() / 1.1, f.max() * 1.1), ylim=(0.6, 3.2), xlabel="Frequency (Hz)",
+        ax.set(xlim=(f.min() / 1.1, f.max() * 1.1), ylim=(0.6, 2.6), xlabel="Frequency (Hz)",
                ylabel="%s (km/s)" % name)  # fmt: skip
-        ax.plot([], [], color="0.45", lw=0.8, label="measured, each pair")
-        ax.legend(fontsize=6.8, frameon=False, loc="upper right")
-        _, md, p95, hc = s1[name]["within"]
-        txt = "within: med %.2f%%\np95 %.2f%%" % (md, p95) + ("\nhalf-cycle %.2f%%" % hc if k == 0 else "")
-        ax.text(0.04, 0.05, txt, transform=ax.transAxes, fontsize=7, va="bottom", bbox=box)
-        title(ax, "ab"[k], "part 1, %s: %d pairs, %d values" % (name, n, np.isfinite(d1[col]).sum()))
+        ax.legend(fontsize=7, frameon=False, loc="upper right")
+        title(ax, "ab"[k], "part 1, %s: %d pairs" % (name, n))
     tr = truth_3d(cfg_2)
     c_t, u_t = np.full(len(d2), np.nan), np.full(len(d2), np.nan)
     key = np.char.add(np.char.add(d2["sta1"].astype(str), "|"), d2["sta2"].astype(str))
@@ -269,13 +245,8 @@ def fig_dispersion(d1, d2, cfg_1, cfg_2, out, kind):
         ok = np.isfinite(d2[col]) & np.isfinite(true)
         ax.hist2d(true[ok], d2[col][ok], bins=120, range=((0.6, 3.2), (0.6, 3.2)), cmap="Greys", cmin=1, norm="log")
         ax.plot([0.6, 3.2], [0.6, 3.2], "C3", lw=0.8)
-        ax.plot([0.6, 3.2 / 1.1], [0.66, 3.2], "0.55", ls=":", lw=0.7)
-        ax.plot([0.6 / 0.9, 3.2], [0.6, 3.2 * 0.9], "0.55", ls=":", lw=0.7)
         ax.set(aspect="equal", xlabel="True %s (km/s)" % name, ylabel="Measured %s (km/s)" % name)
-        nw, md, p95, hc = s2[name]["within"]
-        txt = "within (%d):\nmed %.2f%%, p95 %.2f%%" % (nw, md, p95) + ("\nhalf-cycle %.2f%%" % hc if k == 0 else "")
-        ax.text(0.04, 0.95, txt, transform=ax.transAxes, fontsize=7, va="top", bbox=box)
-        title(ax, "cd"[k], "part 2, %s of every pair and frequency (%d values)" % (name, ok.sum()))
+        title(ax, "cd"[k], "part 2, %s: every pair and frequency" % name)
     fig.suptitle("%s array: measured against true" % kind.capitalize(), fontsize=9, y=0.95)
     fig.savefig(os.path.join(out, "4_dispersion.png"), bbox_inches="tight")
     plt.close(fig)
