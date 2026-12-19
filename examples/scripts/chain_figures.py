@@ -437,7 +437,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     axs = [fig.add_subplot(gs[r, c]) for r in (0, 1) for c in (0, 2, 4, 6, 8)]
     heads = (("lant clean", "records of stations A and B"),
              ("lant cc", "a segment's spectrum"),
-             ("lant cc", "correlation of A and B"),
+             ("lant cc", "correlation of A and B, %g-%g Hz" % BANDS[0]),
              ("lant disp", "FTAN of the pair"),
              ("lant disp", "dispersion of the pair"),
              ("lant cc", "every pair against distance"),
@@ -490,16 +490,6 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     for i, sub in enumerate(shown[:-1]):
         ax.plot(lags, 0.4 * sub / np.abs(sub).max() + i, color="0.5", lw=0.5)
     ax.plot(lags, 0.6 * shown[-1] / np.abs(shown[-1]).max() + len(subs) + 0.3, "k", lw=0.8)
-    ax.text(
-        0.98,
-        0.98,
-        "%g-%g Hz" % BANDS[0],
-        transform=ax.transAxes,
-        ha="right",
-        va="top",
-        fontsize=7.5,
-        bbox=dict(fc="w", ec="none", alpha=0.8, pad=0.5),
-    )
     sub_h = int(round(cfg_1["cc"]["substack_hours"]))
     ax.set(xlim=(-lim, lim), ylim=(-0.6, len(subs) + 0.9), yticks=list(range(len(subs))) + [len(subs) + 0.3],
            xlabel="Lag (s)",
@@ -578,7 +568,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     fig.canvas.draw()  # the panels with an equal aspect take their final size
     steps = ("days,\nsegments", "whiten,\ncorrelate,\nstack", "Gaussian\nfilters", "pick U, c,\njackknife\nerrors",
              None, "F-J\nspectrum", "measure\nevery pair", "ray tracing,\ndepth kernels,\ninversion",
-             "synthetic\ncheckerboard")  # fmt: skip
+             "synthetic\nchecker-\nboard")  # fmt: skip
     for n, label in enumerate(steps):
         if label is None:
             continue
