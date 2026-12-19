@@ -173,7 +173,7 @@ against their known answers by `examples/scripts/score.py`:
 | Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
 |---|---|---|---|---|
 | areal, layered (example part 1) | 42 897, 0.21 % / 1.18 %, 0.00 % | 41 293, 1.03 % / 2.98 % | 970, 2.07 %, 0.00 % | 0 |
-| line, layered (example part 1) | 36 742, 0.34 % / 0.95 %, 0.00 % | 31 635, 1.36 % / 3.78 % | 364, 1.92 %, 0.00 % | 0 |
+| line, layered (example part 1) | 36 750, 0.34 % / 0.95 %, 0.00 % | 31 637, 1.36 % / 3.78 % | 373, 1.92 %, 0.00 % | 0 |
 | areal, structures (example part 2) | 97 098, 0.20 % / 1.71 %, 0.92 % | 104 748, 0.57 % / 2.56 % | 15 986, 1.50 %, 1.06 % | 3 589, 0.25 %, 14.99 % |
 | line, structures (example part 2) | 5 638, 1.15 % / 4.40 %, 0.30 % | 370, 1.49 % / 9.23 % | 3 888, 2.66 %, 0.05 % | 1 003, 0.29 %, 1.50 % |
 
