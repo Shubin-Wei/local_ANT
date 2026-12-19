@@ -419,6 +419,9 @@ def test_init_suggestions_and_written_file(tmp_path):
     v = {k: x for k, (x, _) in sug.items()}
     assert v["clean.fs_hz"] == 50  # the highest whole rate reachable from 100 and 250 Hz by integer factors
     assert v["cc.fmax_hz"] == 0.4 * 50  # Nyquist, with the anti-alias low-pass at 0.8 x Nyquist
+    odd = {k: x for k, (x, _) in init.suggest(table, [12.34], (1.0, 3.0))[0].items()}
+    assert odd["cc.fmax_hz"] == 4.93  # 0.4 x 12.34 = 4.936 rounded down: within the limit of check_fs
+    config.check_fs(odd["clean.fs_hz"], odd["cc.fmax_hz"])
     with pytest.raises(ValueError, match="too narrow"):  # records too coarse for the longest pair
         init.suggest(table, [1.0], (1.0, 3.0))
     assert v["cc.segment_s"] >= 2 * v["cc.maxlag_s"] and 0 < v["cc.fmin_hz"] < v["cc.fmax_hz"]

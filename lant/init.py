@@ -41,6 +41,12 @@ def _up(x, step):
     return step * math.ceil(x / step - 1e-9)
 
 
+def _down3(x):
+    """x rounded down to 3 significant digits (rounding up could pass the limit 0.4 x fs of config.check_fs)."""
+    step = 10.0 ** (math.floor(math.log10(x)) - 2)
+    return float("%.3g" % (math.floor(x / step + 1e-9) * step))
+
+
 def suggest(table, rates, vrange, min_wavelengths=2.0):
     """-> {key: (value, rule)}."""
     names = sorted(table)
@@ -70,10 +76,10 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
         "highest common integer rate reachable from the raw rates %s by integer decimation (or the lowest raw rate "
         "if none); review the disk estimate and lower the rate if the target band permits" % sorted(set(rates)),
     )
-    fmax = float("%.3g" % (0.4 * fs))
+    fmax = _down3(0.4 * fs)
     out["cc.fmax_hz"] = (
         fmax,
-        "0.4 x suggested clean.fs_hz %g Hz, rounded to 3 significant digits; this is a sampling limit. "
+        "0.4 x suggested clean.fs_hz %g Hz, rounded down to 3 significant digits; this is a sampling limit. "
         "Keep it at or below 0.4 x the actual rate and choose the band for your target" % fs,
     )
     if fmax <= fmin * 1.5:
